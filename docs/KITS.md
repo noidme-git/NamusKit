@@ -1,6 +1,6 @@
 # The NamusKit map
 
-NamusKit is a family of 44 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
+NamusKit is a family of 45 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
 Every kit is one library product in one package, with one version for all of them, but for two made only for the
 package itself: NamusKitUI's gallery and the harness its tests share, which no app links.
 
@@ -47,7 +47,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 3 | NamusKitIdentity | Identity | keys, signing and verifying, sealing and opening (CryptoKit), identities and their storage, install attestation with App Attest, behind a port | 1 |
 | 4 | NamusKitAPI | Network | HTTP API clients: endpoints, requests, retries with backoff, auth hooks, decoding, a network route (direct or private), a write budget | 1 |
 | 5 | NamusKitRealtime | Network | WebSocket connections: reconnect with backoff, heartbeats, make-before-break handover on network changes | 2 |
-| 6 | NamusKitNostr | Network | the Nostr protocol: events, signatures, relay pool, subscriptions, encrypted direct messages and gift wraps, addresses and deletions, lists with private items, a Blossom client for blobs, and a key's credentials for HTTP requests (NIP-98) | 2 |
+| 6 | NamusKitNostr | Network | the Nostr protocol: events, signatures and signers, proof of work, relay pool, subscriptions, encrypted direct messages and gift wraps, addresses and deletions, lists with private items, reports, labels and content warnings, documents a service's operator signs, a Blossom client for blobs, and a key's credentials for HTTP requests (NIP-98) | 2 |
 | 7 | NamusKitMesh | Network | a Bluetooth LE mesh: peers, announces, fragments, relaying | 3 |
 | 8 | NamusKitTor | Network | a private network route through Tor, for API and Realtime | 3 |
 | 9 | NamusKitRTC | Network | WebRTC helpers: peer connections, ICE ordering, codecs, audio session | 3 |
@@ -80,7 +80,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 36 | NamusKitRendererTesting | Scaffold | for tests and tools, never an app: an outline of what the renderer draws for a screen, as text, for goldens, and the work drawing it takes, which its tests hold to a measured baseline | 7 |
 | 37 | NamusKitCoreTesting | Scaffold | test doubles for Core's seams, built with Core alone: clocks, stores that fail on demand, sample data and a wait until a condition holds; NamusKitTesting gives them too | 2 |
 | 38 | NamusKitListings | Domain | listings for any marketplace: a listing's life and its moves, category schemas and their checks, offers, allowances and packages, saved listings, saved searches with alerts, moderation outcomes; a service seam neutral of any backend, and the centre that caches, queues writes and works offline; no UI | 8 |
-| 39 | NamusKitListingsNostr | Domain | wiring: NamusKitListings' service seam over Nostr relays and Blossom photo hosts: a listing as an addressable event (NIP-99 by default) checked before it's signed, with its price, status, expiry (NIP-40) and geohash tags at several lengths; the relays' answers mapped onto the kit's errors, deletions (NIP-09) to every relay a listing reached, moderators' labels (NIP-32) as decisions, and saved listings as a private list (NIP-51) | 8 |
+| 39 | NamusKitListingsNostr | Domain | wiring: NamusKitListings' service seam over Nostr relays and Blossom photo hosts, composed from the generic parts: NamusKitListings' area listing service over NamusKitPlacesNostr's area posts, with a codec that writes a listing as an addressable event (NIP-99 by default) within the relay's limits, NamusKitMediaNostr's photo host, moderators' labels (NIP-32) as decisions, and saved listings as a private list (NIP-51) | 8 |
 | 40 | NamusKitChatMessaging | Screens | wiring: NamusKitMessaging behind NamusKitChatUI's conversation service and NamusKitChatsUI's inbox, with names from NamusKitContacts, a group's members from its `GroupMembership`, mutes in NamusKitNotifications' `MuteList`, and the search index kept in step; so the screen kits import no backend | 8 |
 | 41 | NamusKitListingsUI | Screens | wiring: listings onto NamusKitUI's values (cards, facets, filters, facts, quotas, requests, chat subjects, form problems) and NamusKitChatUI's (a conversation's subject, an offer's steps), the posting form's model, the saved hearts' model, the owner's moves and the listing's offer rules in a conversation about it, and the listings' default words, which an app replaces; no views of its own | 8 |
 | 42 | NamusKitUIGallery | Gallery | no product, for the package itself: NamusKitUI's Pages level, every component's samples in the states worth seeing, the runnable pages that wire templates to state and logs, and their sample data, for the previews, the website gallery and the UI kit's tests | 1 |

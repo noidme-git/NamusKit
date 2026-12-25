@@ -1,139 +1,128 @@
 import Foundation
 import NamusKitCore
 import NamusKitListings
+import NamusKitMediaNostr
 import NamusKitNostr
+import NamusKitPlaces
+import NamusKitPlacesNostr
 
-/// NamusKitListings' service over Nostr relays, with photos on Blossom hosts: listings are addressable events their
-/// owners sign, in a ``ListingEventCodec``'s format, published to the app's relay and copied to public ones.
+/// NamusKitListings' service over Nostr relays, with photos on Blossom servers, composed from the generic parts: an
+/// `AreaListingService` over a NamusKitPlacesNostr `NostrAreaPostService` that writes each listing in a
+/// ``ListingEventCodec``'s format, a NamusKitMediaNostr `BlossomPhotoHost` for the photos, the person's saved listings
+/// as their private bookmark list, and the app's moderators' labels as decisions.
 ///
-/// **Once each.** An event's identifier is its key on the relays: the service signs one event for each change's key
-/// and sends that same event whenever the change is sent again, for its latest 256 changes, so a relay's `duplicate:`
-/// answer means it's done; only a refusal that won't pass when sent again lets the next attempt sign afresh. A
-/// listing's identifier is its address, made from the key that created it, so a create sent again after a relaunch
-/// replaces the first rather than making a second.
+/// ```swift
+/// let service = NostrListingService(
+///     pool: pool,
+///     signer: signer,
+///     codec: ListingEventCodec(format: ListingEventFormat(relayLimits: limits), categories: catalogue),
+///     configuration: .init(
+///         relay: appRelay,
+///         indexing: ListingIndexing(currencyCode: currencyCode),
+///         mirrorRelays: [publicRelay],
+///         moderators: moderatorKeys
+///     ),
+///     store: files,
+///     photos: BlossomClient(servers: [photoServer]),
+///     log: log
+/// )
+/// let center = ListingCenter(service: service, account: service.owner, store: files, log: log)
+/// service.register(into: &registry)        // its steps of the app's data wipe
+/// ```
 ///
-/// **The newest wins.** Of two versions of a listing, the one with the later `created_at` wins: a listing's revision is
-/// that date in seconds, a change is dated at least a second after the version it changes, and a late edit isn't
-/// refused, so ``ListingsError/conflict`` never comes.
+/// - **A listing** is an addressable event its owner signs, NIP-99's classified listing by default, posted in its
+///   place's cells as `AreaListingService` posts it: its identifier is its address, `<kind>:<owner's key>:<key>`, the
+///   key 26 characters made from the change that created it, so a create sent again after a lost answer replaces the
+///   first, and its owner is the person its author's key belongs to under the service's `PersonKeys`, the key's
+///   `npub` by default. Of two versions, the later one wins, but each is dated to the second it's signed in, and of
+///   two versions made in the same second relays keep the one with the lower event ID (NIP-01), which may be the
+///   earlier one.
+/// - **Where it goes.** Each change goes to the app's relay, whose answer decides it, and once the relay has it, to the
+///   mirrors, whose answers never do; one the relay holds for review is in review, and isn't copied. The answers mean
+///   what `NostrAreaPostService` says, and a rule that names a field of the event (`[rule@field]`) is a
+///   `ListingProblem` with the part of the listing that field carries.
+/// - **Searching** asks the app's relay for a search's category, its cells, and its price's bands when there are few
+///   enough, a page of posts at a time, and matches each listing on the device, as `AreaListingService` searches:
+///   prices and money attributes in the configuration's currency alone, so a listing priced in another matches no
+///   price and comes last in price order.
+/// - **Endings.** A sale publishes the listing as sold, to the app's relay and the mirrors, for the policy's sold
+///   lifetime, and no deletion follows it. A deletion (NIP-09) of its address, sent when its owner deletes it, goes to
+///   the app's relay and to every relay the area service recorded, in the file store, as holding a version of it, so
+///   it reaches a mirror the app has since dropped, after a relaunch too; a mirror that never took the listing isn't
+///   sent it. `makeRelay` reaches a relay the pool has none for.
+/// - **Photos** go to the first of the `BlossomClient`'s servers, prepared on the device first, and come off them
+///   when no listing shows them any more, as `AreaListingService` says.
+/// - **Saved listings** are the person's private bookmark list (NIP-51, kind 10003) on the app's relay, sealed to their
+///   own key: the relay sees a list but not what's in it. A list that doesn't open is never replaced, and one holds
+///   about 450 listings.
+/// - **Moderation.** The newest label (NIP-32) one of the app's moderators signed about a listing is its
+///   `Listing.moderation`, and a listing they rejected or removed is in that state, on each listing read by its
+///   identifier and on the person's own.
+/// - **Unsupported.** Offers travel in the chat between buyer and seller, and saved searches stay on the device; with
+///   reports, allowances and packages, they're `ListingsError.unsupported`, so nothing of them goes to a relay.
 ///
-/// **The relay's answers.** The app's relay's answer to a change decides it; the mirrors' answers never do, and a
-/// listing goes to them only once the app's relay shows it:
-///
-/// | The relay's answer | The change |
-/// |---|---|
-/// | OK, or `duplicate:` either way | done |
-/// | a reason that starts with ``Configuration/heldReasonPrefix`` | done, and the listing is in review |
-/// | `rate-limited:` | ``ListingsError/rateLimited(retryAfter:)``, sent again later |
-/// | `auth-required:` | ``ListingsError/unauthorized`` |
-/// | `error:`, or no answer in time | ``ListingsError/serverUnavailable`` |
-/// | the connection failed | ``ListingsError/networkUnavailable`` |
-/// | `restricted:`, `blocked:`, `invalid:`, `pow:` or any other refusal | ``ListingsError/notAllowed`` |
-///
-/// **Where each listing went.** The relays that may hold a version of each of the person's listings, those that took
-/// it, said they had it already or didn't answer in time, are recorded by its address in the service's file store, so
-/// its deletion reaches each of them, even a mirror the app has since dropped, and goes on after a relaunch.
-///
-/// **Endings.** A deleted listing goes with a NIP-09 deletion of its address and its latest version, with its kind,
-/// sent to every relay recorded for it and every relay listed now. A sold listing first goes to all of them as sold,
-/// with its expiry brought within the format's ``ListingEventFormat/soldLifetime``, so a relay that ignores deletions
-/// shows it sold, and then its deletion goes to them all. The app's relay's answer to a deletion decides it as it
-/// decides any change; while another relay that might take it when it's sent again hasn't, the change fails with
-/// ``ListingsError/serverUnavailable``, and sending it again sends the same deletion to those relays alone, even after
-/// a relaunch. A relay nothing reaches, with no relay for it in the pool and none made, is left out, and so is one
-/// other than the app's that refuses the deletion for good, so neither fails the change.
-///
-/// **Photos.** Each photo goes to the first photo host as it's added, with an authorization (kind 24242) signed for
-/// that one upload, and only to the hosts the service's `BlossomClient` lists. A photo removed before any listing
-/// shows it is deleted with an authorization of its own. Once the app's relay has taken a deleted listing's deletion,
-/// its photos are deleted from the photo host the same way, so copies on relays that ignore deletions lose them too;
-/// while one is left, the change fails as the host's failure says, and sending it again deletes only what's left. A
-/// photo whose blob another of the person's listings on the app's relay shows stays. A sold listing keeps its photos
-/// for its sold copy.
-///
-/// **Moderation.** The newest label (NIP-32) the app's moderators signed about a listing is its
-/// ``Listing/moderation``, and a listing they rejected or removed is in that state, whatever its owner published.
-///
-/// **Reads.** Listings are read from the app's relay, newest first, a page at a time. A search asks the relay for the
-/// category and, for an area around a point, the geohash cells that cover it at the longest length the format tags
-/// that needs no more than 49 cells; the rest of the query, its words, attributes, price and distance, is matched on
-/// the device, so a page may hold fewer listings than it read. Results are in the query's order within each page.
-///
-/// **Saved listings.** The person's saved listings are their private bookmark list (NIP-51, kind 10003) on the app's
-/// relay: each listing's address in an `a` tag, with the date it was saved as the tag's fourth field, sealed to their
-/// own key through the signer, so the relay and everyone else see a list but not what's in it. Each change reads the
-/// newest list and writes one dated after it, keeping what the list holds beside the kit's listings, such as notes
-/// another app saved; a list that doesn't open is never replaced. One list holds about 450 listings, as much as a
-/// NIP-44 payload seals; past that a save is ``ListingsError/limitReached``.
-///
-/// **Unsupported.** Offers travel in the chat between buyer and seller, as the chat kits' offer part, and saved
-/// searches stay on the phone, which checks them for new listings when the app refreshes: the service answers
-/// ``ListingsError/unsupported`` for both, so nothing of them goes to a relay. Reports, allowances and packages are
-/// unsupported too: their parts of the marketplace stay empty.
-public actor NostrListingService: ListingService {
-    /// Where the service publishes and reads listings, whose answers it trusts, and how it pages.
+/// It writes under "listings-nostr.saved" and "listings-nostr.moderation", and its parts under their own categories:
+/// "listings.area", "places-nostr.posts", "nostr.transport", "media-nostr" and "media.photos"; each by counts, codes
+/// and redacted identifiers, never a listing's words, price or place, nor a key.
+public struct NostrListingService: ListingService {
+    /// Where the service publishes and reads listings, in which currency, whose answers and labels it trusts, and how
+    /// it files them.
     public struct Configuration: Sendable, Hashable {
         /// The app's relay: where listings are published and read, and whose answer decides each change.
         public var relay: URL
-        /// Public relays each listing is copied to once the app's relay shows it, and each deletion is sent to.
+        /// The marketplace's currency and its price bands: a search matches prices and money attributes in that
+        /// currency alone, and orders by price only those priced in it, and each listing is filed under the bands its
+        /// price reaches, so a search by price asks the relay for those bands.
+        public var indexing: ListingIndexing
+        /// Public relays each listing is copied to once the app's relay has it. A listing's deletion reaches those that
+        /// took a version of it, even once they're no longer listed here.
         public var mirrorRelays: Set<URL>
         /// The keys of the app's moderators, whose labels are listings' decisions.
         public var moderators: Set<PublicKey>
-        /// How the app's relay starts its answer to a listing it holds for review rather than shows, matched without
-        /// regard to case; empty for a relay that holds none.
-        public var heldReasonPrefix: String
-        /// How many events a page reads.
-        public var pageSize: Int
-        /// The marketplace's lifecycle, which says the owner's moves.
-        public var lifecycle: ListingLifecycle
+        /// The answer that means the app's relay holds a listing for review rather than shows it; nil for a relay
+        /// that holds none.
+        public var heldAnswer: RelayReason.Pattern?
+        /// How the marketplace reads and keeps listings: its pages, its listings' lifetimes and how photos are
+        /// prepared.
+        public var policy: AreaListingService.Policy
 
         /// Creates a configuration.
         ///
         /// - Parameters:
         ///   - relay: The app's relay.
+        ///   - indexing: The marketplace's currency and its price bands, such as
+        ///     `ListingIndexing(currencyCode: "EUR")`, with `ListingIndexing`'s standard bands.
         ///   - mirrorRelays: Public relays listings are copied to; none by default.
         ///   - moderators: The keys of the app's moderators; none by default.
-        ///   - heldReasonPrefix: How the app's relay starts its answer to a listing it holds for review;
-        ///     "restricted: held" by default.
-        ///   - pageSize: How many events a page reads, at least 1; 50 by default.
-        ///   - lifecycle: The marketplace's lifecycle; the standard one by default.
+        ///   - heldAnswer: The answer that means the app's relay holds a listing for review; by default
+        ///     `restricted: held …`, the answer the relays' reason grammar gives.
+        ///   - policy: How the marketplace reads and keeps listings; `AreaListingService.Policy.standard` by default.
         public init(
             relay: URL,
+            indexing: ListingIndexing,
             mirrorRelays: Set<URL> = [],
             moderators: Set<PublicKey> = [],
-            heldReasonPrefix: String = "restricted: held",
-            pageSize: Int = 50,
-            lifecycle: ListingLifecycle = .standard
+            heldAnswer: RelayReason.Pattern? = RelayReason.Pattern(code: .restricted, wordsStartingWith: "held"),
+            policy: AreaListingService.Policy = .standard
         ) {
             self.relay = relay
+            self.indexing = indexing
             self.mirrorRelays = mirrorRelays.subtracting([relay])
             self.moderators = moderators
-            self.heldReasonPrefix = heldReasonPrefix
-            self.pageSize = max(1, pageSize)
-            self.lifecycle = lifecycle
+            self.heldAnswer = heldAnswer
+            self.policy = policy
         }
     }
 
-    /// The most cells an area search asks the relay for.
-    static let maximumAreaCells = 49
+    /// The person the service posts as, the owner of every listing it posts: the one its signer's key belongs to, as
+    /// the service's `PersonKeys` names them. Make the app's `ListingCenter` with it as its account, so the person's
+    /// own listings are theirs to change.
+    public let owner: PersonID
 
-    let relays: any ListingRelays
-    let signer: any NostrSigner
-    let codec: ListingEventCodec
-    let configuration: Configuration
-    let photos: BlossomClient?
-    /// Where each listing went, by its address.
-    let records: RelayRecords
-    let now: @Sendable () -> Date
-    let log: Log
-    /// The event signed for each of the latest changes, so a change sent again sends the same event.
-    var signedChanges = SignedChanges(capacity: NostrListingService.maximumSignedChanges)
-    /// Whether a change to the saved listings is under way: the others wait their turn, in order, so each reads the
-    /// list the one before it wrote.
-    var isChangingSavedListings = false
-    var waitingSavedListingChanges: [CheckedContinuation<Void, Never>] = []
-
-    /// How many changes' events the service remembers.
-    static let maximumSignedChanges = 256
+    /// The marketplace, over the area of listings.
+    let listings: AreaListingService
+    /// The area of listings over the relays, which keeps where each went.
+    let posts: NostrAreaPostService<ListingEventCodec>
 
     /// Creates a service over a relay pool.
     ///
@@ -141,21 +130,28 @@ public actor NostrListingService: ListingService {
     ///   - pool: The pool, which has relays at the configuration's URLs.
     ///   - makeRelay: Makes a relay for a URL the pool has none for, such as a mirror the app has since dropped, for
     ///     one deletion: the app makes it as it makes the pool's, on its own network route. Nil by default, which
-    ///     sends deletions only to the pool's relays.
-    ///   - signer: The person's key, which signs their listings and photo uploads.
+    ///     sends each event only to the pool's relays.
+    ///   - signer: The person's key, which signs their listings, saved listings and photo uploads.
+    ///   - people: Who people are by their keys: the one the signer's key belongs to is the service's ``owner``, a
+    ///     listing's author is its owner, and the person's own listings are those their key signed. NamusKitNostr's
+    ///     neutral mapping by default, where a person's ID is their key's `npub`; an app that knows people by another
+    ///     ID passes the mapping its other kits take, so each person has one ID in all of them.
     ///   - codec: How listings are written as events, and the marketplace's catalogue.
     ///   - configuration: Where listings are published and read.
-    ///   - store: Where the service records the relays each of the person's listings went to, in its directory
-    ///     "listing-relays", so a deletion reaches them all after a relaunch. Protect it as the app's other records.
-    ///   - photos: The Blossom hosts photos are kept on; nil for a marketplace without photos, whose uploads are
-    ///     unsupported.
+    ///   - store: Where the service keeps the listings the person posted here, the events being sent, and the relays
+    ///     each listing went to, so its deletion reaches them all after a relaunch: in the directories "area-listings"
+    ///     and "listing-posts", apart from a `ListingCenter`'s, so the app's centre can keep its files in the same
+    ///     store. Protect it as the app's other records.
+    ///   - photos: The Blossom servers photos are kept on, the first of them the one they're published to; nil for a
+    ///     marketplace without photos, whose uploads are unsupported.
     ///   - now: Today's date, which dates changes and says what's live.
-    ///   - log: Where the service logs, under "listings-nostr", each change and read and what fails: counts, the
-    ///     relays' codes and redacted identifiers, never a listing's words, a place or a key.
+    ///   - log: Where the service and its parts write, each under its own category.
+    /// - Precondition: `people` knows the person the signer's key belongs to.
     public init(
         pool: RelayPool,
         makeRelay: (@Sendable (URL) -> Relay)? = nil,
         signer: some NostrSigner,
+        people: PersonKeys = .npub,
         codec: ListingEventCodec,
         configuration: Configuration,
         store: some FileStore,
@@ -163,15 +159,18 @@ public actor NostrListingService: ListingService {
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
     ) {
+        let relays: any RelayService = if let makeRelay { PoolRelays(pool: pool, makeRelay: makeRelay) } else { pool }
         self.init(
-            relays: PoolRelays(pool: pool, makeRelay: makeRelay), signer: signer, codec: codec,
-            configuration: configuration, store: store, photos: photos, now: now, log: log
+            relays: relays, signer: signer, people: people, codec: codec, configuration: configuration, store: store,
+            photos: photos, now: now, log: log
         )
     }
 
+    /// Creates a service over any relays, such as in-memory ones in tests.
     init(
-        relays: some ListingRelays,
+        relays: any RelayService,
         signer: some NostrSigner,
+        people: PersonKeys,
         codec: ListingEventCodec,
         configuration: Configuration,
         store: some FileStore,
@@ -179,22 +178,141 @@ public actor NostrListingService: ListingService {
         now: @escaping @Sendable () -> Date,
         log: Log
     ) {
-        self.relays = relays
-        self.signer = signer
-        self.codec = codec
-        self.configuration = configuration
-        records = RelayRecords(store: store, directory: "listing-relays")
-        self.photos = photos
-        self.now = now
-        var log = log
-        log.category = "listings-nostr"
-        self.log = log
+        guard let owner = people.person(for: signer.publicKey) else {
+            preconditionFailure("The people mapping knows no one by the signer's key, so the service has no owner.")
+        }
+        let posts = NostrAreaPostService(
+            mapping: AreaEventMapping(codec: codec, labelNamespace: codec.format.labelNamespace, people: people),
+            relays: relays,
+            signing: .single(signer),
+            store: store,
+            directory: "listing-posts",
+            configuration: .init(
+                relays: [configuration.relay],
+                mirrors: configuration.mirrorRelays,
+                heldAnswer: configuration.heldAnswer
+            ),
+            now: now,
+            log: log
+        )
+        let photoHost = photos.flatMap { client -> BlossomPhotoHost? in
+            client.servers.isEmpty ? nil : BlossomPhotoHost(
+                client: client, servers: client.servers, signer: signer, log: log
+            )
+        }
+        let moderators = ModeratorLabels(
+            relays: relays, relay: configuration.relay, moderators: configuration.moderators, codec: codec, log: log
+        )
+        let moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])? =
+            configuration.moderators.isEmpty ? nil : { @Sendable ids in await moderators.decisions(for: ids) }
+        let savedListings = SavedListingsBookmarks(
+            relays: relays, relay: configuration.relay, signer: signer, codec: codec, now: now, log: log
+        )
+        self.owner = owner
+        self.posts = posts
+        listings = AreaListingService(
+            owner: owner,
+            area: ListingAreaPosts(area: posts),
+            categories: codec.categories,
+            indexing: configuration.indexing,
+            photos: photoHost,
+            store: store,
+            moderation: moderation,
+            savedListings: savedListings,
+            policy: configuration.policy,
+            now: now,
+            log: log
+        )
     }
 
-    // MARK: The catalogue
+    /// Adds the service's steps to a data wipe: removing the listings kept here, and where each went.
+    ///
+    /// - Parameter registry: The registry the app builds its data wipe from.
+    public func register(into registry: inout Registry) {
+        listings.register(into: &registry)
+        posts.register(into: &registry)
+    }
 
-    /// The codec's catalogue.
+    // MARK: The catalogue and reading
+
+    /// The codec's catalogue, parents before their children.
     public func categories() async throws(ListingsError) -> [ListingCategory] {
-        codec.categories.categories
+        try await listings.categories()
+    }
+
+    /// A page of the listings that match `query`, read from the app's relay a page of posts at a time and matched on
+    /// the device, as `AreaListingService` searches.
+    public func search(_ query: ListingQuery, page: String?) async throws(ListingsError) -> ListingResults {
+        try await listings.search(query, page: page)
+    }
+
+    /// The listing `id`, with the moderators' decision on it.
+    public func listing(_ id: Listing.ID) async throws(ListingsError) -> Listing {
+        try await listings.listing(id)
+    }
+
+    /// A page of the person's own listings, with the moderators' decisions on them.
+    public func ownListings(page: String?) async throws(ListingsError) -> ListingResults {
+        try await listings.ownListings(page: page)
+    }
+
+    /// The listings the person saved, from their private bookmark list on the app's relay.
+    public func savedListings() async throws(ListingsError) -> [SavedListing] {
+        try await listings.savedListings()
+    }
+
+    // MARK: Changing
+
+    /// Publishes a photo to the photo host, prepared on the device first.
+    public func upload(
+        _ photo: Listing.Photo.Upload,
+        key: ListingWrite.ID
+    ) async throws(ListingsError) -> Listing.Photo {
+        try await listings.upload(photo, key: key)
+    }
+
+    /// Takes a photo no listing shows off the photo host.
+    public func deletePhoto(_ photo: Listing.Photo, key: ListingWrite.ID) async throws(ListingsError) {
+        try await listings.deletePhoto(photo, key: key)
+    }
+
+    /// Publishes a new listing, live or in review, to the app's relay, then to the mirrors.
+    public func create(
+        in category: ListingCategory.ID,
+        _ content: ListingContent,
+        key: ListingWrite.ID
+    ) async throws(ListingsError) -> Listing {
+        try await listings.create(in: category, content, key: key)
+    }
+
+    /// Publishes the listing with its new content.
+    public func update(
+        _ id: Listing.ID,
+        in category: ListingCategory.ID,
+        to content: ListingContent,
+        baseRevision: String?,
+        key: ListingWrite.ID
+    ) async throws(ListingsError) -> Listing {
+        try await listings.update(id, in: category, to: content, baseRevision: baseRevision, key: key)
+    }
+
+    /// Makes the owner's move on the listing.
+    public func apply(
+        _ move: Listing.Move,
+        to id: Listing.ID,
+        closing: Listing.Closing?,
+        key: ListingWrite.ID
+    ) async throws(ListingsError) -> Listing {
+        try await listings.apply(move, to: id, closing: closing, key: key)
+    }
+
+    /// Deletes the listing from every relay it went to, then its photos from the photo host.
+    public func delete(_ id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError) {
+        try await listings.delete(id, key: key)
+    }
+
+    /// Saves the listing in the person's private bookmark list, or unsaves it.
+    public func setSaved(_ isSaved: Bool, for id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError) {
+        try await listings.setSaved(isSaved, for: id, key: key)
     }
 }

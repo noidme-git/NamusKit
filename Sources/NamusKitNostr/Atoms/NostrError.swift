@@ -96,4 +96,8 @@ public enum NostrError: Error, Sendable, Hashable {
     /// The task reading from relays was cancelled, so it gave nothing back: a fetch gives no page, not even one of the
     /// relays that answered first, and the cursor it was given still holds the place.
     case cancelled
+
+    /// A list (NIP-51) holds private items another client sealed in a form this kit doesn't open, such as NIP-04's,
+    /// and writing it would replace them: a ``ListEvent`` is written over them only when its caller discards them.
+    case unreadableListContent
 }

@@ -35,6 +35,26 @@
       "madeOn": "macOS 27.2.1 (26B131)",
       "sha256": "5eaa9a45b418d4d97fbbb0f7358794e8d58022b542f529e30709a514193d32ee"
     },
+    "labels": {
+      "cases": 19,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "7c01f2d5171918e626b0340d58fc0102320dca4281c2ee8b78cc176e7221fc92"
+    },
+    "listing-events": {
+      "cases": 17,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "3bddb750aa0f83f33aca5dc4c2896505fe23d4a22c84875dc07434bfef7bd209"
+    },
+    "listing-reasons": {
+      "cases": 33,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "aa991fb315b42c0a744dcdf73b8ecb7e98b7fb9ffdc0b7758d47dc56affee339"
+    },
+    "lists": {
+      "cases": 10,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "4bfeb99e86458fc2efce6c00a10c75c8671e5b12954ab1353259561bc56c76de"
+    },
     "proof-of-work": {
       "cases": 14,
       "madeOn": "macOS 27.2.1 (26B131)",
@@ -49,6 +69,11 @@
       "cases": 6,
       "madeOn": "macOS 27.2.1 (26B131)",
       "sha256": "35492e0d6c40f9d35e3395be998c1af51ee1b9be40398d43c6947b0c6acbb9e1"
+    },
+    "reports": {
+      "cases": 19,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "0797440be38d4456a5cd61e42429503462f823c5463ce1c34df159bfc8184c81"
     },
     "store-rules": {
       "cases": 16,

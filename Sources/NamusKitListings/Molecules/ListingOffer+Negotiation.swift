@@ -218,10 +218,15 @@ extension ListingOffer {
             return open.count >= openOffersPerBuyer
         }
 
-        /// Whether an answer dated `date` may answer `offer`: it's no more than ``clockTolerance`` before the offer's
-        /// last change, as the clock of the side that made the change may run ahead.
+        /// Whether an answer dated `date` may answer `offer`: it's no earlier than ``earliestAnswerDate(for:)``.
         private func isAnswerable(_ offer: ListingOffer, at date: Date) -> Bool {
-            date >= offer.modificationDate.addingTimeInterval(-clockTolerance.timeInterval)
+            date >= earliestAnswerDate(for: offer)
+        }
+
+        /// The first moment an answer to `offer` may be dated: ``clockTolerance`` before its last change, as the clock
+        /// of the side that made the change may run ahead.
+        func earliestAnswerDate(for offer: ListingOffer) -> Date {
+            offer.modificationDate.addingTimeInterval(-clockTolerance.timeInterval)
         }
 
         /// Whether `offer` may have another round.

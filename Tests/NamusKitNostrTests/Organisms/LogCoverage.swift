@@ -46,7 +46,8 @@ enum LogCoverage {
         "BlossomClient": "nostr.blossom",
         "RelayInformationFetcher": "nostr.relay-information",
         "NostrAddressResolver": "nostr.addresses",
-        "RelayPoolTransport": "nostr.transport"
+        "RelayPoolTransport": "nostr.transport",
+        "OperatorDocumentSource": "nostr.operator-documents"
     ]
 
     /// The categories a relay's connection writes under, NamusKitRealtime's own.
@@ -85,12 +86,14 @@ enum LogCoverage {
         "HTTPAuthorization": "A value: a request's credential, signed through the signer, which throws for its caller.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
         "VanishScope": "A value: the relays a request to vanish names.",
-        "GiftWrapping":
-            "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log.",
         "RelayInformation": "A value: what a relay says about itself; the fetcher logs what it reads.",
         "RelayLimits": "A value: a relay's limits, read and written as its information document says them.",
         "NostrAddress": "A value: a name at a domain, read from text; the resolver logs its lookups.",
-        "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it."
+        "ReportEvent": "A codec: a report read from and written to its event, throwing what went wrong for its caller.",
+        "LabelEvent": "A codec: labels read from and written to their event, throwing what went wrong for its caller.",
+        "ContentWarningTag": "A value: an event's warning that its content may be sensitive, and why.",
+        "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it.",
+        "GiftWrapping": "Pure cryptography and maths: seals, mines and opens gift wraps, throwing what went wrong."
     ]
 
     /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
