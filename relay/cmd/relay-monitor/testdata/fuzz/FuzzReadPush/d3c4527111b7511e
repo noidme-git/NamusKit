@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"apps\":{\"sample\":{\"keyID\":1,\"key\":\"abc\",\"request\":\"r\",\"answer\":\"a\"}}}")
