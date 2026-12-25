@@ -21,8 +21,8 @@ const (
 	// NotASecretKey is a key that isn't one BIP-340 takes: text other than 64 hex digits or an nsec, or a number
 	// that is 0 or isn't below the curve's order.
 	NotASecretKey strict.Problem = "not a secret key"
-	// NoRandomness is a reader that can't give the 32 random bytes a signature or a payload takes. The error wraps
-	// the reader's too.
+	// NoRandomness is no reader at all, or a reader that can't give the 32 random bytes a signature or a payload
+	// takes. The error wraps the reader's too, when there is one.
 	NoRandomness strict.Problem = "no randomness"
 	// NotAPublicKey is a peer's key that isn't 64 lowercase hex digits of the x coordinate of a point of the curve.
 	NotAPublicKey strict.Problem = "not a public key"
@@ -58,11 +58,15 @@ type LocalHolder struct {
 // NewLocalHolder makes the holder of key, which is written as a key file holds it: 64 hex digits, in either case, or
 // NIP-19's nsec, with any spaces or newlines before and after. It returns NotASecretKey for a key that isn't one,
 // and never quotes the key in an error. random gives each signature's auxiliary randomness: crypto/rand's Reader in
-// a command, a fixed reader in a test.
+// a command, a fixed reader in a test. With no reader it returns NoRandomness, so a command finds out as it starts,
+// not at its first signature.
 //
 // Reading the key's text isn't constant time; it happens once, as the holder is made. Everything the holder does
 // with the key afterwards is.
 func NewLocalHolder(key []byte, random io.Reader) (*LocalHolder, error) {
+	if random == nil {
+		return nil, NoRandomness
+	}
 	var raw [32]byte
 	defer clear(raw[:])
 	text := bytes.TrimSpace(key)
