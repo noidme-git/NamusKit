@@ -234,6 +234,7 @@ private struct ConversationTimeline<ItemID: Hashable & Sendable, Item: View, Foo
             ConversationTemplateLook.isAtNewest(
                 shownBottom: geometry.bounds.maxY,
                 contentHeight: geometry.contentSize.height,
+                room: geometry.containerSize.height - geometry.contentInsets.bottom,
                 tolerance: theme.spacing.large
             )
         } action: { _, isNowAtNewest in
