@@ -30,7 +30,10 @@ const subscriptionOverhead = int64(len(subscription) + 3)
 type SocketOptions struct {
 	// Dial is how each read's connection opens and waits: MaxMessage, the relay's max_message_length, which it must
 	// give, and to which the source adds what its subscription ID adds to each event the relay sends it; the clock
-	// its waits and pings are timed on, nil meaning the system's; and the TLS and dialer of a wss:// URL.
+	// its waits and pings are timed on, nil meaning the system's; Random, which keys each handshake and masks the
+	// frames sent, nil meaning crypto/rand; and the TLS and dialer of a wss:// URL. Reads run at once, each on a
+	// connection of its own that draws on the one clock and Random, so both must be safe for concurrent use, as the
+	// system's clock and crypto/rand are.
 	Dial ws.DialOptions
 	// Ping is how long a read waits between pings, and for each pong, before it takes the relay as one that stopped
 	// answering and ends with ws.ErrNoPong; zero means DefaultPing. A pong is read only after every message the relay
