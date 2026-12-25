@@ -12,6 +12,10 @@ import Testing
 @MainActor
 struct CallPageTests {
     private let now = SampleChats.moment
+    /// When a drawing opens the page: now, as the gallery opens it. The kit's timers count on the real clock, so a call
+    /// set up at the samples' moment drew how long since that moment it had run, hundreds of hours by now, and at the
+    /// largest text size its status took more lines than a call's does.
+    private let drawnNow = Date.now
 
     @Test("Each state is the call in its phase", arguments: [
         (CallPageState.incoming, CallPhase.incoming),
@@ -192,12 +196,14 @@ struct CallPageTests {
         arguments: CallPageState.allCases
     )
     func draws(state: CallPageState) throws {
-        try PhoneScreen.expectDraws(CallPage(state: state, now: now))
+        try PhoneScreen.expectDraws(CallPage(state: state, now: drawnNow))
     }
 
     @Test("At the largest text size the group call still draws inside a phone's screen, in both directions")
     func largestText() throws {
-        try PhoneScreen.expectDraws(CallPage(state: .group, now: now).environment(\.dynamicTypeSize, .accessibility5))
+        try PhoneScreen.expectDraws(
+            CallPage(state: .group, now: drawnNow).environment(\.dynamicTypeSize, .accessibility5)
+        )
     }
 
     @Test("VoiceOver reads the page as its template's container")
