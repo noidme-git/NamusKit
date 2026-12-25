@@ -746,10 +746,12 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   acd872075).
 - **The repository:** CI on GitHub's free runners for every pull request and push to `main`, weekly and on demand: the
   tools' tests, the publish guard over every tracked file and the String Catalog check on Linux; the whole suite on
-  macOS, and on an iPhone simulator, which a pull request only builds for; and the relay module in `relay/`, with the Go
-  its `go.mod` names: a gofmt check, its dependencies checked against `go.sum`, with and without the workspace,
-  `go vet`, and `go test` with the race detector. CONTRIBUTING.md says what each job runs and how to run the same checks
-  before you push (9e16a35be, fb5cc90ed, a69a47af2, 33a879112, 838107d17, 8086b13af, 49b020828, 2c5a1a46c).
+  macOS, at most eight test cases at a time, and, once the macOS job has ended, on an iPhone simulator, which a pull
+  request only builds for; and the relay module in `relay/`, with the Go its `go.mod` names: a gofmt check, its
+  dependencies checked against `go.sum`, with and without the workspace, `go vet`, and `go test` with the race detector.
+  The release gate runs the Mac suite eight test cases at a time too. CONTRIBUTING.md says what each job runs and how to
+  run the same checks before you push (9e16a35be, fb5cc90ed, a69a47af2, 33a879112, 838107d17, 8086b13af, 49b020828,
+  2c5a1a46c, fa4b11700, 62f8aae88).
 
 ### Changed
 
@@ -846,6 +848,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   install key; and `NotificationError` has new cases, `noPushToken`, `installKeyUnavailable`, `audienceRevoked`,
   `sealingFailed`, `withdrawalUnfinished` and `withdrawn`, which a `switch` that lists every case needs too (2018c5bf6,
   fdc9ca643, 1914cb116, c5bdddca6).
+- **NamusKitPlaces:** `LocationShare.stop()` on a share that has already ended now returns once its end, if still on its
+  way, has been handed to the sender, as it does for a share it ends itself (55daa93bb).
 - **NamusKitListings:** it depends on NamusKitMedia now, for the photos `AreaListingService` prepares and hosts.
 - **NamusKitListings:** `InMemoryListingService` searches through `ListingQuery.matches`, so each word typed matches at
   the start of a word in a listing's title or details: "bike" finds "e-bike", but "cycle" no longer finds "bicycle"; a
@@ -966,6 +970,9 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   depends on NamusKitModeration now (f7721291b).
 - **NamusKitListingsUI:** a listing card's cover loads the photo's smaller copy, `Listing.Photo.thumbnailURL`, where the
   backend keeps one (4823a0706).
+- **NamusKitPlacesUI:** `LiveLocationModel.extendSharing(_:by:)`, asked for just as the share expires while its end is
+  still on its way, now always holds that end back and extends the share. Before, timing decided between that and
+  `PlacesUIError.notSharing` (55daa93bb).
 - **NamusKitApp:** when the app gives its mark, the start-up screen is the brand's colour edge to edge, with the mark or
   event art drawn large above an on-colour progress ring; VoiceOver still skips the mark (98ac14180).
 - **NamusKitUIGallery:** sample phone numbers come from the fictional +44 7700 900xxx range, and the calling-code list
@@ -1102,6 +1109,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   character joins the marks on either side of it, so no value can hide length in one long character (ab0438fa0).
 - **NamusKitPurchases:** a purchase that arrives while the app is still handling another unlocks at once instead of
   waiting; purchases are still handled one at a time, in the order they came (d9a47088a).
+- **NamusKitPlaces:** `ScriptedLocationSource` no longer hangs when a task reading its locations is cancelled while a
+  change goes out, and every stream still gets the changes in the order they were made (7189f1293).
 - **NamusKitListings:** an offer withdrawn while offline no longer blocks a new offer on the same listing once the phone
   is back online; an offer from someone whose clock runs a few minutes ahead shows its answer buttons as soon as they're
   allowed; and a listing's sponsored mark shows when its paid placement starts, without a refresh (4ff10d706,
@@ -1155,6 +1164,12 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   others, instead of as if it had four, and with one more, "and 1 other", in every language the kits ship (b7c820bc3).
 - **NamusKitChatsUI:** a contact without a photo has the same avatar colour in the chat list as in the conversation and
   on other screens.
+- **NamusKitPlacesUI:** stopping a live location share while its extension sends its first update sends one end, the
+  longer share's, not two (55daa93bb).
+- **NamusKitPlacesUI:** `NearbyChannelsModel.requestPermission()` returns once the channels are found, after one search.
+  Before, the granted permission also reached the permission the model follows, whose second search dropped the first
+  one's location. A permission that changes while the channels are being found no longer starts the search over either
+  (612eae9ba).
 - **NamusKitApp:** `AppModel.stop()` waits for a module whose start ran past its time limit and ended while the app was
   stopping, so it returns only once that module has stopped too; before, that module was stopped after `stop()` had
   returned (27b05f15e).
