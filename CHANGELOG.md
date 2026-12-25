@@ -104,9 +104,11 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   `KeyRing<PrivateKey>` of its own, beside the app's other keys (fd7d75f8e, 857e0490c, d74bf93a4).
 - **NamusKitNostr:** `RelayPoolTransport`, an Outbox transport over any relays: it signs each event as it sends it,
   sends the same event again after a lost answer or a relaunch, so relays never get it twice, starts sending while a
-  relay is still connecting, and leaves an item for later at a relay the pool deferred it at.
-  `Outbox.Item(id:destination:event:priority:)` makes the item for an event, and an edit made offline to a replaceable
-  event takes the place of the version still waiting to go (ee8aa5798, 87fbc5f8c, bebfbb975).
+  relay is still connecting, and leaves an item for later at a relay the pool deferred it at. When a destination's keys
+  change, `removeKeptEvents(for:)` drops the events kept for its items, so after the outbox's `resend(to:)` each of its
+  undelivered items goes again sealed to the new keys. `Outbox.Item(id:destination:event:priority:)` makes the item for
+  an event, and an edit made offline to a replaceable event takes the place of the version still waiting to go
+  (ee8aa5798, 87fbc5f8c, bebfbb975, 09edc3f44).
 - **NamusKitNostr:** safety events. `ReportEvent` (NIP-56) reports a person, an event, an address or a blob, with what
   holds a blob and where it's kept (`ReportEvent.Target.blob`, `ReportEvent.Holder`); `LabelEvent` (NIP-32) reads and
   writes labels about events, people, addresses, relays and topics, counting an `r` tag as a relay only when it holds a
@@ -156,11 +158,11 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitNotifications:** push passes, which let the people an app chooses wake the device. `PushPassBook` gives each
   person a sealed pass for the kinds of push they may send (`PushPass`, `PushClasses`, `PassAudience`, `PassPolicy`),
   makes it again before it lapses and whenever the device's push tokens or the relay's key change, revokes a person's
-  passes, the ones they already hold included, and asks the relay to deny the passes of the first 64 people the app
-  blocks (`setBlocked(_:)`). `PushSender` wakes a person's device with the pass they gave, and sends nothing the pass
-  doesn't allow (`PushTemplate`). A data wipe takes the device off the relay before it erases anything, and no pass made
-  before a revocation or a wipe wakes the device after it, even one made while the device's clock ran fast (56c99a867,
-  fdc9ca643, f19072e5e, 1914cb116, c5bdddca6).
+  passes, the ones they already hold included, and asks the relay to deny the passes of the 64 people the app blocked
+  most recently (`setBlocked(_:)`). `PushSender` wakes a person's device with the pass they gave, and sends nothing the
+  pass doesn't allow (`PushTemplate`). A data wipe takes the device off the relay before it erases anything, and no pass
+  made before a revocation or a wipe wakes the device after it, even one made while the device's clock ran fast
+  (56c99a867, fdc9ca643, f19072e5e, 1914cb116, c5bdddca6).
 - **NamusKitNotifications:** a public pass, for people the device doesn't know:
   `PushPassBook.pass(for: .everyone, classes:boundTo:)` makes at most one per install. It carries the alert token but no
   VoIP token, so it never rings, with the app's ID (`PushRelayConfiguration.appID`) and the key it's bound to; each push
@@ -184,12 +186,15 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   scope's chain of geohash cells, topics, labels (NIP-32) under the app's own namespace, so a search by label finds no
   other app's posts, a replaceable post's address and its expiry (NIP-40), with a read's filters split to a relay's
   published limit on values. `NostrAreaPostService` publishes through NamusKitNostr's transport, with one signer or one
-  for each cell (`AreaSigning`), copies posts to mirror relays, keeps where each went, so withdrawing a post reaches
-  every relay it went to, even after a relaunch, and reads live updates and pages. `AreaWatchRegistrar` registers a
-  saved search with a matcher beside the relay, sending only the cells, topics, labels and kinds it watches, signed with
-  a NIP-98 credential and kept under its owner's key, so the search alerts while the app is closed. The article "Area
-  posts over Nostr" sets it up (b200fd6af, 34d9bc7b9, 3850febb7, 17e7d1977, 3cf13305f, fdf32581d, fb71612e6, ef9b2c04f,
-  183406c36).
+  for each cell (`AreaSigning`), copies posts to mirror relays, and reads live updates and pages. It keeps where each
+  post went, so withdrawing a post reaches every relay it went to that the pool still has, even after a relaunch; that
+  record keeps no place when one signer signs every post, and only the cell a post was signed for when each cell has its
+  own. `AreaWatchRegistrar` registers a saved search with a matcher beside the relay, so the search alerts while the app
+  is closed: it sends only what the matcher's filter needs, the cells, topics, labels with their namespace, and kinds it
+  watches, with the quiet period, the sealed push pass and the watch's end, signed with a NIP-98 credential, and the
+  matcher keeps the watch under its owner's key. The matcher also sees the device's network address, unless the
+  registrar's `route:` is a private one. The article "Area posts over Nostr" sets it up (b200fd6af, 34d9bc7b9,
+  3850febb7, 17e7d1977, 3cf13305f, fdf32581d, fb71612e6, ef9b2c04f, 183406c36, 20c78705f).
 - **NamusKitListings,** a new kit for any marketplace's listings, such as things for sale, homes to rent, jobs and
   services, with no interface, no words and no backend of its own:
   - values for listings, prices, photos, localities, placements (a paid one always marks the listing as an ad),
@@ -219,10 +224,11 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
     `AreaPostService`, such as one on relays, with no server of its own: search by area, category and price; post, edit,
     pause, resume, mark sold, close, renew and delete; and a person sees all their own listings, those in review,
     paused, closed or expired included, and a sold one after its post expires. A listing gives only the centre of its
-    neighbourhood-sized cell, about 1 km across, so the seller's exact place stays on the device. Each photo is prepared
-    on the device before it's published (resized, re-encoded and stripped of location and camera data, with a thumbnail)
-    and leaves the photo host once the area serves no version that shows it; erasing the app's data erases the device's
-    record of what it posted (`AreaListingService.Policy`; f6bbe7224, 24167b659, f59ab4fa2, afa04ca26, db7e2ea06);
+    neighbourhood-sized cell, about 1.2 by 0.6 km, so the seller's exact place stays on the device. Each photo is
+    prepared on the device before it's published (resized, re-encoded and stripped of location and camera data, with a
+    thumbnail) and leaves the photo host once the area serves no version that shows it; erasing the app's data erases
+    the device's record of what it posted (`AreaListingService.Policy`; f6bbe7224, 24167b659, f59ab4fa2, afa04ca26,
+    db7e2ea06);
   - `SavedListingsSync`, which keeps saved listings in step with the person's other devices when the backend keeps a
     private synced list, and on the device otherwise (54bf21dea);
   - `ListingIndexing`, for backends that narrow searches by exact values: a listing's category topics, its price's band
@@ -247,16 +253,20 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
     or one with no code, no connection (ba5be16ef);
   - a sale republishes the listing as sold until its sold lifetime ends. A deletion (NIP-09) names the listing's address
     and kind and goes to the app's relay and every relay a version of it went to, those the app has since dropped
-    included; once the app's relay has taken it, the listing's photos leave the photo host, unless another of the
-    person's listings shows them (29668c35b, c0f5b9a00);
+    included, through the pool's `makeRelay`; once the app's relay has taken it, the listing's photos leave the photo
+    host, unless another of the person's listings shows them (29668c35b, c0f5b9a00);
   - searches by area ask for the geohash cells that cover it, and prices match in the marketplace's currency on the
     phone. People are named through the app's `PersonKeys` (a key's npub by default), and `NostrListingService.owner` is
     the person the service posts as, for the app's `ListingCenter`, which can share the service's store (4771e6745);
   - moderators' NIP-32 labels become decisions, saved listings sync between the person's devices as a private NIP-51
-    list only their key can read, and `ListingShareLink` is a listing's naddr with the app relay's hint (aea9a81a3);
-  - `SavedSearchRelayAlerts` registers each saved search that alerts with a matcher beside the relay, so it alerts while
-    the app is closed: it renews them, tries again after a failure, keeps what it registered across launches, and
-    withdraws them in a data wipe (a7a730851, fd43ac957, 1c8b85b25);
+    list only their key can read, and `ListingShareLink` is a listing's naddr, which still opens it after its owner
+    edits it, with the app relay's hint, wss relays only (aea9a81a3);
+  - `SavedSearchRelayAlerts` registers each saved search that alerts with a matcher beside the relay, through
+    NamusKitPlacesNostr's `AreaWatchRegistrar`, so it alerts while the app is closed: it renews them, tries again after
+    a failure, keeps what it registered across launches, and withdraws them in a data wipe. A watch carries the search's
+    cells, category, price bands and how often it may alert, never its point, name, words, attributes or exact prices. A
+    search of everywhere, or of a region whose code isn't a cell listings are filed in, isn't watched (a7a730851,
+    a6495e3f2, fd43ac957, 1c8b85b25, 33add0272);
   - the articles "Listings over Nostr" and "The relay's side" set the marketplace up and say what its relay does.
 - **NamusKitModeration,** a new kit for reporting and moderation in any app, with no backend and no screens of its own:
   - what a person reports, a `ReportSubject` (a person, an item, a message, or a photo or video, by its `ContentID`),
