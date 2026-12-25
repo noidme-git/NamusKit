@@ -86,12 +86,12 @@ configured relays have it, so what follows a withdrawal can go ahead, and a wait
 keeps, holds back nothing else. The record keeps the signed deletion until the withdrawal is done, so the same
 withdrawal sent again, after a relaunch too, sends that deletion to the relays still to take it, and to no other: a
 version published at an address since stays where it went, and a relay that took such a version no longer waits for
-the deletion of the one it replaced. A relay removed from the app's pool is sent a deletion only when the deletion
-names it, through a relay the service makes for it, as a `RelayPool` given a `makeRelay` does: a new deletion names
-the relays recorded for its posts when the configuration names its ``NostrAreaPostService/Configuration/relays``, and
-a kept one those still to take it. Otherwise it isn't, and the record keeps it until a withdrawal reaches it. A
-withdrawal that can't read where its posts went, such as while the device is locked, sends nothing and gives
-`unavailable`, so it can be tried again. The app's data wipe erases the record, and the events being sent, through
+the deletion of the one it replaced. A relay removed from the app's pool is sent a deletion only when the deletion names
+it, through a relay the relay service makes for it, as a `RelayPool` given a `makeRelay` does: a new deletion names the
+relays recorded for its posts when the configuration names its ``NostrAreaPostService/Configuration/relays``, and a kept
+one those still to take it. Otherwise it isn't, and the record keeps it until a withdrawal reaches it. A withdrawal that
+can't read where its posts went, such as while the device is locked, sends nothing and gives `unavailable`, so it can be
+tried again. The app's data wipe erases the record, and the events being sent, through
 ``NostrAreaPostService/register(into:)``.
 
 ### Dates

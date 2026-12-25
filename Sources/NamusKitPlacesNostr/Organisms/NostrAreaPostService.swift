@@ -47,9 +47,9 @@ import Synchronization
 ///   ``AreaPostError/copiesPending``, whatever the wait: the configured relays have it, so what follows a withdrawal
 ///   can go ahead, and the record keeps the deletion, which the same withdrawal sent again sends to the relays still to
 ///   take it alone. A recorded relay the `RelayService` no longer holds is sent a deletion that names it, through a
-///   relay the service makes for it, as a `RelayPool` given a `makeRelay` does: a new one names the relays recorded
-///   when the configuration names its ``Configuration/relays``, a kept one those still to take it. Else it isn't, and
-///   stays recorded until a withdrawal reaches it.
+///   relay the relay service makes for it, as a `RelayPool` given a `makeRelay` does: a new one names the relays
+///   recorded when the configuration names its ``Configuration/relays``, a kept one those still to take it. Else it
+///   isn't, and stays recorded until a withdrawal reaches it.
 /// - **Dates.** The transport dates each event as it makes it, and a replaceable post's writes in the order made, as
 ///   NamusKitPlaces' contract says: a new version after the last version or withdrawal at its address, a second on
 ///   when the clock hasn't moved that far, and a withdrawal no earlier than the last version, each as it went out,
