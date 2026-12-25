@@ -111,7 +111,7 @@ type GiftWrap struct {
 // that asks learns the wrap comes from that key: publish on the operator's own relay. It returns ErrOptions for no
 // mailbox, a key that isn't 64 lowercase hex digits, a kind out of range, or a Relay Accepted doesn't take.
 func NewGiftWrap(mailbox contract.Mailbox, to string, relay Relay, kind nostr.Kind) (*GiftWrap, error) {
-	if mailbox == nil || (contract.Ref{Type: contract.RefKey, Value: to}).Validate() != nil || !isKind(kind) ||
+	if mailbox == nil || (contract.Ref{Type: contract.RefKey, Value: to}).Validate() != nil || !kind.IsValid() ||
 		relay.check() != nil {
 		return nil, ErrOptions
 	}

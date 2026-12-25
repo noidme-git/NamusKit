@@ -9,9 +9,6 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 )
 
-// largestKind is the largest event kind (NIP-01).
-const largestKind nostr.Kind = 65535
-
 // Accepted is a canary of a relay's writes and its store: it signs an event of kind, a kind the relay accepts, which
 // names the monitor's key in its one p tag, so a relay that gives such a kind only to its recipient gives it back, and
 // expires after the Relay's Lifetime (NIP-40); publishes it; and reads it back on a new connection, by its ID, kind and
@@ -119,15 +116,10 @@ func Login(name string, gate Relay) (Canary, error) {
 
 // checkSocket refuses a canary over a socket that can't run: no name, a kind out of range, or a Relay it can't reach.
 func checkSocket(name string, relay Relay, kind nostr.Kind) error {
-	if name == "" || !isKind(kind) || relay.check() != nil {
+	if name == "" || !kind.IsValid() || relay.check() != nil {
 		return ErrOptions
 	}
 	return nil
-}
-
-// isKind reports whether kind is an event kind: 0 to 65535 (NIP-01).
-func isKind(kind nostr.Kind) bool {
-	return kind >= 0 && kind <= largestKind
 }
 
 // canaryEvent is a canary event of kind, signed by the relay's signer and dated now on its clock: it names the
