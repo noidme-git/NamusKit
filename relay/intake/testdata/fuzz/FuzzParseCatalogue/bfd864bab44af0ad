@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1, \"version\": 1, \"issuedDate\": 0, \"languages\": [\"pt-PT\", \"pt-BR\"], \"reasons\": [{\"id\": \"spam\", \"title\": {\"pt-PT\": \"pt-PT\", \"pt-BR\": \"pt-BR\"}, \"subjects\": [\"item\"]}]}")

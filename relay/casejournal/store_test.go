@@ -52,7 +52,7 @@ func signingKey(seed string) ed25519.PrivateKey {
 }
 
 // keyFileHolding writes contents to a key file only its owner may read, and loads it as an instance's secret.
-func keyFileHolding(t *testing.T, contents []byte) keyfile.Key {
+func keyFileHolding(t testing.TB, contents []byte) keyfile.Key {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "audit.pem")
 	if err := os.WriteFile(path, contents, 0o600); err != nil {
@@ -70,7 +70,7 @@ func keyFileHolding(t *testing.T, contents []byte) keyfile.Key {
 }
 
 // auditKey is the key the seed names, in a key file as an operator keeps the audit key: PKCS #8 in PEM.
-func auditKey(t *testing.T, seed string) keyfile.Key {
+func auditKey(t testing.TB, seed string) keyfile.Key {
 	t.Helper()
 	der, err := x509.MarshalPKCS8PrivateKey(signingKey(seed))
 	if err != nil {
@@ -81,7 +81,7 @@ func auditKey(t *testing.T, seed string) keyfile.Key {
 
 // harness is a store's folder, clock and audit key in a test.
 type harness struct {
-	t     *testing.T
+	t     testing.TB
 	dir   string
 	clock *testkit.ManualClock
 	key   keyfile.Key
@@ -89,7 +89,7 @@ type harness struct {
 }
 
 // newHarness makes a folder for a store, a clock at start, and an audit key.
-func newHarness(t *testing.T) *harness {
+func newHarness(t testing.TB) *harness {
 	t.Helper()
 	return &harness{t: t, dir: t.TempDir(), clock: testkit.NewManualClock(start), key: auditKey(t, "audit")}
 }
@@ -146,16 +146,19 @@ func (h *harness) lines() []string {
 	return strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
 }
 
-// write puts lines in the journal's place, each with its newline.
+// write puts lines in the journal's place, each with its newline. Every journal a test writes so is one of
+// FuzzOpen's seeds.
 func (h *harness) write(lines []string) {
 	h.t.Helper()
-	if err := os.WriteFile(h.path(), []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+	data := []byte(strings.Join(lines, "\n") + "\n")
+	testkit.CheckSeeds(h.t, "FuzzOpen", data)
+	if err := os.WriteFile(h.path(), data, 0o600); err != nil {
 		h.t.Fatal(err)
 	}
 }
 
 // openCase opens c in store, failing the test when it can't.
-func openCase(t *testing.T, store *casejournal.Store, c cases.Case, by casejournal.Actor) casejournal.CaseFile {
+func openCase(t testing.TB, store *casejournal.Store, c cases.Case, by casejournal.Actor) casejournal.CaseFile {
 	t.Helper()
 	file, err := store.OpenCase(c, by)
 	if err != nil {
@@ -165,7 +168,7 @@ func openCase(t *testing.T, store *casejournal.Store, c cases.Case, by casejourn
 }
 
 // apply applies op to the case numbered n in store, failing the test when it can't.
-func apply(t *testing.T, store *casejournal.Store, n cases.TicketNumber, op casejournal.Op,
+func apply(t testing.TB, store *casejournal.Store, n cases.TicketNumber, op casejournal.Op,
 	by casejournal.Actor) casejournal.CaseFile {
 	t.Helper()
 	file, err := store.Apply(n, op, by)
@@ -176,7 +179,7 @@ func apply(t *testing.T, store *casejournal.Store, n cases.TicketNumber, op case
 }
 
 // closeStore closes store, failing the test when it can't.
-func closeStore(t *testing.T, store *casejournal.Store) {
+func closeStore(t testing.TB, store *casejournal.Store) {
 	t.Helper()
 	if err := store.Close(); err != nil {
 		t.Fatalf("Close: %v", err)

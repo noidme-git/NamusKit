@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"name\":\"base\",\"owner\":\"ops\",\"rules\":[{\"id\":\"kind\",\"kind\":1,\"limit\":3,\"share\":0.5,\"on\":true,\"tags\":[[\"k\",\"1\"]],\"step\":2,\"pair\":[1,2]}],\"sets\":{\"a\":[\"x\"]},\"extra\":{\"any\":[1,{\"b\":null}]},\"note\":null,\"seed\":\"AQI=\"}")

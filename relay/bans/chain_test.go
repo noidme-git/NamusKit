@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/bans"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // chainFields are the chain's two fields of a line.
@@ -113,6 +114,7 @@ func TestAnEditBreaksTheChainWhereItIs(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParse", []byte(strings.Join(test.lines, "")))
 			list, problems := parseFile([]byte(strings.Join(test.lines, "")))
 			if !slices.Equal(problems, test.want) {
 				t.Errorf("problems %v, want %v", problems, test.want)
@@ -164,6 +166,7 @@ func TestASnapshotAndTheLinesAfterItVerify(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	testkit.CheckSeeds(t, "FuzzParse", data, append(snapshot, later...))
 	list, problems := parseFile(append(snapshot, later...))
 	if len(problems) != 0 {
 		t.Errorf("a snapshot and the lines after it: problems %v", problems)

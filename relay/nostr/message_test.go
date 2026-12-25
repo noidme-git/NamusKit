@@ -9,6 +9,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 func TestAClientsMessagesAreWrittenAsNIP01GivesThem(t *testing.T) {
@@ -98,6 +99,7 @@ func TestParseRelayMessageReadsWhatARelaySends(t *testing.T) {
 		{`["COUNT","feed",{"count":5}]`, nostr.RelayMessage{Type: "COUNT"}},
 	}
 	for _, test := range tests {
+		testkit.CheckSeeds(t, "FuzzParseRelayMessage", []byte(test.raw))
 		got, err := nostr.ParseRelayMessage([]byte(test.raw))
 		if err != nil {
 			t.Errorf("%s: %v", test.raw, err)
@@ -143,6 +145,7 @@ func TestParseRelayMessageIsStrict(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseRelayMessage", []byte(test.raw))
 			got, err := nostr.ParseRelayMessage([]byte(test.raw))
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) || !slices.Equal(refusals, test.want) {

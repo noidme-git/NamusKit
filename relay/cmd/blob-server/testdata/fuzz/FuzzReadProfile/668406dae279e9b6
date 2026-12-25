@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1, \"rules\": {\"types\": [\"application/octet-stream\"], \"maxBytes\": 4096}}\n")

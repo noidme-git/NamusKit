@@ -11,6 +11,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // goldenDocument is a catalogue's document with every field the format has, its words in English and Hindi. JSON's
@@ -173,6 +174,7 @@ func TestParseCataloguePicksALanguage(t *testing.T) {
 			}
 			document := `{"v": 1, "version": 1, "issuedDate": 0, "languages": [` + strings.Join(languages, ", ") +
 				`], "reasons": [{"id": "spam", "title": {` + strings.Join(words, ", ") + `}, "subjects": ["item"]}]}`
+			testkit.CheckSeeds(t, "FuzzParseCatalogue", []byte(document))
 			got, err := intake.ParseCatalogue([]byte(document), intake.CatalogueOptions{Languages: test.preferred})
 			if err != nil {
 				t.Fatal(err)
@@ -298,6 +300,7 @@ func TestParseCatalogueRefuses(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseCatalogue", []byte(test.document))
 			_, err := intake.ParseCatalogue([]byte(test.document), test.options)
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) || len(refusals) == 0 || refusals[0] != test.want {
@@ -323,6 +326,7 @@ func TestParseCatalogueRefusesWhatStrictDoes(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseCatalogue", []byte(test.document))
 			_, err := intake.ParseCatalogue([]byte(test.document), intake.CatalogueOptions{})
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) || len(refusals) == 0 || refusals[0].Problem != test.want {
@@ -353,10 +357,35 @@ func TestParseCatalogueTakes(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseCatalogue", []byte(test.document))
 			if _, err := intake.ParseCatalogue([]byte(test.document), intake.CatalogueOptions{}); err != nil {
 				t.Error(err)
 			}
 		})
+	}
+}
+
+// A document is refused alike on every reading, whatever order Go's maps hold its keys in: with more extras that
+// aren't text than strict keeps refusals for, the first ones in the order of their keys, and then too many.
+func TestACatalogueIsRefusedAlikeOnEveryReading(t *testing.T) {
+	extras := make([]string, strict.MaximumRefusals+1)
+	for index := range extras {
+		extras[index] = `"k` + strconv.Itoa(100+index) + `": ` + strconv.Itoa(index)
+	}
+	document := small(spam(`, "extras": {` + strings.Join(extras, ", ") + `}`))
+	testkit.CheckSeeds(t, "FuzzParseCatalogue", []byte(document))
+	_, first := intake.ParseCatalogue([]byte(document), intake.CatalogueOptions{})
+	refusals, isErrors := errors.AsType[strict.Errors](first)
+	if !isErrors || len(refusals) != strict.MaximumRefusals+1 || refusals[0].Path != "$.reasons[0].extras.k100" ||
+		refusals[strict.MaximumRefusals-1].Path != "$.reasons[0].extras.k115" {
+		t.Fatalf("got %v; want the first %d extras, in the order of their keys, then too many", first,
+			strict.MaximumRefusals)
+	}
+	for range 8 {
+		if _, again := intake.ParseCatalogue([]byte(document), intake.CatalogueOptions{}); !reflect.DeepEqual(again,
+			first) {
+			t.Fatalf("read once: %v\nthen: %v", first, again)
+		}
 	}
 }
 

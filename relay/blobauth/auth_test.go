@@ -144,7 +144,9 @@ func TestCheckAccepts(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			auth := newAuth(t, testkit.NewManualClock(time.Unix(checkedAt, 0)), test.config)
-			event, err := auth.Check(header(t, authorization(t, alice, test.event)), test.request)
+			credential := header(t, authorization(t, alice, test.event))
+			testkit.CheckSeeds(t, "FuzzCheck", []byte(credential))
+			event, err := auth.Check(credential, test.request)
 			if err != nil {
 				t.Fatalf("Check: %v", err)
 			}
@@ -230,6 +232,7 @@ func TestCheckRefuses(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzCheck", []byte(test.header))
 			auth := newAuth(t, testkit.NewManualClock(time.Unix(checkedAt, 0)), blobauth.Config{})
 			event, err := auth.Check(test.header, test.request)
 			if !errors.Is(err, test.want) {
@@ -274,6 +277,7 @@ func TestCheckAllowsAClockAhead(t *testing.T) {
 				e.CreatedAt = checkedAt + int64(test.created)
 				withTag("expiration", strconv.Itoa(checkedAt+test.expiration))(e)
 			}))
+			testkit.CheckSeeds(t, "FuzzCheck", []byte(credential))
 			if _, err := auth.Check(credential, uploadPhoto); !errors.Is(err, test.want) {
 				t.Errorf("Check: got %v, want %v", err, test.want)
 			}

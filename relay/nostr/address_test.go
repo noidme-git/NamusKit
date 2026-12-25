@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 func TestKindClasses(t *testing.T) {
@@ -59,6 +60,7 @@ func TestAddressRoundTrips(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseAddress", []byte(test.text))
 			got, err := nostr.ParseAddress(test.text)
 			if err != nil {
 				t.Fatalf("ParseAddress: %v", err)
@@ -99,6 +101,7 @@ func TestParseAddressRefuses(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseAddress", []byte(test.text))
 			if _, err := nostr.ParseAddress(test.text); err != test.want {
 				t.Errorf("ParseAddress: got %v, want %v", err, test.want)
 			}

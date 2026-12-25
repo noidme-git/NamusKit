@@ -10,6 +10,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // otherID is an event ID other than the sample's, and otherPubKey a key other than its author's.
@@ -123,6 +124,7 @@ func TestParseFilterIsStrict(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseFilter", []byte(test.raw))
 			_, err := nostr.ParseFilter([]byte(test.raw))
 			if test.want == nil {
 				if err != nil {
@@ -213,6 +215,7 @@ func TestAFilterDecodesItselfStrictly(t *testing.T) {
 		t.Errorf("an event with no e tag meets a filter that asks for one")
 	}
 	for _, raw := range []string{`{"foo":1}`, `{"Kinds":[1]}`, `{"kinds":[70000]}`, `{"ids":["x"]}`} {
+		testkit.CheckSeeds(t, "FuzzParseFilter", []byte(raw))
 		if err := json.Unmarshal([]byte(raw), &nostr.Filter{}); !errors.As(err, new(strict.Errors)) {
 			t.Errorf("json.Unmarshal of %s: got %v, want ParseFilter's refusal", raw, err)
 		}

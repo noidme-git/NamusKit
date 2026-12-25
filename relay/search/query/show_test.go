@@ -10,6 +10,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/search/query"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // sampleAuthor is a public key, as 64 lowercase hex digits.
@@ -26,6 +27,7 @@ func TestAQueryShowsOnlyCounts(t *testing.T) {
 		Tags:    map[string][]string{"g": {"tdr1w"}, "t": {"cycles", "sport"}},
 		Search:  &search,
 	}
+	testkit.CheckSeeds(t, "FuzzParse", []byte(search))
 	q, err := newParser(t, query.Limits{}).Parse(filter)
 	if err != nil {
 		t.Fatalf("Parse: %v", err)

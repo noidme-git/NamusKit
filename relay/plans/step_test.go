@@ -10,6 +10,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/plans"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // Public values the steps name: NIP-19's sample key, an event ID made with it, the SHA-256 of no bytes, an address
@@ -186,6 +187,7 @@ func TestStepRefusals(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseStep", []byte(test.json))
 			step, err := plans.ParseStep([]byte(test.json))
 			var got strict.Errors
 			if !errors.As(err, &got) {

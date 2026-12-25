@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("bike lang:en domain:example.com nsfw:false x-y:1")

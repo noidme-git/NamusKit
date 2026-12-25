@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1,\n \"id\": \"sample\",\n \"apns\": {\"topic\": \"org.example.sample\", \"environment\": \"production\", \"team\": \"ABCDE12345\", \"keyID\": \"FGHIJ67890\",\n  \"key\": \"\x2d\x2d\x2d\x2d\x2dBEGIN PRIVATE KEY\x2d\x2d\x2d\x2d\x2d\\nAAAA\\n\x2d\x2d\x2d\x2d\x2dEND PRIVATE KEY\x2d\x2d\x2d\x2d\x2d\\n\"},\n \"templates\": \"@push/sample.json\",\n \"flags\": [{\"name\": \"call\", \"bit\": 1}, {\"name\": \"note\", \"bit\": 2}]\n}")

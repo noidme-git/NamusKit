@@ -16,6 +16,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/contract/contracttest"
 	"github.com/noidme-git/NamusKit/relay/control"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // The client gives each op as the seam that does it.
@@ -90,9 +91,10 @@ func serve(t *testing.T, path string, mux control.Mux) {
 }
 
 // exchange sends line, and a newline, on a connection of its own to the socket at path, and returns the answer's
-// line, without its newline.
+// line, without its newline. FuzzRespond's seeds hold each line it sends.
 func exchange(t *testing.T, path, line string) string {
 	t.Helper()
+	testkit.CheckSeeds(t, "FuzzRespond", []byte(line))
 	conn, err := net.Dial("unix", path)
 	if err != nil {
 		t.Fatal(err)

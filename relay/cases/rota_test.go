@@ -10,6 +10,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // testZone is the zone the sample rotas name: its clocks follow a POSIX rule with a summer hour, five hours behind
@@ -207,6 +208,7 @@ func TestARotaCoversTheWeek(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseRota", []byte(test.raw))
 			_, err := cases.ParseRota([]byte(test.raw), zones(t))
 			if !reflect.DeepEqual(err, test.want) {
 				t.Errorf("ParseRota: %v, want %v", err, test.want)
@@ -287,6 +289,7 @@ func TestARotaIsReadStrictly(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseRota", []byte(test.raw))
 			rota, err := cases.ParseRota([]byte(test.raw), zones(t))
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) || !reflect.DeepEqual(refusals, test.want) {
@@ -304,7 +307,9 @@ func TestARotaAsksTheZoneDatabaseOnlyForAZoneName(t *testing.T) {
 		"Test/East ern", strings.Repeat("Z", 65)} {
 		t.Run(name, func(t *testing.T) {
 			asked := false
-			_, err := cases.ParseRota([]byte(`{"zone": "`+name+`", "routes": {"warn": {"to": ["queue"]}}}`),
+			raw := `{"zone": "` + name + `", "routes": {"warn": {"to": ["queue"]}}}`
+			testkit.CheckSeeds(t, "FuzzParseRota", []byte(raw))
+			_, err := cases.ParseRota([]byte(raw),
 				func(string) (*time.Location, error) {
 					asked = true
 					return time.UTC, nil

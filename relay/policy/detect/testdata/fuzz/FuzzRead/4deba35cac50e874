@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 0.1e+1, \"detectors\": [\n  {\"id\": \"n\", \"type\": \"digits\", \"class\": \"c\", \"minRun\": 80E-1, \"maxGap\": -0}]}")

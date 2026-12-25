@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"type\":\"lookup\",\"type\":\"lookup\",\"query\":1}")

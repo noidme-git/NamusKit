@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1,\n  \"detectors\": [], \"lists\": {\"a\": [\"\\\"\\\\\\/\\b\\f\\n\\r\\t \\u00e9\\ud83d\\ude00 x\"]}}")

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1,\n \"id\": \"sample\",\n \"apns\": {\"topic\": \"org.example.sample\", \"environment\": \"production\", \"team\": \"ABCDE12345\", \"keyID\": \"FGHIJ67890\",\n  \"key\": \"#secret:push-team-key\"},\n \n \"flags\": [{\"name\": \"call\", \"bit\": 1}, {\"name\": \"note\", \"bit\": 2}]\n}")

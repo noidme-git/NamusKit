@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"ids\":[\"x\"],\"kinds\":[-1],\"limit\":-1}")

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"cells\":[\"u4pru\"],\"expires\":1800086400,\"kinds\":[1,30402],\"labelNamespace\":\"ugc\",\"labels\":[],\"pass\":\"+/8AAQ==\",\"quietPeriodSeconds\":0,\"topics\":[]}")

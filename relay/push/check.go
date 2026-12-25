@@ -10,14 +10,14 @@ import (
 // maxName is the longest name of a template, class, flag, bucket or value's key, in bytes.
 const maxName = 64
 
-// checker collects a file's refusals.
+// checker collects a file's refusals, within the bounds a strict.Collector keeps, as every relay file's are.
 type checker struct {
-	refusals strict.Errors
+	refusals strict.Collector
 }
 
-// refuse records a problem at a JSON path.
+// refuse records a problem at a JSON path, unless the refusals are full.
 func (c *checker) refuse(path string, problem strict.Problem) {
-	c.refusals = append(c.refusals, strict.Error{Path: path, Problem: problem})
+	c.refusals.Refuse(path, problem)
 }
 
 // required refuses an empty value with Missing, and reports whether it was given.

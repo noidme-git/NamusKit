@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/ws"
 )
 
@@ -149,8 +150,10 @@ func TestTheAnswersCapEndsWithTheAnswer(t *testing.T) {
 	if dialed.err != nil {
 		t.Fatalf("Dial: %v", dialed.err)
 	}
+	frame := append(header(true, 0, opBinary, false, 1000), filled(1, 1000)...)
+	testkit.CheckSeeds(t, "FuzzClientRead", frame)
 	read := readAsync(dialed.conn)
-	dialed.server.raw(append(header(true, 0, opBinary, false, 1000), filled(1, 1000)...))
+	dialed.server.raw(frame)
 	if got := <-read; got.err != nil || !bytes.Equal(got.data, filled(1, 1000)) {
 		t.Fatalf("read %d bytes, %v; want the 1000 after the answer", len(got.data), got.err)
 	}
@@ -161,8 +164,10 @@ func TestAClientFailsOnAMaskedFrame(t *testing.T) {
 	if dialed.err != nil {
 		t.Fatalf("Dial: %v", dialed.err)
 	}
+	maskedHello := append(header(true, 0, opText, true, 5), masked([]byte("Hello"))...)
+	testkit.CheckSeeds(t, "FuzzClientRead", maskedHello)
 	read := readAsync(dialed.conn)
-	dialed.server.raw(append(header(true, 0, opText, true, 5), masked([]byte("Hello"))...))
+	dialed.server.raw(maskedHello)
 	dialed.server.expectClose(1002)
 	dialed.server.expectEnd()
 	expectCloseError(t, (<-read).err, ws.CloseError{Code: ws.ProtocolError})

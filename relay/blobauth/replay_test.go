@@ -55,6 +55,7 @@ func TestAcceptTakesAnAuthorizationOnceForEachBlobItNames(t *testing.T) {
 	other := hashOf("another photo")
 	uploadOther := blobauth.Request{Verb: blobauth.VerbUpload, Hash: other}
 	credential := header(t, authorization(t, nostrtest.NewSigner("alice"), withTag("x", photo, other)))
+	testkit.CheckSeeds(t, "FuzzCheck", []byte(credential))
 	auth := newAuth(t, testkit.NewManualClock(time.Unix(checkedAt, 0)), blobauth.Config{})
 	steps := []struct {
 		name    string

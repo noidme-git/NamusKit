@@ -11,6 +11,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/geohash"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/search/query"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // lowerWords keys words as a stand-in for relay/fold: lower case, split at anything but a letter or a digit.
@@ -102,6 +103,7 @@ func TestParseReadsTheSearchText(t *testing.T) {
 	parser := newParser(t, query.Limits{})
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParse", []byte(test.search))
 			got, err := parser.Parse(searching(test.search))
 			if err != nil {
 				t.Fatalf("Parse(%q): %v", test.search, err)
@@ -126,6 +128,7 @@ func fields(q query.Query) []any {
 // within: becomes the cells of the finest length that cover its circle under the limits, the centre's own first.
 func TestParseCoversWithin(t *testing.T) {
 	parser := newParser(t, query.Limits{})
+	testkit.CheckSeeds(t, "FuzzParse", []byte("near:tdr1wx within:2.5"))
 	got, err := parser.Parse(searching("near:tdr1wx within:2.5"))
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
@@ -151,6 +154,7 @@ func TestParseKeepsTheFilter(t *testing.T) {
 		Limit:   &limit,
 		Search:  &search,
 	}
+	testkit.CheckSeeds(t, "FuzzParse", []byte(search))
 	got, err := newParser(t, query.Limits{}).Parse(filter)
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
@@ -224,6 +228,7 @@ func TestParseRefuses(t *testing.T) {
 	parser := newParser(t, query.Limits{})
 	for _, test := range tests {
 		t.Run(test.search, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParse", []byte(test.search))
 			got, err := parser.Parse(searching(test.search))
 			var refusal query.ExtensionError
 			if !errors.As(err, &refusal) || refusal.Key != test.key || !errors.Is(err, test.want) {
@@ -261,6 +266,7 @@ func TestAForgedCursorOnlyMovesThePage(t *testing.T) {
 		return nostr.Filter{Kinds: []nostr.Kind{30402}, Limit: &limit, Search: &search}
 	}
 	parser := newParser(t, query.Limits{})
+	testkit.CheckSeeds(t, "FuzzParse", []byte("bike sort:new"))
 	plain, err := parser.Parse(request("bike sort:new"))
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
@@ -278,6 +284,7 @@ func TestAForgedCursorOnlyMovesThePage(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParse", []byte("bike sort:new after:"+test.forged))
 			got, err := parser.Parse(request("bike sort:new after:" + test.forged))
 			if err != nil {
 				t.Fatalf("Parse: %v", err)

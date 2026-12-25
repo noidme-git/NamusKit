@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"name\":\"sample\",\n \"host\":{\"provider\":\"example-cloud\",\"region\":\"region-1\",\"size\":\"small\"},\n \"hostnames\":[\"relay.example.org\"],\n \"modules\":[{\"module\":\"policy\",\"data\":\"/var/lib/policy\",\"profile\":\"profiles/policy.json\"}],\n \"canaries\":{\"every\":\"5m\",\"accepted\":20001},\"secrets\":{\"tls\":\"/etc/relay/secrets/tls.key\"}}")

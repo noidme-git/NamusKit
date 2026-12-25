@@ -14,6 +14,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/control"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 func TestRequestsAreReadStrictly(t *testing.T) {
@@ -169,7 +170,7 @@ func TestAServiceFailureReachesTheClient(t *testing.T) {
 
 // answerOnce makes a socket at path that answers its first connection's line with answer, and a newline unless
 // answer is longer than a line may be, then closes; a stand-in for a server that gives other answers than this
-// package's.
+// package's. FuzzAnswer's seeds hold each answer of a line.
 func answerOnce(t *testing.T, path, answer string) {
 	t.Helper()
 	listener, err := net.Listen("unix", path)
@@ -179,6 +180,9 @@ func answerOnce(t *testing.T, path, answer string) {
 	t.Cleanup(func() { _ = listener.Close() })
 	if err := os.Chmod(path, 0o600); err != nil {
 		t.Fatal(err)
+	}
+	if len(answer) <= control.MaxLineBytes {
+		testkit.CheckSeeds(t, "FuzzAnswer", []byte(answer+"\n"))
 	}
 	go func() {
 		conn, err := listener.Accept()

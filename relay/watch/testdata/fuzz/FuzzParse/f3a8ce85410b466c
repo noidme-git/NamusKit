@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"cells\":[\"tdr1v\",\"tdr1y\"],\"expires\":1802592000,\"kinds\":[30402,30402],\"labelNamespace\":\"ugc\",\"labels\":[\"free\"],\"pass\":\"+/8AAQ==\",\"quietPeriodSeconds\":900,\"topics\":[\"bikes\",\"books\"]}")

@@ -103,6 +103,7 @@ func TestAWriterKilledMidLineLeavesTheLastWholeEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	appendBytes(t, path, next[:len(next)/2])
+	testkit.CheckSeeds(t, "FuzzFile", read(t, path))
 
 	clock := testkit.NewManualClock(day)
 	reader, err := banfile.OpenReader(path, reload.Options{Now: clock.Now})
@@ -152,7 +153,9 @@ func TestAWriterKeepsALastLineThatIsntTorn(t *testing.T) {
 			if err := banfile.NewWriter(path, nil).Append(ban(1), ban(2)); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(path, test.spoil(read(t, path)), 0o600); err != nil {
+			spoiled := test.spoil(read(t, path))
+			testkit.CheckSeeds(t, "FuzzFile", spoiled)
+			if err := os.WriteFile(path, spoiled, 0o600); err != nil {
 				t.Fatal(err)
 			}
 			log := &lines{}
@@ -187,6 +190,7 @@ func TestABadLineIsSkippedAndCounted(t *testing.T) {
 	if err := writer.Append(ban(3)); err != nil {
 		t.Fatal(err)
 	}
+	testkit.CheckSeeds(t, "FuzzFile", read(t, path))
 	clock := testkit.NewManualClock(day)
 	log := &lines{}
 	reader, err := banfile.OpenReader(path, reload.Options{Now: clock.Now, Log: log.log})
@@ -355,6 +359,7 @@ func TestAFileWithNoEntryIsntTakenForAList(t *testing.T) {
 				t.Fatal(err)
 			}
 			spoiled := test.spoil(read(t, path))
+			testkit.CheckSeeds(t, "FuzzFile", spoiled)
 			if err := os.WriteFile(path, spoiled, 0o600); err != nil {
 				t.Fatal(err)
 			}

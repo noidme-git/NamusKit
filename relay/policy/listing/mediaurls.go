@@ -2,7 +2,6 @@ package listing
 
 import (
 	"errors"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,14 +10,16 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/policy"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/webfolder"
 )
 
 // What NewMediaURLs refuses a configuration with, beside NoKinds and BadTag.
 const (
 	// NoPrefixes is a MediaURLs with no blob server.
 	NoPrefixes strict.Problem = "no prefixes"
-	// BadPrefix is a blob server's prefix that isn't an http or https URL with a host, no user, no query and no
-	// fragment, ending in a slash.
+	// BadPrefix is a blob server's prefix that isn't an http or https URL that is a server's folder
+	// (webfolder.Parse): one with a host, no user, no query and no fragment, ending in a slash, which a client reads
+	// as it's written.
 	BadPrefix strict.Problem = "a prefix that isn't a server's folder, ending in a slash"
 	// BadMax is a most photos below 1.
 	BadMax strict.Problem = "a most below 1"
@@ -32,8 +33,8 @@ type MediaURLsConfig struct {
 	Kinds []nostr.Kind `json:"kinds"`
 	// Tags are the tags it reads photos from: "image", and "imeta" for NIP-92's url fields; both when it's empty.
 	Tags []string `json:"tags"`
-	// Prefixes are the folders of the blob servers photos are on, each an http or https URL with a host, ending in a
-	// slash, such as "https://blobs.example.org/".
+	// Prefixes are the folders of the blob servers photos are on, each an http or https URL that is a server's folder
+	// (webfolder.Parse), such as "https://blobs.example.org/".
 	Prefixes []string `json:"prefixes"`
 	// Max is the most photos an event may have, from 1, counting each url once and none of a photo's other addresses.
 	Max int `json:"max"`
@@ -55,21 +56,22 @@ type MediaURLsWords struct {
 }
 
 // MediaURLs is the rule that takes an event's photos only on the app's blob servers. Every address a client may load
-// for a photo, its url and the thumb, image and fallback its imeta gives (NIP-94), is one of the rule's prefixes,
-// then, when the rule requires it, a SHA-256 in lowercase hex and perhaps an extension of 1 to 8 lowercase ASCII
-// letters and digits ("<hash>.jpg"), with no query, fragment or folder; and then the photo's x, when its imeta gives
-// one, is its url's hash. An event has at most the rule's most photos, each url counted once: a photo given by an
-// image and an imeta is one photo, and its other addresses are no more. It refuses, as invalid, at the tag that gave
-// the photo:
+// for a photo, its url and the thumb, image and fallback its imeta gives (NIP-94), is in the folder of one of the
+// rule's prefixes, as a client resolves it (webfolder.Folder's Holds: so with no backslash, space or dot segment),
+// then, when the rule requires it, is that prefix and a SHA-256 in lowercase hex and perhaps an extension of 1 to 8
+// lowercase ASCII letters and digits ("<hash>.jpg"), with no query, fragment or folder; and then the photo's x, when
+// its imeta gives one, is its url's hash. An event has at most the rule's most photos, each url counted once: a
+// photo given by an image and an imeta is one photo, and its other addresses are no more. It refuses, as invalid, at
+// the tag that gave the photo:
 //
 //   - with "<id>.host": a photo that isn't an http or https URL (as package nip99 reads image and imeta), or with an
-//     address on none of the prefixes;
+//     address in none of the prefixes' folders;
 //   - with "<id>.hash": a photo with an address that isn't a hash after its prefix, or an x that isn't its url's;
 //   - with "<id>.max": the first photo past the most.
 type MediaURLs struct {
 	rule
 	tags       []string
-	prefixes   []string
+	folders    []webfolder.Folder
 	max        int
 	hashInPath bool
 	words      MediaURLsWords
@@ -84,8 +86,8 @@ const (
 
 // NewMediaURLs makes a MediaURLs. It refuses, as a strict.Errors: no kinds (NoKinds, at $.kinds); a tag other than
 // image and imeta, or one given twice (BadTag, at its path in $.tags); no prefixes (NoPrefixes, at $.prefixes), or
-// one that isn't an http or https URL with a host and no user, query or fragment, ending in a slash (BadPrefix, at its
-// path); and a most below 1 (BadMax, at $.max).
+// one that isn't an http or https URL that is a server's folder (BadPrefix, at its path); and a most below 1 (BadMax,
+// at $.max).
 func NewMediaURLs(c MediaURLsConfig) (*MediaURLs, error) {
 	var refusals strict.Collector
 	r := newRule(c.ID, "mediaurls", c.Kinds, &refusals)
@@ -101,10 +103,13 @@ func NewMediaURLs(c MediaURLsConfig) (*MediaURLs, error) {
 	if len(c.Prefixes) == 0 {
 		refusals.Refuse("$.prefixes", NoPrefixes)
 	}
+	folders := make([]webfolder.Folder, 0, len(c.Prefixes))
 	for index, prefix := range c.Prefixes {
-		if !isFolder(prefix) {
+		folder, isFolder := webfolder.Parse(prefix)
+		if scheme := folder.Scheme(); !isFolder || scheme != "https" && scheme != "http" {
 			refusals.Refuse("$.prefixes["+strconv.Itoa(index)+"]", BadPrefix)
 		}
+		folders = append(folders, folder)
 	}
 	if c.Max < 1 {
 		refusals.Refuse("$.max", BadMax)
@@ -117,17 +122,8 @@ func NewMediaURLs(c MediaURLsConfig) (*MediaURLs, error) {
 		Hash: or(c.Words.Hash, defaultHashWords),
 		Max:  or(c.Words.Max, defaultMaxWords),
 	}
-	return &MediaURLs{rule: r, tags: slices.Clone(tags), prefixes: slices.Clone(c.Prefixes), max: c.Max,
-		hashInPath: c.HashInPath, words: words}, nil
-}
-
-// isFolder reports whether prefix is a server's folder: an http or https URL with a host, no user, no query and no
-// fragment, ending in a slash, so a photo's address that starts with it is on that server and in that folder.
-func isFolder(prefix string) bool {
-	address, err := url.Parse(prefix)
-	return err == nil && (address.Scheme == "https" || address.Scheme == "http") && address.Host != "" &&
-		address.User == nil && address.Opaque == "" && !strings.ContainsAny(prefix, "?#") &&
-		strings.HasSuffix(prefix, "/")
+	return &MediaURLs{rule: r, tags: slices.Clone(tags), folders: folders, max: c.Max, hashInPath: c.HashInPath,
+		words: words}, nil
 }
 
 // Check refuses an event of the rule's kinds with a photo off the rule's servers or not named by its hash, or with
@@ -181,14 +177,13 @@ func (r *MediaURLs) fault(image nip99.Image) string {
 }
 
 // place reads a photo's address: the hash it's named by, when the rule requires one, and what keeps it off the
-// rule's servers: "host" when it starts with none of the prefixes, "hash" when the rule requires a hash and no prefix
-// it starts with is followed by one, and empty for nothing.
+// rule's servers: "host" when it's in none of the prefixes' folders, "hash" when the rule requires a hash and no
+// prefix whose folder holds it is followed by one, and empty for nothing.
 func (r *MediaURLs) place(address string) (hash, why string) {
 	why = "host"
-	for _, prefix := range r.prefixes {
-		name, found := strings.CutPrefix(address, prefix)
-		switch {
-		case !found:
+	for _, folder := range r.folders {
+		switch name := strings.TrimPrefix(address, folder.String()); {
+		case !folder.Holds(address):
 			continue
 		case !r.hashInPath:
 			return "", ""

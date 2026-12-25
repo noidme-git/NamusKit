@@ -67,19 +67,21 @@ func hasNostrSecret(text string) bool {
 }
 
 // hasBearerToken reports whether text, in lower case, holds the word "bearer", spaces, and a token long enough to
-// be a credential.
+// be a credential. The word stands on its own: no letter comes before it in text, so "forbearer" and the second
+// "bearer" of "bearerbearer" aren't it.
 func hasBearerToken(text string) bool {
-	for {
-		before, after, found := strings.Cut(text, "bearer")
-		if !found {
+	for start := 0; ; start++ {
+		found := strings.Index(text[start:], "bearer")
+		if found < 0 {
 			return false
 		}
-		isWord := before == "" || !isLetter(before[len(before)-1])
+		start += found
+		isWord := start == 0 || !isLetter(text[start-1])
+		after := text[start+len("bearer"):]
 		spaces := leading(after, isSpace)
 		if isWord && spaces > 0 && leading(after[spaces:], isTokenCharacter) >= shortestToken {
 			return true
 		}
-		text = after
 	}
 }
 

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("lang:x0 lang:x1 lang:x2 lang:x3 lang:x4 lang:x5 lang:x6 lang:x7 lang:x8 lang:x9 lang:x10 lang:x11 lang:x12 lang:x13 lang:x14 lang:x15 w")

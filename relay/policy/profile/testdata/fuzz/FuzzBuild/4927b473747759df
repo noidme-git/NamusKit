@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\n  \"v\": 1,\n  \"rules\": [\n    {\"rule\": \"note\", \"options\": {\"id\": \"third\"}},\n    {\"rule\": \"note\", \"options\": {\"id\": \"first\"}},\n    {\"rule\": \"count\", \"options\": {}},\n    {\"rule\": \"note\", \"options\": {\"id\": \"second\"}}\n  ]\n}\n")

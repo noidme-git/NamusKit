@@ -95,6 +95,7 @@ func TestParseReport(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			seedReport(t, test.event)
 			got, err := intake.ParseReport(test.event)
 			if err != nil {
 				t.Fatal(err)
@@ -152,6 +153,7 @@ func TestParseReportRefuses(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			seedReport(t, test.event)
 			if _, err := intake.ParseReport(test.event); err != test.want {
 				t.Errorf("error %v; want %v", err, test.want)
 			}

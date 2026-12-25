@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("after:AUApAAAAAAAAAAAAAGdp_8Crq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq")

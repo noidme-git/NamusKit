@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\n\t  \"v\": 2,\n\t  \"extra\": true,\n\t  \"sets\": {\n\t    \"peers\": [\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"],\n\t    \"lists/words.txt\": [\"shadows a list file\"]\n\t  },\n\t  \"rules\": [\n\t    {\"rule\": \"keyed\", \"options\": {\"key\": \"nsec\x31qqqqqqqqqq\"}}\n\t  ]\n\t}")

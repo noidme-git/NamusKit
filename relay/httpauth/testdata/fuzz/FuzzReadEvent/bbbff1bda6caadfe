@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("nostr WyJ+fn4/Pz8iXQ==")

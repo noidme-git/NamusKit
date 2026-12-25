@@ -97,9 +97,9 @@ type Pushes struct {
 }
 
 // ParseAppProfile reads an app's push profile, resolving its team key's secret against the scope the instance gives
-// it. It refuses, with strict.Errors listing every refusal at its JSON path, a file strict refuses, a value shaped
-// like a key wherever it stands (config.InlineKey), a secret the instance doesn't name (config.UnknownSecret), and a
-// profile that breaks one of the format's rules.
+// it. It refuses, with strict.Errors listing every refusal at its JSON path within the bounds a strict.Collector
+// keeps, a file strict refuses, a value shaped like a key wherever it stands (config.InlineKey), a secret the instance
+// doesn't name (config.UnknownSecret), and a profile that breaks one of the format's rules.
 func ParseAppProfile(data []byte, scope config.Scope) (AppProfile, error) {
 	var read AppProfile
 	if err := strict.DecodeFile(data, &read, config.RefuseInlineKeys()); err != nil {
@@ -107,8 +107,8 @@ func ParseAppProfile(data []byte, scope config.Scope) (AppProfile, error) {
 	}
 	var check checker
 	read.check(&check, scope)
-	if len(check.refusals) > 0 {
-		return AppProfile{}, check.refusals
+	if err := check.refusals.Err(); err != nil {
+		return AppProfile{}, err
 	}
 	return read, nil
 }
@@ -211,8 +211,8 @@ func (p AppProfile) Pushes(set TemplateSet) (Pushes, error) {
 		}
 		limits.checkClasses(&c, "$.limits", set.Templates)
 	}
-	if len(c.refusals) > 0 {
-		return Pushes{}, c.refusals
+	if err := c.refusals.Err(); err != nil {
+		return Pushes{}, err
 	}
 	return Pushes{Templates: served, Limits: limits}, nil
 }

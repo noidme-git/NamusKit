@@ -6,6 +6,7 @@ import (
 	"io"
 	"testing"
 
+	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/ws"
 )
 
@@ -23,6 +24,15 @@ func sendFrame(fin bool, opcode byte, payload []byte) step {
 // expectFrame is a step that reads one frame from a server: unmasked, final.
 func expectFrame(opcode byte, payload []byte) step {
 	return step{expect: &frame{fin: true, opcode: opcode, payload: payload}}
+}
+
+// sent is the bytes the steps send, in order: a scripted exchange as a fuzz test's seed holds it.
+func sent(steps []step) []byte {
+	var out []byte
+	for _, s := range steps {
+		out = append(out, s.send...)
+	}
+	return out
 }
 
 // run plays the steps from the peer's side.
@@ -60,9 +70,11 @@ func readAsync(conn *ws.Conn) <-chan message {
 
 func TestServerReadsRFC6455sMaskedHello(t *testing.T) {
 	// RFC 6455, section 5.7: "A single-frame masked text message ... (contains "Hello")".
+	hello := []byte{0x81, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58}
+	testkit.CheckSeeds(t, "FuzzServerRead", hello)
 	conn, client := accepted(t, options())
 	read := readAsync(conn)
-	client.raw([]byte{0x81, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58})
+	client.raw(hello)
 	got := <-read
 	if got.err != nil || got.kind != ws.Text || string(got.data) != "Hello" {
 		t.Fatalf("read %v %q %v, want Text \"Hello\"", got.kind, got.data, got.err)
@@ -162,6 +174,7 @@ func TestServerJoinsFragments(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzServerRead", sent(test.steps))
 			conn, client := accepted(t, options())
 			read := readAsync(conn)
 			client.run(test.steps)
@@ -217,6 +230,7 @@ func TestServerFailsOnAFrameRFC6455Refuses(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzServerRead", bytes.Join(test.sends, nil))
 			conn, client := accepted(t, options())
 			read := readAsync(conn)
 			for _, send := range test.sends {

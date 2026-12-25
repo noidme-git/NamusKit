@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"note\":\"after\",\"sets\":{\"b\":2},\"list\":[{\"id\":\"after\"}],\"any\":{\"owner\":\"after\"},\"count\":1}")

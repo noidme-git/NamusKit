@@ -19,6 +19,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/backup"
 	"github.com/noidme-git/NamusKit/relay/keyfile"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // The target tests' backup: its name and some bytes that stand for it.
@@ -78,10 +79,13 @@ func TestTargetsRefuseANameThatIsntABackupsName(t *testing.T) {
 	}
 }
 
-// credentials is a credentials file for storage that speaks S3's protocol, made up for the tests.
+// credentials is a credentials file for storage that speaks S3's protocol, made up for the tests. FuzzNewS3's seeds
+// hold it.
 func credentials(t *testing.T) keyfile.Key {
 	t.Helper()
-	return keyFile(t, `{"region":"region-1","access_key_id":"TESTKEYID","secret_access_key":"test/secret+key"}`+"\n")
+	file := `{"region":"region-1","access_key_id":"TESTKEYID","secret_access_key":"test/secret+key"}` + "\n"
+	testkit.CheckSeeds(t, "FuzzNewS3", []byte(file))
+	return keyFile(t, file)
 }
 
 // received is a request the fake storage received.
@@ -185,6 +189,7 @@ func TestS3StorageIsRefusedWithoutHTTPSOrCredentials(t *testing.T) {
 	} {
 		key := credentials(t)
 		if test.credentials != "" {
+			testkit.CheckSeeds(t, "FuzzNewS3", []byte(test.credentials))
 			key = keyFile(t, test.credentials)
 		}
 		if _, err := backup.NewS3(test.link, key, http.DefaultClient, time.Now); !errors.Is(err, test.want) {

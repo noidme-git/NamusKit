@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/blob"
@@ -74,7 +75,7 @@ func TestReadConfigChecksTheNamespaces(t *testing.T) {
 	dir := t.TempDir()
 	write := func(namespaces string) string {
 		path := filepath.Join(dir, "blob-server.json")
-		writeFile(t, path, `{"v": 1, "listen": ":8080", "namespaces": [`+namespaces+`]}`)
+		writeSeeded(t, "FuzzReadConfig", path, `{"v": 1, "listen": ":8080", "namespaces": [`+namespaces+`]}`)
 		return path
 	}
 	space := func(name, host, store string) string {
@@ -113,6 +114,24 @@ func TestReadConfigChecksTheNamespaces(t *testing.T) {
 				t.Fatalf("readConfig = %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// TestReadConfigRefusesEachUnnamedFileInItsOrder: a namespace that names none of the files it shares with the relay is
+// refused for each, in the order of a namespace's keys, alike on every reading: read often enough that an order Go's
+// maps give, which starts at a random place, shows.
+func TestReadConfigRefusesEachUnnamedFileInItsOrder(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "blob-server.json")
+	writeSeeded(t, "FuzzReadConfig", path, `{"v": 1, "listen": ":8080", "namespaces": [{"name": "photos", `+
+		`"hosts": ["`+host+`"], "store": "/srv/blobs/photos"}]}`)
+	want := strict.Errors{{Path: "$.namespaces[0].profile", Problem: noFile},
+		{Path: "$.namespaces[0].bans", Problem: noFile}, {Path: "$.namespaces[0].drafts", Problem: noFile},
+		{Path: "$.namespaces[0].control", Problem: noFile}}
+	for range 32 {
+		_, err := readConfig(path)
+		if got, isErrors := errors.AsType[strict.Errors](err); !isErrors || !slices.Equal(got, want) {
+			t.Fatalf("readConfig = %v, want %v", err, want)
+		}
 	}
 }
 

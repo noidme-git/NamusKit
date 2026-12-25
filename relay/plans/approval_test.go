@@ -11,6 +11,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/plans"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // heldCase is a report whose subject was held while it was looked at.
@@ -193,6 +194,7 @@ func TestPublicLabelsSayOnlyRemovedHeldOrWarning(t *testing.T) {
 	for _, label := range []string{"approved", "spam.repeat", "Removed", ""} {
 		raw := `{"kind":"label","label":"` + label + `","namespace":"` + sampleSpace + `","events":` +
 			list(sampleEventID) + `}`
+		testkit.CheckSeeds(t, "FuzzParseStep", []byte(raw))
 		_, err := plans.ParseStep([]byte(raw))
 		var refusals strict.Errors
 		if !errors.As(err, &refusals) || len(refusals) != 1 || refusals[0].Path != "$.label" ||

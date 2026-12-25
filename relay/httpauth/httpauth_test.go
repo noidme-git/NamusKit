@@ -15,6 +15,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // The request the credentials below are for, checked at one time with a window that differs on either side.
@@ -103,6 +104,7 @@ func TestVerifyAccepts(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzVerify", []byte(test.header))
 			event, err := httpauth.Verify(test.header, test.request, window, now)
 			if err != nil {
 				t.Fatalf("Verify: %v", err)
@@ -197,6 +199,7 @@ func TestVerifyRefuses(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzVerify", []byte(test.header))
 			event, err := httpauth.Verify(test.header, test.request, window, now)
 			if !errors.Is(err, test.want) {
 				t.Errorf("Verify: got %.200v, want %v", err, test.want)
@@ -215,6 +218,7 @@ func TestVerifyRefuses(t *testing.T) {
 // past it is read: a header can't make the check's stack or memory grow with its length.
 func TestVerifyStopsAtDeepNesting(t *testing.T) {
 	nested := "Nostr " + base64.StdEncoding.EncodeToString([]byte(strings.Repeat("[", 100_000)))
+	testkit.CheckSeeds(t, "FuzzVerify", []byte(nested))
 	_, err := httpauth.Verify(nested, httpauth.Request{Method: "GET", URL: sampleURL}, window, now)
 	var refusals strict.Errors
 	if !errors.Is(err, httpauth.NotAnEvent) || !errors.As(err, &refusals) || len(refusals) == 0 {

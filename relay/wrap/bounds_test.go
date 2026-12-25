@@ -2,7 +2,6 @@ package wrap_test
 
 import (
 	"errors"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -15,16 +14,6 @@ import (
 
 // openedBound is the MaxOpened the bound tests set: 64 KiB, a sixteenth of the default.
 const openedBound = 64 << 10
-
-// bytesAllocated is how many bytes of memory f allocates, as the runtime counts them. Tests that call it don't run
-// in parallel, so what it counts is f's.
-func bytesAllocated(f func()) uint64 {
-	var before, after runtime.MemStats
-	runtime.ReadMemStats(&before)
-	f()
-	runtime.ReadMemStats(&after)
-	return after.TotalAlloc - before.TotalAlloc
-}
 
 func TestUnwrapRefusesAWrapLargerThanItOpensBeforeOpeningIt(t *testing.T) {
 	ctx := t.Context()
@@ -61,7 +50,7 @@ func TestUnwrapRefusesAWrapLargerThanItOpensBeforeOpeningIt(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			var err error
-			allocated := bytesAllocated(func() { _, err = reports.Unwrap(ctx, test.wrap) })
+			allocated := testkit.Measure(func() { _, err = reports.Unwrap(ctx, test.wrap) }).Bytes
 			if !errors.Is(err, contract.TooLarge) {
 				t.Errorf("got %v, want %v", err, contract.TooLarge)
 			}

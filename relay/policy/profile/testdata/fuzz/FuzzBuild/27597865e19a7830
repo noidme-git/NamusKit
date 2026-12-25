@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\n\t  \"v\": 1,\n\t  \"reasons\": {\"failed\": \"it\u2028failed\"},\n\t  \"sets\": {\"refusal\": [\"no\"]},\n\t  \"rules\": [\n\t    {\"rule\": \"notes\", \"options\": {\"id\": \"a\"}},\n\t    {\"rule\": \"note\", \"options\": {\"id\": \"b\", \"anwser\": \"refuse\"}},\n\t    {\"rule\": \"note\", \"options\": {\"id\": \"c\", \"answer\": \"refuse\", \"words\": \"@refusals\"}},\n\t    {\"rule\": \"note\", \"options\": {\"id\": \"d\"}},\n\t    {\"rule\": \"note\", \"options\": {\"id\": \"d\"}}\n\t  ]\n\t}")

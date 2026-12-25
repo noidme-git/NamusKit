@@ -3,11 +3,11 @@ package bans_test
 import (
 	"fmt"
 	"net/netip"
-	"runtime"
 	"testing"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/bans"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // fileOf is a ban file of count entries, of every subject, with networks of every IPv4 prefix length.
@@ -32,14 +32,10 @@ func fileOf(t *testing.T, count int) []byte {
 	return data
 }
 
-// parseCost parses data, and gives the list with what the runtime counted while it did: the allocations, and their
-// bytes, wherever in Parse they were made.
-func parseCost(data []byte) (list *bans.List, allocations, bytes uint64) {
-	var before, after runtime.MemStats
-	runtime.ReadMemStats(&before)
-	list = bans.Parse(data)
-	runtime.ReadMemStats(&after)
-	return list, after.Mallocs - before.Mallocs, after.TotalAlloc - before.TotalAlloc
+// parseCost parses data, and gives the list with what the runtime counted while it did, wherever in Parse it was made.
+func parseCost(data []byte) (list *bans.List, cost testkit.Cost) {
+	cost = testkit.Measure(func() { list = bans.Parse(data) })
+	return list, cost
 }
 
 // TestLoadingALongListCostsNoMoreForEachEntry bounds the work of loading a large list by counts, not by a time, which
@@ -50,8 +46,8 @@ func TestLoadingALongListCostsNoMoreForEachEntry(t *testing.T) {
 	const short, long = 10_000, 100_000
 	shortFile, longFile := fileOf(t, short), fileOf(t, long)
 	bans.Parse(shortFile) // what the first Parse sets up once, such as encoding/json's knowledge of a type, isn't counted
-	_, shortAllocations, shortBytes := parseCost(shortFile)
-	list, longAllocations, longBytes := parseCost(longFile)
+	_, shortCost := parseCost(shortFile)
+	list, longCost := parseCost(longFile)
 	if got := len(list.Entries()); got != long || len(list.Problems()) != 0 {
 		t.Fatalf("read %d entries and %d problems, want %d and none", got, len(list.Problems()), long)
 	}
@@ -60,8 +56,8 @@ func TestLoadingALongListCostsNoMoreForEachEntry(t *testing.T) {
 		name        string
 		short, long float64
 	}{
-		{"allocations", perEntry(shortAllocations, short), perEntry(longAllocations, long)},
-		{"bytes", perEntry(shortBytes, short), perEntry(longBytes, long)},
+		{"allocations", perEntry(shortCost.Allocations, short), perEntry(longCost.Allocations, long)},
+		{"bytes", perEntry(shortCost.Bytes, short), perEntry(longCost.Bytes, long)},
 	}
 	for _, test := range tests {
 		t.Logf("%s for each entry: %.1f of %d entries, %.1f of %d", test.name, test.short, short, test.long, long)

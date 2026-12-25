@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\n  \"v\": 1,\n  \"rules\": [\n    {\"rule\": \"note\", \"options\": {\"id\": \"from-file\", \"answer\": \"refuse\", \"words\": \"@lists/refusal.txt\"}}\n  ]\n}\n")

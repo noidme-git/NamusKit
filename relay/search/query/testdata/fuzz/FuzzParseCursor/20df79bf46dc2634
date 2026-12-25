@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("AcAKAAAAAAAAAAAAAAAAAAerq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqw")

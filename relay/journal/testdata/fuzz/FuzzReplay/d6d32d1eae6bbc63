@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"gen\":\"\\u0041AAAAAAAAAAAAAAAAAAAAA\",\"salt\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}\n")

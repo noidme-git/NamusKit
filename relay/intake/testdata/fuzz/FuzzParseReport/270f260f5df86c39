@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"pubkey\":\"8f257167b3e70843289f6b217e89e10ca6eb71e8e36d4dd5556b3654170fb504\",\"created_at\":1800000000,\"kind\":1984,\"tags\":[[\"e\",\"9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f\",\"spam\"]],\"content\":\"\"}")

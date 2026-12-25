@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("AT_wAAAAAAAAAB________-rq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqw")

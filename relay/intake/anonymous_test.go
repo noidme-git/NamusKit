@@ -14,6 +14,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // oneTimeKey is a key a reporter's device made for one report alone, as it seals a report for an anonymous reason.
@@ -189,6 +190,7 @@ func TestParseReporter(t *testing.T) {
 	}
 	for _, test := range read {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseReporter", []byte(test.raw))
 			got, err := intake.ParseReporter([]byte(test.raw))
 			if err != nil || got != test.want {
 				t.Fatalf("ParseReporter(%s) = %+v, %v; want %+v", test.raw, got, err, test.want)
@@ -217,6 +219,7 @@ func TestParseReporter(t *testing.T) {
 	}
 	for _, test := range refused {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseReporter", []byte(test.raw))
 			_, err := intake.ParseReporter([]byte(test.raw))
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) || len(refusals) == 0 || refusals[0].Problem != test.want {

@@ -1,7 +1,6 @@
 package testkit_test
 
 import (
-	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -9,20 +8,6 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
-
-// recorder is a test that keeps what it's told to report, so a test can read what Never.Check reported.
-type recorder struct {
-	testing.TB
-	reported []string
-}
-
-// Helper does nothing: a recorder marks no frames.
-func (r *recorder) Helper() {}
-
-// Errorf keeps the report.
-func (r *recorder) Errorf(format string, values ...any) {
-	r.reported = append(r.reported, fmt.Sprintf(format, values...))
-}
 
 // sessionValues is what one test's session carried: a key, two IPv6 clients, one of them in networks whose groups
 // end in zeros, and an IPv4 client, a cell and a note.

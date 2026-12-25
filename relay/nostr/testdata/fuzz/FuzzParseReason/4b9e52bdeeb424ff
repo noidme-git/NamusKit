@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("rate-limited: one edit a day [quota.edits@d retry=86400]")

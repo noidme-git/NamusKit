@@ -101,8 +101,9 @@ const (
 	scanNotAbsolute   strict.Problem = "not an absolute path: the scan's binary is never looked for on a PATH"
 )
 
-// readConfig reads the configuration file at path, and refuses one that breaks its rules, saying where. Each
-// namespace's profile path comes back as a path the server opens: beside the configuration when it's relative.
+// readConfig reads the configuration file at path, and refuses one that breaks its rules, saying where, alike on every
+// reading: a namespace's files it doesn't name in the order of its keys. Each namespace's profile path comes back as a
+// path the server opens: beside the configuration when it's relative.
 func readConfig(path string) (serverConfig, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -124,10 +125,10 @@ func readConfig(path string) (serverConfig, error) {
 	}
 	for index, space := range c.Namespaces {
 		at := fmt.Sprintf("$.namespaces[%d]", index)
-		for field, value := range map[string]string{"profile": space.Profile, "bans": space.Bans,
-			"drafts": space.Drafts, "control": space.Control} {
-			if value == "" {
-				refusals.Refuse(at+"."+field, noFile)
+		for _, file := range []struct{ key, path string }{{"profile", space.Profile}, {"bans", space.Bans},
+			{"drafts", space.Drafts}, {"control", space.Control}} {
+			if file.path == "" {
+				refusals.Refuse(at+"."+file.key, noFile)
 			}
 		}
 		if space.Profile != "" && !filepath.IsAbs(space.Profile) {

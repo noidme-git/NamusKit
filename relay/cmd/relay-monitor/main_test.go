@@ -127,8 +127,8 @@ func writeFiles(t *testing.T, canaries string) files {
 	writeFile(t, f.webhook, "https://hooks.example.org/alerts?token="+hiddenWord+"\n", 0o600)
 	writeFile(t, token, "Bearer "+hiddenWord+"\n", 0o600)
 	key, labels := monitortest.PushKey().ServerKey(), monitortest.PushLabels()
-	writeFile(t, f.push, fmt.Sprintf(`{"v":1,"apps":{"sample":{"keyID":%d,"key":"%x","request":%s,"answer":%s}}}`,
-		key.ID, key.Key, monitortest.Quoted(string(labels.Request)), monitortest.Quoted(string(labels.Answer))), 0o644)
+	writePush(t, f.push, fmt.Sprintf(`{"v":1,"apps":{"sample":{"keyID":%d,"key":"%x","request":%s,"answer":%s}}}`,
+		key.ID, key.Key, monitortest.Quoted(string(labels.Request)), monitortest.Quoted(string(labels.Answer))))
 	if canaries != "" {
 		canaries = `"canaries":` + canaries + `,`
 	}
@@ -477,11 +477,11 @@ func TestTheProgramStartsOnlyWithWhatItNeeds(t *testing.T) {
 			return args(f, refusal)
 		}, 1, "relay-monitor: the monitor's key: not a secret key\n"},
 		{"a push list of another version", canaries(webhookAlerts), func(t *testing.T, f files) []string {
-			writeFile(t, f.push, `{"v":2,"apps":{}}`, 0o644)
+			writePush(t, f.push, `{"v":2,"apps":{}}`)
 			return args(f, refusal)
 		}, 1, `push.json: $.v: not a version this program reads: "v" is 1` + "\n"},
 		{"a push key that isn't one", canaries(webhookAlerts), func(t *testing.T, f files) []string {
-			writeFile(t, f.push, `{"v":1,"apps":{"sample":{"keyID":1,"key":"abc","request":"r","answer":"a"}}}`, 0o644)
+			writePush(t, f.push, `{"v":1,"apps":{"sample":{"keyID":1,"key":"abc","request":"r","answer":"a"}}}`)
 			return args(f, refusal)
 		}, 1, "push.json: $.apps.sample.key: not an X25519 public key: 64 hex digits\n"},
 		{"canaries it can't make", canaries(webhookAlerts), func(_ *testing.T, f files) []string {

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"name\":\"sample\",\"host\":{\"provider\":\"example-cloud\",\"region\":\"region-1\",\"size\":\"small\"},\n \"hostnames\":[\"relay.example.org\",\"push.example.org\"],\"modules\":[{\"module\":\"relay\",\"data\":\"/var/lib/relay\",\"port\":7777},{\"module\":\"gate\",\"data\":\"/var/lib/relay/gate\",\"profile\":\"gate.json\",\"port\":7778}]}")

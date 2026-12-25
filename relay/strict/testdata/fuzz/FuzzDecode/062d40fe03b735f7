@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"name\":\"hus\",\"words\":{\"hus h\":\"41\"},\"extra\":[41,43,420,4.2e1]}")

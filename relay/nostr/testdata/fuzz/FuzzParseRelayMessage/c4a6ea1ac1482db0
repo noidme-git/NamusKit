@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("[\"NOTICE\",\"the relay restarts at noon\"]")

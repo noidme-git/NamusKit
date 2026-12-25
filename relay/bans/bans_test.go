@@ -9,6 +9,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // Values the tests ban: keys, IDs and hashes as 64 lowercase hex digits.
@@ -175,6 +176,7 @@ func TestParseKeepsWhatAppendWrote(t *testing.T) {
 	if got := strings.Count(string(data), "\n"); got != len(entries) {
 		t.Errorf("Append wrote %d lines, want %d", got, len(entries))
 	}
+	testkit.CheckSeeds(t, "FuzzParse", data)
 	list, problems := parseFile(data)
 	if len(problems) != 0 {
 		t.Fatalf("problems %v", problems)
@@ -220,6 +222,7 @@ func TestParseLeavesOutWhatItCantRead(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParse", []byte(test.data))
 			list, problems := parseFile([]byte(test.data))
 			if !slices.Equal(problems, test.want) {
 				t.Errorf("problems %v, want %v", problems, test.want)
@@ -263,6 +266,7 @@ func TestALastLineWithNoNewline(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParse", []byte(test.data))
 			list, problems := parseFile([]byte(test.data))
 			if !slices.Equal(problems, test.want) {
 				t.Errorf("problems %v, want %v", problems, test.want)

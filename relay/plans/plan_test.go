@@ -11,6 +11,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/plans"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // planJSON is a plan as a plan is written: its ticket, its reason and its steps, each written as a step is.
@@ -23,6 +24,7 @@ const moveDecided = `{"kind":"move","to":"decided"}`
 
 func TestPlanRoundTripsStrictly(t *testing.T) {
 	text := planJSON(sampleTicket, "spam.repeat", `{"kind":"hold","events":["`+sampleEventID+`"]}`, moveDecided)
+	testkit.CheckSeeds(t, "FuzzParsePlan", []byte(text))
 	plan, err := plans.ParsePlan([]byte(text))
 	if err != nil {
 		t.Fatalf("ParsePlan: %v", err)
@@ -65,6 +67,7 @@ func TestPlanRefusals(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParsePlan", []byte(test.json))
 			plan, err := plans.ParsePlan([]byte(test.json))
 			var got strict.Errors
 			if !errors.As(err, &got) || !reflect.DeepEqual(got, test.want) {
