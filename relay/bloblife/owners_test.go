@@ -78,9 +78,8 @@ func TestABannedKeysDeleteIsRefused(t *testing.T) {
 			case tc.refused && (!slices.Equal(record.Owners, shared.Owners) || effects != bloblife.Effects{}):
 				t.Fatalf("a refused delete: owners %v, %+v; want the record as it was, and no effects",
 					record.Owners, effects)
-			case tc.refused && (!strings.HasSuffix(err.Error(), " [blob.key.banned]") ||
-				strings.Contains(err.Error(), alice)):
-				t.Fatalf("X-Reason %q; want words and [blob.key.banned], and never the key", err.Error())
+			case tc.refused && err.Error() != "blob.key.banned":
+				t.Fatalf("the refusal reads %q; want its id alone, blob.key.banned, and never the key", err.Error())
 			}
 
 			want := bloblife.NotOwner
