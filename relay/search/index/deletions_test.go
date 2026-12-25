@@ -17,9 +17,14 @@ func deletion(author string, made time.Time, tags ...[]string) nostr.Event {
 	return nostr.Event{ID: id(999), PubKey: author, CreatedAt: made.Unix(), Kind: 5, Tags: tags}
 }
 
+// addressOf is the address of listing number n by author.
+func addressOf(n int, author string) nostr.Address {
+	return nostr.Address{Kind: listingKind, PubKey: author, Identifier: "item-" + strconv.Itoa(n)}
+}
+
 // address is the address of listing number n by author, as an a tag names it.
 func address(n int, author string) string {
-	return nostr.Address{Kind: listingKind, PubKey: author, Identifier: "item-" + strconv.Itoa(n)}.String()
+	return addressOf(n, author).String()
 }
 
 // mustDelete applies request, failing the test when the index refuses it.

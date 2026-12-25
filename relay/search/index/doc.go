@@ -29,6 +29,11 @@
 // changes nothing, so no key hides another's listing. What a request named stays out when it comes later, as a
 // follower's backfill gives a deletion before the listing it deletes.
 //
+// Evict drops what a relay's moderation names, whoever made it, as a takedown or a request to vanish asks: events by
+// ID, every version at an address, every event by a key. What an eviction named stays out for good, at any version
+// and made at any time, for as long as the index lives: a program that starts again rebuilds it from a relay that no
+// longer holds those events, beside a ban list that keeps them out.
+//
 // A document that gives an expiration (NIP-40) goes at it, on the clock the index is made with: the documents that
 // expire sit in a min-heap, the first to expire on top, and each call first drops those whose time has come, at it
 // or after. Put doesn't take a document that has expired already.

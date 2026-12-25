@@ -21,6 +21,7 @@ type Index struct {
 	versions map[nostr.Address]version // the newest version seen at each address, whether it's held or gone
 	byID     map[string]*entry         // the documents held, by their events' IDs
 	deleted  map[authored]struct{}     // the events keys asked to delete (NIP-09), whoever made them
+	evicted  evictions                 // what evictions named, kept out for good
 	all      postings                  // every document held
 	words    map[string]postings       // the documents whose fields hold each word key, in any field
 	lengths  map[doc.Field]int         // how many words each field holds, over every document held
@@ -53,6 +54,7 @@ func New(ranker rank.Ranker, now func() time.Time) (*Index, error) {
 		versions: map[nostr.Address]version{},
 		byID:     map[string]*entry{},
 		deleted:  map[authored]struct{}{},
+		evicted:  newEvictions(),
 		words:    map[string]postings{},
 		lengths:  map[doc.Field]int{},
 		topics:   map[string]postings{},
@@ -73,6 +75,8 @@ const (
 	// Unchanged is a version the index has seen at its address already, or one no newer than a version it has seen
 	// there or than the end a deletion made of the address's versions, which changes nothing.
 	Unchanged Outcome = "unchanged"
+	// Evicted is a document an eviction named, which the index doesn't take.
+	Evicted Outcome = "evicted"
 	// Deleted is a document whose author asked to delete its event (NIP-09) before it came, which the index doesn't
 	// take.
 	Deleted Outcome = "deleted"
@@ -82,13 +86,13 @@ const (
 
 // Outcomes lists every Outcome, so a program can name a counter for each before it counts.
 func Outcomes() []Outcome {
-	return []Outcome{Added, Replaced, Unchanged, Deleted, Expired}
+	return []Outcome{Added, Replaced, Unchanged, Evicted, Deleted, Expired}
 }
 
 // Put takes d, a document doc.Builder made, and says what it did with it. The newest version at an address wins, as
 // NIP-01 orders them: a document made later than the version held there, or in the same second with the lower ID,
 // replaces it, and any other changes nothing, the version held itself again among them. A newer version ends the one
-// held even when the index doesn't take it, as when its author deleted it or it has expired.
+// held even when the index doesn't take it, as when an eviction named it, its author deleted it or it has expired.
 func (x *Index) Put(d doc.Doc) Outcome {
 	x.lock.Lock()
 	defer x.lock.Unlock()
@@ -103,6 +107,8 @@ func (x *Index) Put(d doc.Doc) Outcome {
 		x.drop(older)
 	}
 	switch {
+	case x.evicted.name(d):
+		return Evicted
 	case x.isDeleted(d):
 		return Deleted
 	case expired(d, now):
