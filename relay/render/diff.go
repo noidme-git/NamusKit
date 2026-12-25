@@ -18,11 +18,13 @@ import (
 //   - a line "diff a/<path> b/<path>";
 //   - the permissions, in octal, of a file only after holds ("new file mode 0644") or only before holds ("deleted
 //     file mode 0644"), or of both where they differ ("old mode 0644", then "new mode 0755");
-//   - and how its contents differ, as diff -u gives it, with three lines of context: under "--- a/<path>" and
-//     "+++ b/<path>", "/dev/null" naming the side the file is missing from; or "Binary files a/<path> and b/<path>
-//     differ" when one side isn't text, UTF-8 with no NUL.
+//   - and how the contents of a file after holds differ, as diff -u gives it, with three lines of context: under
+//     "--- a/<path>" and "+++ b/<path>", "/dev/null" naming before when the file is new; or "Binary files a/<path>
+//     and b/<path> differ" when one side isn't text, UTF-8 with no NUL.
 //
-// It compares a file's permissions and contents, not its type or times.
+// It shows nothing of what a file only before holds: that file isn't the render's, and may be any file gathered with
+// a host's, such as a secret, while its path and mode say all a dry run needs, that the render doesn't write it. It
+// compares a file's permissions and contents, not its type or times.
 func Diff(before, after []File) []byte {
 	was, is := byPath(before), byPath(after)
 	paths := maps.Clone(was)
@@ -44,34 +46,34 @@ func byPath(files []File) map[string]*File {
 }
 
 // writeFileDiff writes how the file at path differs, as it was before and as it is after, each nil where the file is
-// missing; nothing when the two are the same.
+// missing; nothing when the two are the same, and nothing of what it held when it's only before.
 func writeFileDiff(out *bytes.Buffer, path string, was, is *File) {
 	if was != nil && is != nil && was.Mode.Perm() == is.Mode.Perm() && bytes.Equal(was.Data, is.Data) {
 		return
 	}
 	fmt.Fprintf(out, "diff a/%s b/%s\n", path, path)
 	oldName, newName := "a/"+path, "b/"+path
-	var oldData, newData []byte
+	var oldData []byte
 	switch {
-	case was == nil:
-		fmt.Fprintf(out, "new file mode %04o\n", uint32(is.Mode.Perm()))
-		oldName, newData = "/dev/null", is.Data
 	case is == nil:
 		fmt.Fprintf(out, "deleted file mode %04o\n", uint32(was.Mode.Perm()))
-		newName, oldData = "/dev/null", was.Data
+		return
+	case was == nil:
+		fmt.Fprintf(out, "new file mode %04o\n", uint32(is.Mode.Perm()))
+		oldName = "/dev/null"
 	default:
 		if was.Mode.Perm() != is.Mode.Perm() {
 			fmt.Fprintf(out, "old mode %04o\nnew mode %04o\n", uint32(was.Mode.Perm()), uint32(is.Mode.Perm()))
 		}
-		oldData, newData = was.Data, is.Data
+		oldData = was.Data
 	}
 	switch {
-	case bytes.Equal(oldData, newData):
-	case !isText(oldData) || !isText(newData):
+	case bytes.Equal(oldData, is.Data):
+	case !isText(oldData) || !isText(is.Data):
 		fmt.Fprintf(out, "Binary files %s and %s differ\n", oldName, newName)
 	default:
 		fmt.Fprintf(out, "--- %s\n+++ %s\n", oldName, newName)
-		writeHunks(out, linesOf(oldData), linesOf(newData))
+		writeHunks(out, linesOf(oldData), linesOf(is.Data))
 	}
 }
 

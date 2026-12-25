@@ -232,12 +232,15 @@ func TestPrintsHowTheRenderDiffersFromAFolder(t *testing.T) {
 	if want := string(render.Diff(held, rendered(t, path))); got.stdout != want {
 		t.Errorf("output\n%s\nwant render.Diff's\n%s", got.stdout, want)
 	}
+	if strings.Contains(got.stdout, "[Unit]") {
+		t.Errorf("output shows what a file only the folder holds has in it:\n%s", got.stdout)
+	}
 	for _, part := range []string{
 		"diff a/" + conf + " b/" + conf + "\n--- a/" + conf + "\n+++ b/" + conf + "\n",
 		"\n-    port = 7000\n+    port = 7777\n",
 		"diff a/" + plugin + " b/" + plugin + "\nold mode 0644\nnew mode 0755\n",
 		"diff a/" + routes + " b/" + routes + "\nnew file mode 0644\n--- /dev/null\n+++ b/" + routes + "\n",
-		"diff a/" + old + " b/" + old + "\ndeleted file mode 0644\n--- a/" + old + "\n+++ /dev/null\n",
+		"diff a/" + old + " b/" + old + "\ndeleted file mode 0644\n",
 	} {
 		if !strings.Contains(got.stdout, part) {
 			t.Errorf("output has no %q:\n%s", part, got.stdout)

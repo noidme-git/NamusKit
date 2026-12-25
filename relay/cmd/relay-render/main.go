@@ -16,7 +16,8 @@
 //   - -against names a folder that holds the files as they are, laid out as a render is: an earlier render's -out, or
 //     the files a host runs, gathered at their paths under host/. It may hold folders and files alone, none larger
 //     than a mebibyte and none with a control character in its path, as a render does. The program prints how the
-//     render differs from them, as package render's Diff gives it: a/ is the folder, b/ the render.
+//     render differs from them, as package render's Diff gives it: a/ is the folder, b/ the render, and of a file only
+//     the folder holds, such as one gathered with a host's by mistake, it prints the path and mode alone.
 //
 // It never copies, starts, restarts or deploys anything, and writes nothing but the render, under -out: it doesn't
 // change a host, so it takes no approval (instance.Authorize), which the deploy step that copies its files takes. It
