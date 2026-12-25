@@ -83,7 +83,7 @@ extension LogCoverageTests {
         try #require(await harness.saveSendingNothing(BlockStoreHarness.snapshot([.word("plot")])))
         started.socket.answer(started.subscription, with: [copy])
         try #require(await harness.hasEveryCopy())
-        try #require(await harness.saveSendingNothing(BlockStoreHarness.snapshot([.word("plot")])))
+        _ = try await harness.save(BlockStoreHarness.snapshot([.word("plot")]), on: started.socket)
 
         let notOpened = """
             Couldn't open a version of the list now: SignerError.timedOut; it's opened again with the next save
@@ -94,7 +94,8 @@ extension LogCoverageTests {
             Written(.debug, "Every relay answered for the list: 1 of 1 sent a copy"),
             Written(.warning, notOpened),
             Written(.warning, "Held the list back: the newest version on the relays isn't opened yet"),
-            Written(.info, "A newer version of the list came in: 1 items, 0 removed")
+            Written(.info, "A newer version of the list came in: 1 items, 0 removed"),
+            Written(.info, "Sent the list of 2 items: accepted")
         ])
     }
 

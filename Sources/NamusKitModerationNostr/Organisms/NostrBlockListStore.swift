@@ -35,13 +35,15 @@ import NamusKitNostr
 /// never writes over a version it hasn't read:
 ///
 /// - It waits for every relay the store asked to send its copy, or close the request, however long that takes, never
-///   for a time limit: a relay that can't be reached, or leaves the pool before it answers, keeps the list on the
-///   device until it answers. The list then goes only to the relays that sent their copy, dated after the newest; one
-///   that closed the request, or closes it later, isn't written to.
+///   for a time limit: a relay that can't be reached keeps the list on the device until it answers, or until it
+///   leaves the pool, which closes the request. The list then goes only to the relays that sent their copy, dated
+///   after the newest; one that closed the request, or closes it later, isn't written to.
 /// - It's built on the newest version seen. One the signer can't open now, as when a signer kept elsewhere doesn't
 ///   answer in time or the person says no, is opened again with the next save, or when the relays send a version; until
 ///   it opens, the list stays on the device, and ``holdsUnreadableItems`` is false. Once it opens, it comes in as a
-///   change, and a save made before it isn't sent: the block list merges it, and saves again.
+///   change, and every list sent from then on is built on that change, item by item, as the block list merges one:
+///   what the version added stays and what it removed stays out, unless the snapshot saved changed that item later. So
+///   a snapshot the block list took before it merged the change never undoes it, whenever it's saved.
 /// - When every relay closes the request, the store stops following the list, and keeps what's saved on the device
 ///   until the next ``load()``.
 ///
@@ -50,8 +52,8 @@ import NamusKitNostr
 /// the relays' copy last seen comes in as a change, so the list saves what the relays missed.
 ///
 /// Its log, under "moderation-nostr.blocks", holds counts, the relays' verdicts and error cases, never an item, a key
-/// or a word. Removing it for a wipe removes the device's copies and leaves the person's list on their relays: it's
-/// theirs, shared with their other devices and apps, and a wipe of this device isn't theirs to make.
+/// or a word. Removing it for a wipe removes the device's copies and leaves the person's list on their relays: the list
+/// is theirs, shared with their other devices and apps, and wiping this one device doesn't change it.
 public actor NostrBlockListStore: BlockListStore {
     /// Where the list's items go on the relays.
     public enum Privacy: Sendable, Hashable {
@@ -96,6 +98,9 @@ public actor NostrBlockListStore: BlockListStore {
     var isCaughtUp = false
     /// The list saved and not sent yet.
     var pending: BlockList.Snapshot?
+    /// The last change handed to the block list, as the newest version came in: every list sent is built on it, so a
+    /// snapshot the block list took before it merged that change never undoes it.
+    var handedOut: BlockList.Snapshot?
     /// Whether a list is being sent.
     var isPublishing = false
     /// The saves, and the wipe, waiting for the list being sent.
@@ -154,7 +159,7 @@ public actor NostrBlockListStore: BlockListStore {
         let onRelays = saved?.items.keys.filter { muteList.listItem(for: $0) != nil } ?? []
         if let base = await readBase(), Set(base.items.keys) != Set(onRelays) {
             log.notice("The device's copy differs from the relays' copy last seen: that copy comes in to merge")
-            listeners.yield(BlockList.Snapshot(items: base.items, updatedDate: base.updatedDate))
+            handOut(BlockList.Snapshot(items: base.items, updatedDate: base.updatedDate))
         }
         startFollowing()
         log.debug("Loaded the device's copy: \(saved?.items.count ?? 0) items")
@@ -162,10 +167,11 @@ public actor NostrBlockListStore: BlockListStore {
     }
 
     /// Keeps `snapshot` on the device, then sends the items the relays hold, unless they hold them already, built on
-    /// the newest version they hold. Until every relay has sent its copy, and that version is opened, it waits on the
-    /// device, and goes once they have, without this call waiting for it. A list the relays don't take now goes again
-    /// with the next save, and one saved while the pool pauses writes to them, as after `rate-limited:`, with the first
-    /// save after the pause.
+    /// the newest version they hold: `snapshot` merged with the change that version came in as, so what the version
+    /// changed stays, unless `snapshot` changed it later. Until every relay has sent its copy, and that version is
+    /// opened, it waits on the device, and goes once they have, without this call waiting for it. A list the relays
+    /// don't take now goes again with the next save, and one saved while the pool pauses writes to them, as after
+    /// `rate-limited:`, with the first save after the pause.
     ///
     /// - Throws: `ModerationError.storeFailed` when the device's copy can't be saved; nothing is sent then.
     public func save(_ snapshot: BlockList.Snapshot) async throws(ModerationError) {
@@ -193,6 +199,7 @@ public actor NostrBlockListStore: BlockListStore {
         closedRelays = []
         isCaughtUp = false
         pending = nil
+        handedOut = nil
         seen = LatestVersions()
         versions = LatestVersions()
         base = nil
@@ -212,6 +219,12 @@ public actor NostrBlockListStore: BlockListStore {
     /// one stream for each call.
     public nonisolated func remoteChanges() -> AsyncStream<BlockList.Snapshot> {
         listeners.makeStream()
+    }
+
+    /// Hands `change` to the block list, through ``remoteChanges()``, and builds every list sent from now on on it.
+    func handOut(_ change: BlockList.Snapshot) {
+        handedOut = change
+        listeners.yield(change)
     }
 
     // MARK: Unreadable items

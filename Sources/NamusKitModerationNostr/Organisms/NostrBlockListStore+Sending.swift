@@ -15,9 +15,9 @@ extension NostrBlockListStore {
         case outdated
     }
 
-    /// Sends the list saved and not sent yet, and any saved while it's sent, once every relay has sent its copy and the
-    /// newest version seen is opened; while a list is being sent, waits for it, as that sending takes the list saved
-    /// meanwhile.
+    /// Sends the newest list saved and not sent yet, and any saved while it's sent, once every relay has sent its copy
+    /// and the newest version seen is opened; while a list is being sent, waits for it, as that sending takes the list
+    /// saved meanwhile.
     func publishPending() async {
         guard !isPublishing else {
             await withCheckedContinuation { waitingForPublish.append($0) }
@@ -32,14 +32,14 @@ extension NostrBlockListStore {
                 waiter.resume()
             }
         }
-        while isCaughtUp, let snapshot = pending {
+        while isCaughtUp, pending != nil {
             await openNewestSeen()
             guard unopenedVersion == nil else {
                 log.warning("Held the list back: the newest version on the relays isn't opened yet")
                 return
             }
-            // Opening a newer version takes the list saved before it: the block list merges it, and saves again.
-            guard pending == snapshot else { continue }
+            // Read once the newest version is opened, so a list saved meanwhile goes in place of the one before it.
+            guard let snapshot = pending else { return }
             switch await publish(snapshot) {
             case .done:
                 if pending == snapshot {
@@ -54,6 +54,9 @@ extension NostrBlockListStore {
     }
 
     /// Sends the items of `snapshot` the relays hold, written into the newest list, to the relays that sent their copy.
+    ///
+    /// `snapshot` is merged with the change last handed to the block list first, as the block list merges it, so a
+    /// snapshot taken before the block list merged that change keeps what the change did.
     private func publish(_ snapshot: BlockList.Snapshot) async -> Sending {
         let current = currentVersion
         let isDiscarding = current.map { !$0.isReadable } ?? false
@@ -66,8 +69,9 @@ extension NostrBlockListStore {
             log.warning("Held the list back: no relay sent its copy of the list")
             return .waiting
         }
+        let built = handedOut.map { snapshot.merging($0, keepingRemovalsSince: .distantPast) } ?? snapshot
         guard case let (list, published)? = muteList.written(
-            snapshot, into: current?.listOrTags, isReadable: !isDiscarding
+            built, into: current?.listOrTags, isReadable: !isDiscarding
         ) else {
             log.debug("The relays hold the list already")
             return .done
@@ -92,7 +96,7 @@ extension NostrBlockListStore {
             log.notice("A newer version of the list came while this one was made: it's made again on that one")
             return .outdated
         }
-        return await send(event, holding: published, of: snapshot, to: relays)
+        return await send(event, holding: published, of: built, to: relays)
     }
 
     /// Sends `event`, the list `published` of `snapshot`'s items, to `relays`, and takes their verdict: a list they

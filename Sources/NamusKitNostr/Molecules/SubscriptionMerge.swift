@@ -7,11 +7,18 @@ import Synchronization
 final class SubscriptionMerge: Sendable {
     private struct State {
         var seen: RecentEventIDs
+        /// The relays that sent the end of their stored events or closed the subscription.
         var answered: Set<URL> = []
+        /// The relays that closed the subscription, or whose updates ended, as they do when the relay leaves the pool.
+        var closed: Set<URL> = []
         var hasReachedEnd = false
         /// How many updates the full queue has dropped since the reader last kept up.
         var droppedUpdates = 0
     }
+
+    /// The reason the reader is given for a relay whose updates end before it closes the subscription, as they do
+    /// when it leaves the pool: no code, as the relay itself said nothing.
+    static let leftThePool = RelayReason("the relay left the pool")
 
     /// The relays whose end of stored events, or closing, the merge's end of stored events waits for.
     private let awaited: Set<URL>
@@ -44,6 +51,10 @@ final class SubscriptionMerge: Sendable {
     /// Forwards the sources' updates until every source has ended, or the task is cancelled, and sends the end of
     /// stored events when `storedEventsTimeout` passes first, on `stopwatch`.
     ///
+    /// A source that ends before its relay closed the subscription, as it does when the pool ends it for a relay that
+    /// left, has closed it: the reader is told, with ``leftThePool``, and the end of stored events no longer waits for
+    /// it. One that ends because the task is cancelled tells nothing.
+    ///
     /// - Parameter storedEventsTimeout: How long the end of stored events waits for every source; nil to wait however
     ///   long, so it comes only once each has sent it or closed the subscription.
     func run(
@@ -56,6 +67,9 @@ final class SubscriptionMerge: Sendable {
                 group.addTask {
                     for await update in source {
                         self.receive(update, from: url)
+                    }
+                    if !Task.isCancelled {
+                        self.closeIfOpen(url)
                     }
                     return true
                 }
@@ -97,12 +111,26 @@ final class SubscriptionMerge: Sendable {
                 return Self.endIfAnswered(&state, awaited: awaited)
             case .closed:
                 state.answered.insert(url)
+                state.closed.insert(url)
                 return [update] + Self.endIfAnswered(&state, awaited: awaited)
             }
         }
         guard let output else {
             log.debug("Dropped a copy of an event another relay delivered")
             return
+        }
+        for update in output {
+            yield(update)
+        }
+    }
+
+    /// Takes the end of the updates of the relay at `url`: unless the relay closed the subscription, it has now, for
+    /// the reader and for the end of stored events.
+    private func closeIfOpen(_ url: URL) {
+        let output: [SubscriptionUpdate] = state.withLock { state in
+            guard state.closed.insert(url).inserted else { return [] }
+            state.answered.insert(url)
+            return [.closed(Self.leftThePool, relay: url)] + Self.endIfAnswered(&state, awaited: awaited)
         }
         for update in output {
             yield(update)

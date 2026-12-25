@@ -46,7 +46,7 @@ struct BlockStoreHarness {
     )
 
     let relay: RelayHarness
-    let files: InMemoryFileStore
+    let files: any FileStore
     let store: NostrBlockListStore
 
     /// - Parameters:
@@ -60,7 +60,7 @@ struct BlockStoreHarness {
     ///   - log: Where the store logs.
     init(
         privacy: NostrBlockListStore.Privacy = .private,
-        files: InMemoryFileStore = InMemoryFileStore(),
+        files: any FileStore = InMemoryFileStore(),
         signer: any NostrSigner = LocalSigner(BlockStoreHarness.owner),
         pool: RelayPool.Configuration = RelayPool.Configuration(),
         relays urls: [URL] = [Samples.relayURL],

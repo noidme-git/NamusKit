@@ -77,6 +77,14 @@ public actor RelayPool: RelayService {
         }
     }
 
+    /// A subscription merged across relays: the token of the subscribe call that made it, the task merging it, and
+    /// each relay's own subscription, by the relay's URL.
+    private struct OpenMerge {
+        let token: UInt64
+        let task: Task<Void, Never>
+        let sources: [(URL, Subscription)]
+    }
+
     let configuration: Configuration
     /// The pool's clock, started when the pool was made: its waits go through it.
     let stopwatch: Stopwatch
@@ -99,8 +107,8 @@ public actor RelayPool: RelayService {
     var informationReads: [URL: Task<RelayInformation?, Never>] = [:]
     var members: [Relay]
     private var isStarted = false
-    /// The tasks merging each open subscription, by ID, with the token of the subscribe call that started each.
-    private var merges: [String: (token: UInt64, task: Task<Void, Never>)] = [:]
+    /// The subscriptions merged across relays that are open, by ID.
+    private var merges: [String: OpenMerge] = [:]
     private var lastToken: UInt64 = 0
     /// Whether a change to the members or the subscriptions is under way; the others wait their turn, in order.
     private var isChanging = false
@@ -212,14 +220,17 @@ public actor RelayPool: RelayService {
 
     /// Adds a relay, replacing and stopping any with the same URL, and starts it if the pool is started.
     ///
-    /// Subscriptions already open stay on the relays they were opened on.
+    /// Subscriptions already open stay on the relays they were opened on: the new relay isn't subscribed, and a
+    /// replaced one's part of each closes, as ``remove(_:)`` closes it.
     public func add(_ relay: Relay) async {
         await beginChange()
         defer { endChange() }
         let replaced = takeMember(relay.url)
         members.append(relay)
         log.notice("\(public: replaced == nil ? "Added" : "Replaced") the relay \(redacted: relay.url.absoluteString)")
-        await replaced?.stop()
+        if let replaced {
+            await release(replaced)
+        }
         if isStarted {
             followHealth(of: relay)
             await startReadingInformation(of: relay)
@@ -228,6 +239,9 @@ public actor RelayPool: RelayService {
     }
 
     /// Removes and stops the relay with `url`, if the pool has one.
+    ///
+    /// The pool's subscriptions on it close first: each merged subscription's reader is told it closed, with
+    /// ``SubscriptionUpdate/closed(_:relay:)``, and the end of stored events no longer waits for it.
     public func remove(_ url: URL) async {
         await beginChange()
         defer { endChange() }
@@ -236,7 +250,23 @@ public actor RelayPool: RelayService {
             return
         }
         log.notice("Removed the relay \(redacted: url.absoluteString)")
-        await removed.stop()
+        await release(removed)
+    }
+
+    /// Closes the pool's subscriptions on `relay`, which left the pool, so no merged subscription waits for it, and
+    /// stops it.
+    private func release(_ relay: Relay) async {
+        let sources = merges.values.flatMap { merge in
+            merge.sources.compactMap { url, source in url == relay.url ? source : nil }
+        }
+        if !sources.isEmpty {
+            let url = relay.url.absoluteString
+            log.debug("Closing \(sources.count) subscription(s) on \(redacted: url), which left the pool")
+        }
+        for source in sources {
+            await relay.unsubscribe(source)
+        }
+        await relay.stop()
     }
 
     /// Removes the relay with `url` from the members, with what the pool read of its information, and returns it.
@@ -297,11 +327,12 @@ public actor RelayPool: RelayService {
     /// relay rests: what it sends once it answers again comes as it arrives. A subscription with no time limit,
     /// ``subscribe(to:on:id:storedEventsTimeout:)``, waits for it too.
     ///
-    /// The subscription has the same ID on every relay. It ends when every relay has closed it, when it's no longer
-    /// iterated, or with ``unsubscribe(_:)``. A filter with a ``Filter/search`` goes only to the relays that list
-    /// NIP-50 in their information, and the others are sent the rest of the filters; the pool first waits for the
-    /// information it hasn't read yet, at most ``Configuration/storedEventsTimeout``, and takes a relay whose
-    /// information hasn't come by then as one that doesn't search.
+    /// The subscription has the same ID on every relay, and a relay that leaves the pool has closed it. It ends when
+    /// every relay has closed it, when it's no longer iterated, or with ``unsubscribe(_:)``. A filter with a
+    /// ``Filter/search`` goes only to the relays that list NIP-50 in their information, and the others are sent the
+    /// rest of the filters; the pool first waits for the information it hasn't read yet, at most
+    /// ``Configuration/storedEventsTimeout``, and takes a relay whose information hasn't come by then as one that
+    /// doesn't search.
     ///
     /// With a cursor, each relay is asked only for the events since where the cursor has read it to, and the cursor
     /// moves on at each relay's own end of stored events, as ``ReadCursor`` says: a relay slow to send them, or gone,
@@ -337,7 +368,7 @@ public actor RelayPool: RelayService {
     /// With no time limit, the end of stored events comes only once every relay has sent it or closed the
     /// subscription, however long that takes, one the pool's ``health`` says rests included: so code that writes over
     /// what the relays hold, such as a person's newest list, writes only once each relay has shown its copy. A relay
-    /// that can't be reached holds it up until it can.
+    /// that can't be reached holds it up until it can, or until it leaves the pool, which closes its part.
     ///
     /// ```swift
     /// let lists = try await pool.subscribe(to: [Filter(authors: [me], kinds: [.muteList])], storedEventsTimeout: nil)
@@ -424,7 +455,7 @@ public actor RelayPool: RelayService {
             await self?.forgetMerge(id, token: token)
         }
         continuation.onTermination = { _ in task.cancel() }
-        merges[id] = (token, task)
+        merges[id] = OpenMerge(token: token, task: task, sources: sources)
         return Subscription(id: id, token: token, updates: updates)
     }
 

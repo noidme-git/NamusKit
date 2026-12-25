@@ -183,13 +183,19 @@ A save never writes over a version of the list the store hasn't read, so it wait
 
 - For every relay's copy. The store asks each relay of the pool, and writes only once every one has sent its copy or
   closed the request, however long that takes, one the pool's health rests among them: it sets no time limit, so a
-  relay that can't be reached, or leaves the pool before it answers, keeps the person's changes on the device until it
-  answers. The list then goes to the relays that sent their copy, never to one that closed the request.
+  relay that can't be reached keeps the person's changes on the device until it answers, or until the app removes it
+  from the pool, which closes the request. The list then goes to the relays that sent their copy, never to one that
+  closed the request.
 - For the newest version to open. When the person's signer can't open it now, as when a signer kept elsewhere doesn't
   answer in time, the store asks again with the next save, or when the relays send a version; meanwhile
   ``NostrBlockListStore/holdsUnreadableItems`` stays false, as nothing is known to be unreadable.
 - When every relay closes the request, the store stops following the list, and keeps saves on the device until the app
   loads the store again.
+
+Each list sent is built on the newest version: the snapshot saved is merged with the change that version came in as,
+item by item, as the block list merges it, so what the version added stays and what it removed stays out, unless the
+snapshot changed that item later. A snapshot the block list took before it merged a newer version, as when it saved
+while that version came in, never undoes what the version did.
 
 The device keeps the list, and the relays' copy it last saw, in files in the store's directory. A data wipe removes
 them and leaves the mute list on the relays: it's the person's, shared with their other devices and apps.
