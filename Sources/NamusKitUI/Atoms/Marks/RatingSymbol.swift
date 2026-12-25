@@ -20,14 +20,17 @@ import SwiftUI
 /// and names the rating.
 ///
 /// - Made of: an ``Icon`` drawn empty in the colour for marks, and the same ``Icon`` filled in the tone over it, to its
-///   share.
+///   share, following the text sizes its ``Size`` does.
 /// - Used by: ``RatingIndicator``, ``RatingPicker``, and an app's ratings, a row of them per rating.
 public struct RatingSymbol: View {
     /// How large a rating symbol is.
     public enum Size: Sendable, Hashable, CaseIterable {
-        /// Beside a rating's numbers, in a row or on a card: the size of subheadline text.
+        /// Beside a rating's numbers, in a row or on a card: the size of subheadline text, growing with it at every
+        /// text size, as the numbers do.
         case display
-        /// In a control people rate with: the size of title text. The control gives each symbol its tap area.
+        /// In a control people rate with: the size of title text, growing with it up to the second accessibility
+        /// size, about half as large again, as a slider's parts do, so a row of five keeps to a phone's width at every
+        /// text size. The control gives each symbol its tap area.
         case input
 
         /// The text style the symbol is sized to; it grows with Dynamic Type.
@@ -35,6 +38,15 @@ public struct RatingSymbol: View {
             switch self {
             case .display: .subheadline
             case .input: .title
+            }
+        }
+
+        /// The text sizes the symbol follows: every one beside numbers; up to the second accessibility size in a
+        /// control, where a row of title-sized symbols any larger would run past a phone's width.
+        var textSizes: ClosedRange<DynamicTypeSize> {
+            switch self {
+            case .display: .xSmall ... .accessibility5
+            case .input: .xSmall ... .accessibility2
             }
         }
     }
@@ -71,6 +83,7 @@ public struct RatingSymbol: View {
                         LeadingShare(share: fill.share)
                     }
             }
+            .dynamicTypeSize(size.textSizes)
             .viewAccessibility(Self.accessibility)
     }
 

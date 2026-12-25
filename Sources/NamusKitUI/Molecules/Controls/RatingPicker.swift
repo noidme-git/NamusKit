@@ -16,9 +16,10 @@ import SwiftUI
 /// The rating is a whole number from 0, no rating, to `maximum`; a value outside that range shows as the nearest end.
 /// The chosen symbols are full in the tone its ``RatingPickerTokens`` give (warning's amber by default) and the rest
 /// are outlines, so the rating shows by shape as well as colour; a change of rating fills or empties them with the
-/// theme's quick motion. Disabled, it's drawn at the theme's disabled opacity and takes no input. Each star a person
-/// moves the rating to plays the theme's selection haptic; a rating the app sets, such as a saved one loading, plays
-/// none.
+/// theme's quick motion. The symbols grow with the text up to the second accessibility size, so five keep to a
+/// phone's width at every text size. Disabled, it's drawn at the theme's disabled opacity and takes no input. Each
+/// star a person moves the rating to plays the theme's selection haptic; a rating the app sets, such as a saved one
+/// loading, plays none.
 ///
 /// Given `labels`, the app's words for its ratings, one for each from a single star up, it shows the word for the
 /// rating under the stars, at their leading edge, in the theme's quieter text: none before a rating is chosen, and

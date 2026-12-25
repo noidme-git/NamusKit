@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -51,6 +52,32 @@ struct RatingSymbolTests {
     func sizes() {
         #expect(RatingSymbol.Size.display.textStyle == .subheadline)
         #expect(RatingSymbol.Size.input.textStyle == .title)
+    }
+
+    @Test("A displayed symbol grows with the text at every size; one people rate with, to the second accessibility one")
+    func textSizes() {
+        let display = RatingSymbol.Size.display.textSizes
+        #expect(display.lowerBound == DynamicTypeSize.allCases.first && display.upperBound == .accessibility5)
+        let input = RatingSymbol.Size.input.textSizes
+        #expect(input.lowerBound == DynamicTypeSize.allCases.first && input.upperBound == .accessibility2)
+    }
+
+    /// A row of five title-sized stars grew past a phone's width at the largest text sizes.
+    @Test(
+        "A symbol people rate with is drawn no larger at the largest text size than at the second accessibility size",
+        .enabled("Only where text grows with the text size, as on iOS") {
+            await OffscreenDrawing.textGrowsWithTextSize
+        }
+    )
+    @MainActor
+    func inputStopsGrowing() throws {
+        func image(_ textSize: DynamicTypeSize) throws -> CGImage {
+            let symbol = RatingSymbol(fill: 1, size: .input).theme(.solid).dynamicTypeSize(textSize)
+            return try #require(OffscreenDrawing.image(of: symbol, scale: 1))
+        }
+        let largest = try image(.accessibility5)
+        let stopped = try image(.accessibility2)
+        #expect(largest.width == stopped.width && largest.height == stopped.height)
     }
 }
 
