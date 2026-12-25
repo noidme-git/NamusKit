@@ -34,9 +34,8 @@ const DefaultExportLife = 7 * 24 * time.Hour
 
 const (
 	// exportPrefix begins the ID of each case a request for an export opens, the ID of the credential that asked
-	// after it; an ID that begins "rights/" is this package's, which intake refuses from outside, as with
-	// vanishPrefix.
-	exportPrefix = "rights/export/"
+	// after it, under cases.RightsIDPrefix, which no case from outside takes, as with vanishPrefix.
+	exportPrefix = cases.RightsIDPrefix + "export/"
 	// credentialWindow is how far a credential's date may be from the time it's checked at, either way: NIP-98's
 	// minute.
 	credentialWindow = time.Minute

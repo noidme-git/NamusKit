@@ -1,10 +1,13 @@
 package rights_test
 
 import (
+	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/rights"
 )
 
@@ -33,5 +36,23 @@ func TestNewRefusesOptionsItCantWorkWith(t *testing.T) {
 				t.Errorf("New = %v, %v; want ErrOptions", made, err)
 			}
 		})
+	}
+}
+
+func TestEveryRequestsCaseIsUnderThePrefixNoCaseFromOutsideTakes(t *testing.T) {
+	w := newExportWorld(t)
+	link, err := w.ask(t, "alice")
+	if err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	vanishing, err := w.rights.Vanish(context.Background(), vanishRequest(t, thisRelay))
+	if err != nil {
+		t.Fatalf("Vanish: %v", err)
+	}
+	for _, number := range []cases.TicketNumber{link.Ticket, vanishing} {
+		if id := w.cases.get(number).ID; !strings.HasPrefix(id, cases.RightsIDPrefix) || !cases.IsReservedID(id) {
+			t.Errorf("a request's case opened under %q; want an ID under cases.RightsIDPrefix, which intake refuses "+
+				"a report under", id)
+		}
 	}
 }

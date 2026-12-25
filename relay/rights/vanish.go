@@ -11,11 +11,11 @@ import (
 	"github.com/noidme-git/NamusKit/relay/plans"
 )
 
-// vanishPrefix begins the ID of each case a request to vanish opens, the request's ID after it. IDs that begin
-// "rights/" are this package's: the program's intake must refuse a report, or any case from outside, whose ID begins
-// so (see Cases), as a request to vanish that names every relay is public, and a reporter who saw it first could
-// otherwise take its ticket number here, which Vanish then refuses (ErrTaken) every time.
-const vanishPrefix = "rights/vanish/"
+// vanishPrefix begins the ID of each case a request to vanish opens, the request's ID after it, under
+// cases.RightsIDPrefix, which no case from outside takes (see Cases): a request to vanish that names every relay is
+// public, and a reporter who saw it first could otherwise take its ticket number, which Vanish would then refuse
+// (ErrTaken) every time.
+const vanishPrefix = cases.RightsIDPrefix + "vanish/"
 
 // Vanish honours a request to vanish (NIP-62): an event of kind 62, signed by the key that vanishes, naming one of
 // the instance's relays or every relay. It returns the ticket number of the request's case once the request has
