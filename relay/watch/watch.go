@@ -6,7 +6,8 @@
 // listings matched, and the device applies its whole search to them.
 //
 // Parse reads a watch's body, as a device sends it, strictly and within the operator's Limits. Match tells
-// whether a listing is one a watch asks for, and Place where a listing is.
+// whether a listing is one a watch asks for, and Place where a listing is. A Throttle paces a watch's alerts: one at
+// once, then at most one each quiet period, with the count of the listings that matched meanwhile.
 //
 // No I/O, no clock and no logging: the time comes in as a value, and a refusal names a field, never what it holds.
 //
