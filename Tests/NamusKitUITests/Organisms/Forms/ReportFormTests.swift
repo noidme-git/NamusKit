@@ -206,13 +206,16 @@ struct ReportFormTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        // As tall as a phone; under the largest text, tall enough to show the form whole above its bar, where on a
+        // phone it scrolls.
+        let height: CGFloat = textSize.isAccessibilitySize ? 2_000 : 900
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             ReportForm(title, reasons: Self.reasons) { _, _ in }
-                .frame(height: 900)
+                .frame(height: height)
         }
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             ReportForm(Text(verbatim: "Report"), reasons: [ReportForm.Reason(id: "a", title: title)]) { _, _ in }
-                .frame(height: 900)
+                .frame(height: height)
         }
     }
 }

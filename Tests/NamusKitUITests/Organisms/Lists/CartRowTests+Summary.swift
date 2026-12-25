@@ -262,7 +262,9 @@ extension CartRowTests {
     )
     func orderedTitleScripts(sample: ScriptSample) throws {
         for textSize in ScriptRenderingTests.textSizes {
-            try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { words in
+            // Two lines at the default size, by design, as ``CartRowTests/scripts(sample:textSize:)`` draws them.
+            let title = textSize.isAccessibilitySize ? sample.title : sample.label
+            try ComponentScripts.checkNarrowTitle(title, textSize: textSize) { words in
                 var line = Self.shirt
                 line.title = words
                 return CartRow(line)

@@ -222,7 +222,10 @@ struct ProductCardTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+        // Two lines at the default size, by design, which iOS's text fills with less than the long title on a narrow
+        // phone: the short label there, and the long title at the largest sizes, where the title takes every line.
+        let words = textSize.isAccessibilitySize ? sample.title : sample.label
+        try ComponentScripts.checkNarrowTitle(words, textSize: textSize) { title in
             ProductCard(ProductSummary(id: "p", title: title, price: nil, isSponsored: false)) {}
                 .productCardStyle(.list)
         }

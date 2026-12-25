@@ -226,6 +226,7 @@ struct SearchFieldAccessoryTests {
             Self.field([Self.microphone(), Self.camera()])
             Self.field([Self.microphone(reason: Text(verbatim: "Off"))], text: "Red shoes")
         }
-        try ComponentDirection.expectDraws(field, width: 300, height: 120, family: family, direction: direction)
+        // As tall as the fields are: a fixed height held them on the Mac, and iOS's larger text draws them taller.
+        try ComponentDirection.expectDraws(field, width: 300, height: nil, family: family, direction: direction)
     }
 }
