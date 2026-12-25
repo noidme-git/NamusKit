@@ -115,6 +115,7 @@ type Store struct {
 	behind   bool      // a write the journal couldn't take is in memory alone, until a snapshot replaces the journal
 	backoff  backoff   // when the store next tries a snapshot, after one failed
 	prunedAt time.Time // when Full last looked for facts that have lapsed; the zero Time before it first did
+	roomAt   int       // how many facts MaxFacts bounds the store keeps before it next makes room (makeRoomWhenDue)
 }
 
 // Open opens the store o describes, replaying its journal, or making one when there's none. It returns the journal's
@@ -137,7 +138,8 @@ func Open(o Options) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{now: o.Now, log: o.Log, bans: banListOf(o.Bans), bound: o.Bound, maxFacts: o.MaxFacts,
-		maxHeldBytes: o.MaxHeldBytes, journal: j, state: newState(), backoff: backoff{bound: o.Bound}}
+		maxHeldBytes: o.MaxHeldBytes, journal: j, state: newState(), backoff: backoff{bound: o.Bound},
+		roomAt: o.MaxFacts}
 	err = j.Replay(func(l line) error {
 		s.state.apply(l)
 		s.lines++

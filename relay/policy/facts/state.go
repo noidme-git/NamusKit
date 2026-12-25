@@ -16,6 +16,7 @@ import (
 // shows; versions indexes the held events alone.
 type state struct {
 	seen      map[string]time.Time                             // when each key was first seen
+	order     []string                                         // seen's keys, in the order the state first saw them
 	addresses map[string]map[nostr.Address]policy.AddressFacts // what's kept of each address, by its key
 	counted   int                                              // the addresses kept, every key's
 	tallies   map[string]policy.Tally                          // the tallies rules keep, by name
@@ -151,6 +152,9 @@ func (st *state) newlySeen(in policy.Input) *seenPart {
 // apply puts what l records in place, as the store does when it writes l and when it replays it.
 func (st *state) apply(l line) {
 	if p := l.Seen; p != nil {
+		if _, known := st.seen[p.Key]; !known {
+			st.order = append(st.order, p.Key)
+		}
 		st.seen[p.Key] = p.At.time()
 	}
 	if p := l.Address; p != nil {
@@ -210,6 +214,22 @@ func (st *state) unindex(id string, held hold) {
 // size is how many lines a snapshot of the state takes: one for each fact.
 func (st *state) size() int {
 	return len(st.seen) + st.counted + len(st.tallies) + len(st.holds)
+}
+
+// bounded is how many of the state's facts Options.MaxFacts bounds: each key first seen, each address and each tally.
+// The held events are bounded by their bytes instead.
+func (st *state) bounded() int {
+	return len(st.seen) + st.counted + len(st.tallies)
+}
+
+// makeRoom forgets facts until the state keeps target of those Options.MaxFacts bounds, or none is left that it may
+// forget: the keys it first saw longest ago.
+func (st *state) makeRoom(target int) {
+	forget := min(max(st.bounded()-target, 0), len(st.order))
+	for _, key := range st.order[:forget] {
+		delete(st.seen, key)
+	}
+	st.order = slices.Clone(st.order[forget:])
 }
 
 // full reports whether the state keeps the facts most allows, or, for an event to be held (hold), the bytes of held
