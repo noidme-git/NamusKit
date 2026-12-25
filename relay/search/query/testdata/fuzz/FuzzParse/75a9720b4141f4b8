@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("spec:a=b=c spec:é=1 \u00a0sort:new")

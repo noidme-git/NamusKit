@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/search/query"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // sampleID is an event ID, as 64 lowercase hex digits.
@@ -36,6 +37,7 @@ func TestCursorRoundTrip(t *testing.T) {
 			if len(text) != 66 || strings.Trim(text, base64URLAlphabet) != "" {
 				t.Errorf("Encode gave %q: want 66 characters of base64url, without padding", text)
 			}
+			testkit.CheckSeeds(t, "FuzzParseCursor", []byte(text))
 			got, err := query.ParseCursor(text)
 			if err != nil {
 				t.Fatalf("ParseCursor(%q): %v", text, err)
@@ -64,6 +66,7 @@ func TestCursorFormat(t *testing.T) {
 			"AUApAAAAAAAAAAAAAGdp_8Crq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqw"},
 	}
 	for _, test := range tests {
+		testkit.CheckSeeds(t, "FuzzParseCursor", []byte(test.want))
 		got, err := test.cursor.Encode()
 		if err != nil || got != test.want {
 			t.Errorf("Encode(%+v) = %q, %v; want %q", test.cursor, got, err, test.want)
@@ -92,6 +95,7 @@ func TestParseCursorRefuses(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseCursor", []byte(test.text))
 			if got, err := query.ParseCursor(test.text); !errors.Is(err, query.ErrCursor) {
 				t.Errorf("ParseCursor(%q) = %+v, %v; want ErrCursor", test.text, got, err)
 			}
@@ -103,6 +107,7 @@ func TestParseCursorRefuses(t *testing.T) {
 // a place in the order, and the relay reads it as that place, never as more.
 func TestAForgedCursorIsOnlyAPosition(t *testing.T) {
 	forged := token(1, -1e300, -5, strings.Repeat("f", 64))
+	testkit.CheckSeeds(t, "FuzzParseCursor", []byte(forged))
 	got, err := query.ParseCursor(forged)
 	if err != nil {
 		t.Fatalf("ParseCursor of a forged cursor: %v", err)

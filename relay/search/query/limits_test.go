@@ -9,6 +9,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/search/query"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // numbered gives count words or extensions, each a pattern and its number, apart by spaces: numbered("w", 3) is
@@ -100,6 +101,7 @@ func TestParseIgnoresUnknownExtensions(t *testing.T) {
 	}
 	for _, unknown := range []string{"lang:en", "domain:example.com", "nsfw:false", "include2:sold", "sorted:new",
 		"x:", "a-b:c:d", "spam:"} {
+		testkit.CheckSeeds(t, "FuzzParse", []byte("red "+unknown+" bike sort:new near:tdr1wx"))
 		got, err := parser.Parse(searching("red " + unknown + " bike sort:new near:tdr1wx"))
 		if err != nil || !reflect.DeepEqual(got, plain) {
 			t.Errorf("with %q: %v, %v; want the query without it, %v", unknown, fields(got), err, fields(plain))

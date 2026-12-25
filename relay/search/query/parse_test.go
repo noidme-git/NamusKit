@@ -11,6 +11,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/geohash"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/search/query"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // lowerWords keys words as a stand-in for relay/fold: lower case, split at anything but a letter or a digit.
@@ -102,6 +103,7 @@ func TestParseReadsTheSearchText(t *testing.T) {
 	parser := newParser(t, query.Limits{})
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParse", []byte(test.search))
 			got, err := parser.Parse(searching(test.search))
 			if err != nil {
 				t.Fatalf("Parse(%q): %v", test.search, err)
@@ -224,6 +226,7 @@ func TestParseRefuses(t *testing.T) {
 	parser := newParser(t, query.Limits{})
 	for _, test := range tests {
 		t.Run(test.search, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParse", []byte(test.search))
 			got, err := parser.Parse(searching(test.search))
 			var refusal query.ExtensionError
 			if !errors.As(err, &refusal) || refusal.Key != test.key || !errors.Is(err, test.want) {
@@ -278,6 +281,7 @@ func TestAForgedCursorOnlyMovesThePage(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParse", []byte("bike sort:new after:"+test.forged))
 			got, err := parser.Parse(request("bike sort:new after:" + test.forged))
 			if err != nil {
 				t.Fatalf("Parse: %v", err)
