@@ -23,6 +23,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -659,19 +660,21 @@ func execArguments(container string, withInput bool, args ...string) []string {
 }
 
 // command is a program the harness runs: its name and arguments, what it adds to the test's environment, its input,
-// and whether its standard error is merged into what it gives.
+// the folder it runs in, the test's own when it's empty, and whether its standard error is merged into what it gives.
 type command struct {
 	name   string
 	args   []string
 	env    []string
 	input  []byte
+	dir    string
 	merged bool
 }
 
-// runner runs the programs the harness drives: go and docker. The harness's own tests give it a fake.
+// runner runs the programs the harness drives: go, docker and the tree's checks. The harness's own tests give it a
+// fake.
 type runner interface {
 	// output runs c until it exits or ctx ends, and gives what it wrote to its standard output; or an error that
-	// gives the end of what it wrote to its standard error, when it fails.
+	// gives the end of what it wrote to its standard error, or of all it wrote when c merges the two, when it fails.
 	output(ctx context.Context, c command) ([]byte, error)
 }
 
@@ -681,7 +684,7 @@ type execRunner struct{}
 // output runs c on the test's machine, as runner says.
 func (execRunner) output(ctx context.Context, c command) ([]byte, error) {
 	run := exec.CommandContext(ctx, c.name, c.args...)
-	run.Env = append(os.Environ(), c.env...)
+	run.Env, run.Dir = append(os.Environ(), c.env...), c.dir
 	if c.input != nil {
 		run.Stdin = bytes.NewReader(c.input)
 	}
@@ -689,7 +692,8 @@ func (execRunner) output(ctx context.Context, c command) ([]byte, error) {
 	errs := &tail{most: errorTail}
 	run.Stdout, run.Stderr = &out, errs
 	if c.merged {
-		run.Stderr = &out
+		both := io.MultiWriter(&out, errs)
+		run.Stdout, run.Stderr = both, both
 	}
 	if err := run.Run(); err != nil {
 		what := c.name
