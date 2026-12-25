@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"type\":\"new\",\"event\":{\"id\":\"3A105C074065AF1454BAF988729D67EED50991C8A7FDAD6DD075341291787FDF\"}}")
