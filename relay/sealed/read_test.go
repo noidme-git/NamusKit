@@ -107,14 +107,15 @@ func TestEveryReadIsOnTheObjectsTrail(t *testing.T) {
 	}
 	hour := start.Add(time.Hour)
 	want := []sealed.Entry{
-		{Op: sealed.OpPut, At: start, Until: start.Add(180 * day)},
+		{Op: sealed.OpPut, Kind: registration, At: start, Until: start.Add(180 * day)},
 		{Op: sealed.OpRead, At: hour, By: moderator, Reason: forOrder},
 		{Op: sealed.OpHold, At: hour, Until: start.Add(200 * day), By: "staff:officer-2", Reason: forHold},
 		{Op: sealed.OpRead, At: hour.Add(day), By: "staff:officer-2", Reason: forHold},
 		{Op: sealed.OpShred, At: hour.Add(201 * day)},
 	}
 	if !slices.EqualFunc(trail, want, func(a, b sealed.Entry) bool {
-		return a.Op == b.Op && a.At.Equal(b.At) && a.Until.Equal(b.Until) && a.By == b.By && a.Reason == b.Reason
+		return a.Op == b.Op && a.Kind == b.Kind && a.At.Equal(b.At) && a.Until.Equal(b.Until) && a.By == b.By &&
+			a.Reason == b.Reason
 	}) {
 		t.Errorf("Trail =\n%v\nwant\n%v", trail, want)
 	}
