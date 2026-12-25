@@ -262,6 +262,22 @@ func (s *Store) Get(key watch.Key) (watch.Watch, watch.Pace, bool) {
 	return clone(k.watch), k.pace, true
 }
 
+// LongestQuietPeriod is the longest quiet period of the watches the store keeps, none that has ended among them, and
+// zero when it keeps none: how far back a matcher that starts again reads the listings again, at least, so it counts
+// again each one a watch's alert waited for.
+func (s *Store) LongestQuietPeriod() time.Duration {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	now := s.now()
+	var longest time.Duration
+	for _, k := range s.watches {
+		if !hasEnded(k.watch, now) {
+			longest = max(longest, k.watch.QuietPeriod)
+		}
+	}
+	return longest
+}
+
 // Matching returns the keys of the watches listing l matches, as watch.Match tells, by owner, then ID: none that has
 // ended, and none when l's cells name no place (watch.Place). It reads only the watches of the cells of l's place,
 // and keeps nothing of l.

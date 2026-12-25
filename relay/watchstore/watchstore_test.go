@@ -340,6 +340,43 @@ func TestAWatchWithoutItsPaceIsRefused(t *testing.T) {
 	}
 }
 
+// LongestQuietPeriod is the longest quiet period of the watches the store keeps, of none that was deleted or has
+// ended, and zero when it keeps none.
+func TestLongestQuietPeriod(t *testing.T) {
+	clock := testkit.NewManualClock(now)
+	store := open(t, t.TempDir(), clock)
+	putFor := func(t *testing.T, id string, period, lasts time.Duration) {
+		t.Helper()
+		w := sample()
+		w.QuietPeriod, w.Expires = period, now.Add(lasts)
+		put(t, store, watch.Key{Owner: alice, ID: id}, w)
+	}
+	steps := []struct {
+		name string
+		do   func(t *testing.T)
+		want time.Duration
+	}{
+		{"none kept", func(*testing.T) {}, 0},
+		{"a quarter of an hour, and a day ending in two hours", func(t *testing.T) {
+			putFor(t, "quarter", 15*time.Minute, 48*time.Hour)
+			putFor(t, "day", 24*time.Hour, 2*time.Hour)
+		}, 24 * time.Hour},
+		{"and a week", func(t *testing.T) { putFor(t, "week", 7*24*time.Hour, 48*time.Hour) }, 7 * 24 * time.Hour},
+		{"the week's deleted", func(t *testing.T) {
+			if err := store.Delete(watch.Key{Owner: alice, ID: "week"}); err != nil {
+				t.Fatalf("Delete = %v", err)
+			}
+		}, 24 * time.Hour},
+		{"the day's ended", func(*testing.T) { clock.Advance(2 * time.Hour) }, 15 * time.Minute},
+	}
+	for _, step := range steps {
+		step.do(t)
+		if got := store.LongestQuietPeriod(); got != step.want {
+			t.Errorf("%s: LongestQuietPeriod() = %v, want %v", step.name, got, step.want)
+		}
+	}
+}
+
 // A watch ends at its Expires, on the matcher's clock: from then the store holds no watch under its key, Expire
 // drops it, once, and gives its key, and the store opened again doesn't have it.
 func TestAWatchEnds(t *testing.T) {
