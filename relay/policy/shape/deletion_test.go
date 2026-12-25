@@ -82,6 +82,7 @@ func TestDeletionTakesOnlyTheKindsItMayDelete(t *testing.T) {
 		{"a k that isn't a kind", listings, deleting(e, k("listing")), refused},
 		{"a kind with a leading zero", listings, deleting(e, k("01")), refused},
 		{"a kind past 65,535", listings, deleting(e, k("65536")), refused},
+		{"a kind that reads as 1, a target, when cut to 32 bits", listings, deleting(e, k("4294967297")), refused},
 		{"no k, where one is required", listings, deleting(e), missing},
 		{"a k with no value, where one is required", listings, deleting(e, []string{"k"}), missing},
 		{"an empty deletion, before its kinds", listings, deleting(k("5")),

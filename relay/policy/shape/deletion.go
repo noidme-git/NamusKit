@@ -144,14 +144,16 @@ func (r *deletion) Check(in policy.Input, _ policy.Facts) (policy.Verdict, bool)
 }
 
 // refusesKind reports whether a k tag's value names no kind a deletion may delete: it isn't a kind in decimal, as
-// Nostr writes numbers in tags, or it's 5, or the options list targets and it isn't one of them.
+// Nostr writes numbers in tags, or it's 5, or the options list targets and it isn't one of them. A number a Kind
+// doesn't hold whole, as past 32 bits on a 32-bit build, is no kind: cut down, it would read as another.
 func (r *deletion) refusesKind(value string) bool {
 	number, isInteger := parseInteger(value)
+	kind := nostr.Kind(number)
 	switch {
-	case !isInteger || !nostr.Kind(number).IsValid() || nostr.Kind(number) == deletionKind:
+	case !isInteger || int64(kind) != number || !kind.IsValid() || kind == deletionKind:
 		return true
 	case r.targets != nil:
-		return !r.targets[nostr.Kind(number)]
+		return !r.targets[kind]
 	}
 	return false
 }
