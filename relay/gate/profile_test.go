@@ -7,12 +7,17 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/gate"
+	"github.com/noidme-git/NamusKit/relay/gate/budget"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
+
+// day is a day of 24 hours, as a profile's "1d" gives it.
+const day = 24 * time.Hour
 
 // profileScope is where the tests' profiles sit: profiles/gate.json, with no sets and no secrets.
 var profileScope = config.Scope{Profile: "profiles/gate.json"}
@@ -68,6 +73,20 @@ func TestGoldenProfiles(t *testing.T) {
 			Moderators: config.Target{File: "profiles/lists/moderators"},
 			Operators:  config.Target{File: "profiles/lists/operators"},
 			Bans:       config.Target{File: "profiles/bans"},
+			Budget: budget.Limits{
+				ConnectionsPerNetwork:      30,
+				SubscriptionsPerConnection: 20,
+				FiltersPerRequest:          50,
+				ValuesPerFilter:            64,
+				GeohashCells:               true,
+				MaxLimit:                   500,
+				ReadsPerNetwork:            budget.Rate{Count: 60, Per: 20 * time.Second},
+				Wraps: budget.WriteLimit{Kinds: kinds(1059), PerLogin: budget.Rate{Count: 30, Per: time.Hour},
+					PerDevice: budget.Rate{Count: 60, Per: time.Hour}},
+				Reports:           budget.WriteLimit{Kinds: kinds(1984), PerDevice: budget.Rate{Count: 5, Per: day}},
+				NewKeysPerNetwork: budget.Rate{Count: 20, Per: day},
+				NewKeysPerDevice:  budget.Rate{Count: 3, Per: 30 * day},
+			},
 		}},
 	}
 	for _, test := range tests {
@@ -97,8 +116,18 @@ func TestProfileFaults(t *testing.T) {
 			strict.Errors{{Path: "$.v", Problem: gate.UnsupportedVersion}}},
 		{"no version", `{"read":[{"who":"anyone"}],"write":[{"who":"anyone"}]}`, profileScope,
 			strict.Errors{{Path: "$", Problem: strict.MissingVersion}}},
-		{"a key the profile doesn't have", strings.Replace(valid, `"v":1`, `"v":1,"budget":{}`, 1), profileScope,
-			strict.Errors{{Path: "$.budget", Problem: strict.UnknownKey}}},
+		{"a key the profile doesn't have", strings.Replace(valid, `"v":1`, `"v":1,"limits":{}`, 1), profileScope,
+			strict.Errors{{Path: "$.limits", Problem: strict.UnknownKey}}},
+		{"a budget's name it doesn't have", strings.Replace(valid, `"v":1`, `"v":1,"budget":{"subsPerSocket":20}`, 1),
+			profileScope, strict.Errors{{Path: "$.budget.subsPerSocket", Problem: strict.UnknownKey}}},
+		{"a budget's per that isn't a duration", strings.Replace(valid, `"v":1`,
+			`"v":1,"budget":{"newKeysPerDevice":{"count":3,"per":"1M"}}`, 1), profileScope,
+			strict.Errors{{Path: "$.budget.newKeysPerDevice.per", Problem: config.BadDuration}}},
+		{"a budget's number below zero", strings.Replace(valid, `"v":1`, `"v":1,"budget":{"valuesPerFilter":-1}`, 1),
+			profileScope, strict.Errors{{Path: "$.budget.valuesPerFilter", Problem: budget.BelowZero}}},
+		{"a budget's rate for a class with no kinds", strings.Replace(valid, `"v":1`,
+			`"v":1,"budget":{"reports":{"perDevice":{"count":5,"per":"1d"}}}`, 1), profileScope,
+			strict.Errors{{Path: "$.budget.reports.kinds", Problem: budget.PacesNothing}}},
 		{"a key in another case", strings.Replace(valid, `"read"`, `"Read"`, 1), profileScope,
 			strict.Errors{{Path: "$.Read", Problem: strict.KeyInAnotherCase}}},
 		{"no read rules", `{"v":1,"write":[{"who":"anyone"}]}`, profileScope,
@@ -161,14 +190,16 @@ func TestProfileFaults(t *testing.T) {
 		{"words that end as a rule does", strings.Replace(valid, `"v":1`,
 			`"v":1,"words":{"write.author":"log in [write.author]"}`, 1), profileScope,
 			strict.Errors{{Path: `$.words["write.author"]`, Problem: gate.BadWords}}},
-		{"five faults, each with its path", `{"v":2,"read":[{"kinds":[1],"who":"author"},{"kinds":[],"who":"anyone"}],` +
-			`"write":[{"who":"anyone","attest":"log"}],"moderators":"@lists/moderators","words":{"read.none":""}}`,
+		{"six faults, each with its path", `{"v":2,"read":[{"kinds":[1],"who":"author"},{"kinds":[],"who":"anyone"}],` +
+			`"write":[{"who":"anyone","attest":"log"}],"moderators":"@lists/moderators","words":{"read.none":""},` +
+			`"budget":{"readsPerNetwork":{"count":60}}}`,
 			profileScope, strict.Errors{
 				{Path: "$.v", Problem: gate.UnsupportedVersion},
 				{Path: "$.read[0].who", Problem: gate.NotAReadWho},
 				{Path: "$.read[1].kinds", Problem: gate.EmptyKinds},
 				{Path: "$.write[0].attest", Problem: gate.NoApps},
 				{Path: `$.words["read.none"]`, Problem: gate.BadWords},
+				{Path: "$.budget.readsPerNetwork.per", Problem: budget.NoTimeToRefill},
 			}},
 	}
 	for _, test := range tests {

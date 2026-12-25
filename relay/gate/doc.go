@@ -6,16 +6,18 @@
 // and words a relay sends it with, as package nostr's Reason writes them.
 //
 // An operator's profile, a JSON file that ParseProfile reads strictly (Profile), gives the rules, the list files of
-// the keys they name (moderators, operators) and the ban file, the apps whose attestations the relay takes, and the
-// words; an app's values are parameters, and the package's own words are neutral defaults. A kind no rule decides is
-// refused, so a profile that serves or takes every other kind ends with a rule that names no kinds; and a value a rule
-// doesn't name refuses, as the strictest one does.
+// the keys they name (moderators, operators) and the ban file, the apps whose attestations the relay takes, the
+// words, and the budgets each network, connection, login and device spends (package budget's Limits); an app's values
+// are parameters, and the package's own words are neutral defaults. A kind no rule decides is refused, so a profile
+// that serves or takes every other kind ends with a rule that names no kinds; and a value a rule doesn't name
+// refuses, as the strictest one does.
 //
 // Attestation has two halves. A provider, App Attest or another, verifies a proof's signatures and certificates and
 // gives what it attests (Attestation); AttestPolicy checks the rest, the app, the challenge and a replay, and each
 // write rule's mode decides what a write without one meets.
 //
-// It works on values only: no I/O, no clock and no logging. The time comes in as a value.
+// It works on values only: no I/O, no clock and no logging. The time comes in as a value. Its profile composes the
+// rules with package budget's limits, so one file gives both, and the package sits at budget's level.
 //
-// Level: atom.
+// Level: molecule.
 package gate

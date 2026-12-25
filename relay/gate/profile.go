@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/gate/budget"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
@@ -63,7 +64,9 @@ const (
 //	  "attest": {"scope": "new", "apps": ["ABCDE12345.org.example.app"]},
 //	  "bans": "@bans",
 //	  "reasons": {"ruleRefs": true},
-//	  "words": {"write.author": "log in as the author to publish"}
+//	  "words": {"write.author": "log in as the author to publish"},
+//	  "budget": {"valuesPerFilter": 64, "maxLimit": 500, "geohashCells": true,
+//	    "wraps": {"kinds": [1059], "perLogin": {"count": 30, "per": "1h"}}}
 //	}
 //
 // "read" and "write" are the rules, in their order, each with the kinds it decides ("kinds" left out for every kind
@@ -71,7 +74,9 @@ const (
 // files of the operators' and moderators' keys, beside the profile, and "bans" the ban file (package bans), since a
 // key is never written in a profile. "attest" names the apps whose attestations the relay takes, and which writes the
 // rules' modes ask one of. "enforce", true when left out, says the gate refuses what the rules refuse; "reasons"
-// says whether a refusal names its rule, as it does when left out; and "words" word the refusals, by their ids.
+// says whether a refusal names its rule, as it does when left out; "words" word the refusals, by their ids; and
+// "budget" gives what each network, connection, login and device may spend, as package budget's Limits document their
+// form, with every budget it leaves out off.
 type Profile struct {
 	// Read is who reads which kinds. Its Moderators are left empty: they're the keys of the Moderators list, which
 	// the gate reads beside the profile and sets here: the one place, since ServeFilter takes them from Read.
@@ -96,6 +101,10 @@ type Profile struct {
 	// Bans is the ban file, as package bans reads it, which Bans and ServeFilter read; zero when the profile names
 	// none.
 	Bans config.Target
+	// Budget is what each network, connection, login and device may spend, which package budget keeps. Its classes
+	// of writes name no Recipients: those are keys, which a profile never holds, so the gate sets them, such as a
+	// relay's report key, from where it keeps keys.
+	Budget budget.Limits
 }
 
 // profileFile is a profile as strict reads it: what the file leaves out stays nil or zero.
@@ -111,15 +120,17 @@ type profileFile struct {
 	Reasons    *struct {
 		RuleRefs *bool `json:"ruleRefs"`
 	} `json:"reasons"`
-	Words Words `json:"words"`
+	Words  Words         `json:"words"`
+	Budget budget.Limits `json:"budget"`
 }
 
 // ParseProfile reads a gate's profile, the profile's file at scope.Profile, resolving its lists against scope. It
 // refuses, with strict.Errors listing every refusal at its JSON path, a file strict refuses, a value shaped like a
 // key wherever it stands (config.InlineKey), and a profile that breaks one of the format's rules: a refusal of this
-// package's, or nostr.OutOfRange for a kind NIP-01 doesn't have. So a rule that decides nothing, or that an earlier
-// one decides for, is refused rather than left to surprise its operator. The format's rules are checked once strict
-// takes the file, so a file strict refuses gives strict's refusals alone.
+// package's, nostr.OutOfRange for a kind NIP-01 doesn't have, or a budget budget.Limits.Check refuses. So a rule
+// that decides nothing, or that an earlier one decides for, and a budget that paces nothing, are refused rather than
+// left to surprise their operator. The format's rules are checked once strict takes the file, so a file strict
+// refuses gives strict's refusals alone.
 func ParseProfile(data []byte, scope config.Scope) (Profile, error) {
 	var file profileFile
 	if err := strict.DecodeFile(data, &file, config.RefuseInlineKeys()); err != nil {
@@ -198,6 +209,8 @@ func (f profileFile) profile(c *strict.Collector, scope config.Scope) Profile {
 			c.Refuse(`$.words["`+string(r)+`"]`, BadWords)
 		}
 	}
+	f.Budget.Check(c, "$.budget")
+	profile.Budget = f.Budget
 	return profile
 }
 
