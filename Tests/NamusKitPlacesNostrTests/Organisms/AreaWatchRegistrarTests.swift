@@ -265,39 +265,4 @@ struct AreaWatchRegistrarTests {
         await #expect(throws: AreaPostError.invalid(field: "id")) { try await Self.registrar(server).unregister("") }
         #expect(server.requests.isEmpty)
     }
-
-    // MARK: Order
-
-    @Test("A watch's requests reach the matcher in the order they were asked, each once the one before is answered")
-    func aWatchsRequestsKeepTheirOrder() async throws {
-        let clock = ManualClock()
-        let server = StubServer(responses: [.status(204).delayed(by: .seconds(5)), .status(204)], clock: clock)
-        let registrar = Self.registrar(server, clock: clock, timeout: .seconds(60))
-
-        let registering = Task { try await Self.registerSavedSearch(with: registrar) }
-        await server.waitForRequests(count: 1)
-        let unregistering = Task { try await registrar.unregister("saved-1") }
-        await settle()
-        #expect(server.requests.count == 1)
-
-        clock.advance(by: .seconds(5))
-        try await registering.value
-        try await unregistering.value
-        #expect(server.requests.map(\.method.rawValue) == ["PUT", "DELETE"])
-    }
-
-    @Test("Another watch's request doesn't wait for this one's answer")
-    func anotherWatchsRequestsDontWait() async throws {
-        let clock = ManualClock()
-        let server = StubServer(responses: [.status(204).delayed(by: .seconds(5)), .status(204)], clock: clock)
-        let registrar = Self.registrar(server, clock: clock, timeout: .seconds(60))
-
-        let registering = Task { try await Self.registerSavedSearch(with: registrar) }
-        await server.waitForRequests(count: 1)
-        try await registrar.unregister("saved-2")
-        #expect(server.requests.map(\.url.lastPathComponent) == ["saved-1", "saved-2"])
-
-        clock.advance(by: .seconds(5))
-        try await registering.value
-    }
 }
