@@ -35,7 +35,7 @@ func appsOf(m instance.Module) []string {
 }
 
 func TestAnAppsInstanceNamesItsModules(t *testing.T) {
-	got, err := instance.Parse([]byte(withModules(`
+	got, err := parse(t, []byte(withModules(`
  {"module":"relay","data":"/var/lib/relay","port":7777,"nip11":{"name":"A sample relay","contact":"ops@example.org"}},
  {"module":"gate","data":"/var/lib/gate","profile":"profiles/gate.json","port":7778,"route":{"hostname":"relay.example.org","path":"/"}},
  {"module":"policy","data":"/var/lib/policy","profile":"profiles/policy.json"},
@@ -60,7 +60,7 @@ func TestAnAppsInstanceNamesItsModules(t *testing.T) {
 }
 
 func TestASharedPushRelayListsItsApps(t *testing.T) {
-	got, err := instance.Parse([]byte(withModules(`
+	got, err := parse(t, []byte(withModules(`
  {"module":"push","data":"/var/lib/push","port":7779,"route":{"hostname":"push.example.org","path":"/push/v1"},
   "apps":[{"name":"chat","profile":"apps/chat.json"},{"name":"market","profile":"apps/market.json"}]}`)))
 	if err != nil {
@@ -153,7 +153,7 @@ func TestModuleRefusals(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := instance.Parse([]byte(withModules(test.modules)))
+			_, err := parse(t, []byte(withModules(test.modules)))
 			checkRefusals(t, err, test.want)
 		})
 	}
@@ -192,7 +192,7 @@ func TestAModulesDataFolder(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := instance.Parse([]byte(withModules(test.modules)))
+			got, err := parse(t, []byte(withModules(test.modules)))
 			checkRefusals(t, err, test.want)
 			if err == nil && got.Modules[0].Data != "/var/lib/relay" {
 				t.Fatalf("the relay keeps its data in %q", got.Modules[0].Data)
@@ -228,7 +228,7 @@ func TestTheRelaysSoftwarePin(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := instance.Parse([]byte(withModules(test.modules)))
+			got, err := parse(t, []byte(withModules(test.modules)))
 			checkRefusals(t, err, test.want)
 			if err == nil && *got.Modules[0].Software != (instance.Software{Version: "2.0.1", Commit: commit}) {
 				t.Fatalf("pinned to %+v", got.Modules[0].Software)

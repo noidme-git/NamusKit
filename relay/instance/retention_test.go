@@ -53,14 +53,14 @@ func TestRetentionIsRequiredWherePersonalDataIsKept(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := instance.Parse([]byte(withModules(test.modules)))
+			_, err := parse(t, []byte(withModules(test.modules)))
 			checkRefusals(t, err, test.want)
 		})
 	}
 }
 
 func TestRetentionIsRead(t *testing.T) {
-	got, err := instance.Parse([]byte(withModules(`
+	got, err := parse(t, []byte(withModules(`
  {"module":"relay","data":"/var/lib/relay","port":7777,"retention":{"events":[{"kinds":[1059,1501],"after":"7d"}]}},
  {"module":"moderation","data":"/var/lib/moderation","profile":"moderation.json","retention":{"cases":"30d","evidence":"180d"}}`)))
 	if err != nil {
