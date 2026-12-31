@@ -1173,9 +1173,12 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   words. A sort menu's order goes under its symbol, a find bar's position goes above its buttons where they don't fit
   side by side (below the accessibility sizes both stay on the field's row, in every language), a recording bar's top
   line stacks, an action bar's buttons each take a row, a toast wraps its words and a link card's title shows whole. A
-  searchable list's title and search, a sheet's header, a place picker's search and the top bar over a call or other
-  media scroll instead of being cut off (b07ef9025, afe5d233c, 0c6de072b, 9dda17356, 974e1ebb9, 59bab00e4, a2a354287,
-  b9582782d, 14d5297a7, ebf83ab11, 766bf1cae, 2b8814bc5, 89604bc4f).
+  searchable list's title and search, a sheet's header and the top bar over a call or other media scroll instead of
+  being cut off (b07ef9025, afe5d233c, 0c6de072b, 9dda17356, 974e1ebb9, 59bab00e4, a2a354287, b9582782d, 14d5297a7,
+  ebf83ab11, 766bf1cae, 89604bc4f).
+- **NamusKitUI:** at accessibility text sizes, a place picker's search row (`PlacePickerTemplate`) scrolls with its
+  places instead of staying pinned above them; at regular sizes it stays pinned, as before. At every size, the panel of
+  places leaves the map enough room for its recentre button (2b8814bc5).
 - **NamusKitUI:** Hindi, Tamil and Telugu marks above and below the line keep their room as the text grows, in badges,
   notices, symbols, stacked lines, swatch tiles and review headers (dc6850863, 2e11b4f91, 13500e94d, 7189d4d2f,
   192488989, 7e30cd99e).
