@@ -25,6 +25,9 @@ const (
 	// BadProfilePath is a profile's path that isn't a relative path inside the instance's folder, as
 	// config.IsRelativePath takes one.
 	BadProfilePath strict.Problem = `not a profile's path: plain names joined by slashes, inside the instance's folder`
+	// BadCataloguePath is the write policy's catalogue's path that isn't a relative path inside the instance's
+	// folder, as config.IsRelativePath takes one.
+	BadCataloguePath strict.Problem = `not a catalogue's path: plain names joined by slashes, inside the instance's folder`
 	// BadStatePath is a state file's path, in a backup's files, that isn't absolute and clean.
 	BadStatePath strict.Problem = "not a state file's path: an absolute, clean path"
 	// BadTarget is a backup target that isn't an https link without credentials, or an absolute, clean folder.

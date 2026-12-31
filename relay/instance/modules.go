@@ -62,6 +62,7 @@ type shape struct {
 	logs       bool // it may keep a connection log
 	keepsCases bool // it keeps case material and evidence, which are personal data
 	counts     bool // it counts what each client does by the address its front gives (clientAddressHeader)
+	catalogued bool // it may name the catalogue in force its rules read: the write policy
 	needsFront bool // it runs only with that header named: it budgets each client by its address
 }
 
@@ -76,7 +77,7 @@ func (k ModuleKind) shape() shape {
 	case Search:
 		return shape{listens: true, profiled: true, publishes: true, counts: true, needsFront: true}
 	case Policy:
-		return shape{profiled: true}
+		return shape{profiled: true, catalogued: true}
 	case Moderation:
 		return shape{profiled: true, keepsCases: true}
 	case Blob:
@@ -104,6 +105,11 @@ type Module struct {
 	// Profile is the path of the module's profile, relative to the instance file's folder, as config.IsRelativePath
 	// takes one. Every module but the relay, the blob server and the push relay takes one.
 	Profile string `json:"profile"`
+	// Catalogue is the path of the catalogue in force (package catalogue), relative to the instance file's folder, as
+	// config.IsRelativePath takes one: the one the write policy's catalogue and price rules check listings against,
+	// and its quotas read a listing's category in (relay-policy --catalogue). Only the write policy takes one. With
+	// none, a profile with such a rule doesn't build, and the render refuses it.
+	Catalogue string `json:"catalogue"`
 	// Apps lists the apps a shared module, the blob server or the push relay, serves: one or more, each with its
 	// namespace's profile.
 	Apps []App `json:"apps"`
@@ -215,6 +221,13 @@ func (m Module) check(c *checker, at string, hostnames []string) {
 		c.refuse(at+".profile", NotTaken)
 	case takes.profiled:
 		c.profile(at+".profile", m.Profile)
+	}
+	switch {
+	case m.Catalogue == "":
+	case !takes.catalogued:
+		c.refuse(at+".catalogue", NotTaken)
+	case !config.IsRelativePath(m.Catalogue):
+		c.refuse(at+".catalogue", BadCataloguePath)
 	}
 	switch {
 	case !takes.shared && m.Apps != nil:

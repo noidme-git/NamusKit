@@ -151,6 +151,15 @@ func TestModuleRefusals(t *testing.T) {
 		{"NIP-11 on a module that isn't a relay", `{"module":"gate","data":"/var/lib/gate","profile":"gate.json","port":7778,"nip11":{"name":"Gate"}}`,
 			strict.Errors{{Path: "$.modules[0].nip11", Problem: instance.NotTaken}}},
 		{"a shared module beside an app's", push + `,{"module":"policy","data":"/var/lib/policy","profile":"policy.json"}`, nil},
+		// The catalogue in force is the write policy's to read (relay-policy --catalogue), from the instance's folder.
+		{"the catalogue in force, on the write policy", `{"module":"policy","data":"/var/lib/policy",` +
+			`"profile":"policy.json","catalogue":"lists/catalogue.json"}`, nil},
+		{"a catalogue on a module other than the write policy", `{"module":"gate","data":"/var/lib/gate",` +
+			`"profile":"gate.json","port":7778,"catalogue":"catalogue.json"}`,
+			strict.Errors{{Path: "$.modules[0].catalogue", Problem: instance.NotTaken}}},
+		{"a catalogue outside the instance's folder", `{"module":"policy","data":"/var/lib/policy",` +
+			`"profile":"policy.json","catalogue":"../catalogue.json"}`,
+			strict.Errors{{Path: "$.modules[0].catalogue", Problem: instance.BadCataloguePath}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
