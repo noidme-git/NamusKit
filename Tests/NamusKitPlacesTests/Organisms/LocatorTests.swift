@@ -282,4 +282,30 @@ struct ScriptedLocationSourceTests {
         #expect(await consumer.value == .authorizationChanged(denied))
         watcher.cancel()
     }
+
+    @Test("A reader of the locations can stop while a location is handed to it")
+    func aReaderCanStopWhileALocationIsHandedToIt() async {
+        let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse)))
+        let here = location(Places.square, at: testStartDate)
+        #expect(await readerStops(reading: source.locationUpdates()) { source.report(here) })
+        #expect(source.locationWatcherCount == 0)
+    }
+
+    @Test("A reader of the permission can stop while a change is handed to it")
+    func aReaderCanStopWhileAPermissionIsHandedToIt() async {
+        let source = ScriptedLocationSource()
+        #expect(await readerStops(reading: source.authorizationUpdates()) {
+            source.setAuthorization(LocationAuthorization(access: .granted(.whileInUse)))
+        })
+    }
+
+    @Test("A reader of the regions can stop while a region's report is handed to it")
+    func aReaderCanStopWhileARegionReportIsHandedToIt() async {
+        let home = Region(center: Places.square, radius: .meters(150))
+        let source = ScriptedLocationSource(monitored: ["home": MonitoredRegion(region: home)])
+        #expect(await readerStops(reading: source.regionUpdates()) {
+            source.report(.inside, for: "home", at: testStartDate)
+        })
+        #expect(source.regionWatcherCount == 0)
+    }
 }
