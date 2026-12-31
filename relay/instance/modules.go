@@ -118,7 +118,8 @@ type Module struct {
 	Resources *Resources `json:"resources"`
 	// ClientAddressHeader names the header in which the relay's front, the gate or the tunnel that brings each client
 	// to it on the host, gives the client's address; or is empty when its front gives none, and the relay then sees
-	// every client at the host's own address. It's an HTTP field's name in lower case, and only the relay takes it.
+	// every client at the host's own address. It's an HTTP field's name in lower case, with no "^" or "_", which the
+	// relay can't match, and only the relay takes it.
 	// Name only a header the front sets on every request, in place of any a client sent: one it passes on as a client
 	// wrote it lets each client choose the address the relay counts its writes by.
 	ClientAddressHeader string `json:"clientAddressHeader"`

@@ -33,8 +33,14 @@ func TestClientAddressHeaderIsChecked(t *testing.T) {
 	}{
 		{"a header's name", relay + `"x-client-address"}`, nil},
 		{"none, as an empty name", relay + `""}`, nil},
-		// RFC 9110's token: letters, digits and these marks, here in lower case.
-		{"every mark a field's name may hold", relay + quoted("!#$%&'*+-.^_`|~09az") + `}`, nil},
+		// RFC 9110's token: letters, digits and these marks, here in lower case, but for "^" and "_".
+		{"every mark a field's name may hold that the relay matches", relay + quoted("!#$%&'*+-.`|~09az") + `}`,
+			nil},
+		// strfry sets the 0x20 bit of each byte of a header's name as it reads a request, so "^" reads as "~" and
+		// "_" as DEL, and a name holding either never matches the header a front sends.
+		{"a caret, which the relay reads as a tilde", relay + `"x-client^address"}`, refused(instance.BadHeaderName)},
+		{"an underscore, which the relay reads as DEL", relay + `"x_client_address"}`,
+			refused(instance.BadHeaderName)},
 		{"on a module other than the relay", `{"module":"gate","data":"/var/lib/sample/gate","port":7778,` +
 			`"profile":"gate.json","clientAddressHeader":"x-client-address"}`, refused(instance.NotTaken)},
 		{"an upper-case letter, which no header's name the relay reads holds", relay + `"X-Client-Address"}`,

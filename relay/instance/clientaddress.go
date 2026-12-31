@@ -6,16 +6,20 @@ import (
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
-// BadHeaderName is a header's name that isn't an HTTP field's name in lower case.
-const BadHeaderName strict.Problem = "not a header's name: lower-case letters, digits and !#$%&'*+-.^_`|~, " +
-	"as an HTTP field's name in lower case"
+// BadHeaderName is a header's name that isn't an HTTP field's name in lower case, or holds a mark the relay can't
+// match.
+const BadHeaderName strict.Problem = "not a header's name: lower-case letters, digits and !#$%&'*+-.`|~, " +
+	"as an HTTP field's name in lower case, with no ^ or _, which the relay can't match"
 
-// fieldNameMarks are the marks an HTTP field's name may hold beside letters and digits (RFC 9110, section 5.6.2).
-const fieldNameMarks = "!#$%&'*+-.^_`|~"
+// fieldNameMarks are the marks an HTTP field's name may hold beside letters and digits (RFC 9110, section 5.6.2) that
+// the relay matches: all but "^" and "_". strfry lower-cases a header's name as it reads a request by setting the 0x20
+// bit of each of its bytes, which leaves letters' lower case, digits and the other marks as they are, but reads "^" as
+// "~" and "_" as DEL, so a name holding either never matches the header its front sends.
+const fieldNameMarks = "!#$%&'*+-.`|~"
 
 // checkClientAddressHeader checks the header a module names for its clients' addresses: only the relay takes one,
 // and it's an HTTP field's name (RFC 9110, section 5.1) in lower case, the only case the relay reads a header's name
-// in.
+// in, that the relay can match.
 func (m Module) checkClientAddressHeader(c *checker, at string) {
 	if m.ClientAddressHeader == "" {
 		return
@@ -29,8 +33,8 @@ func (m Module) checkClientAddressHeader(c *checker, at string) {
 	}
 }
 
-// isLowerCaseFieldName reports whether text is an HTTP field's name with no upper-case letter: one or more
-// lower-case letters, digits and fieldNameMarks.
+// isLowerCaseFieldName reports whether text is an HTTP field's name with no upper-case letter that the relay matches:
+// one or more lower-case letters, digits and fieldNameMarks.
 func isLowerCaseFieldName(text string) bool {
 	for _, c := range []byte(text) {
 		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || strings.IndexByte(fieldNameMarks, c) >= 0) {
