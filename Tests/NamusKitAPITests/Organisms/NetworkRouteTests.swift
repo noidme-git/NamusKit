@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitAPI
 
@@ -153,6 +154,27 @@ struct NetworkRouteTests {
 
         changing.signalChange()
         #expect(await changes.next() != nil)
+    }
+
+    /// A connection that closes just as the switch's change reaches it stops reading while it's handed the change.
+    @Test func aReaderCanStopWhileTheSwitchsChangeIsHandedToIt() async throws {
+        let isPrivate = Flag(false)
+        let route = SwitchableRoute(
+            direct: FakeRoute(URLSession(configuration: .ephemeral)),
+            private: FakePrivateRoute(URLSession(configuration: .ephemeral)),
+            isPrivate: { isPrivate.value }
+        )
+        _ = try await route.session(for: request)
+        isPrivate.set(true)
+        #expect(await readerStops(reading: route.changes()) { Task { await route.apply() } })
+    }
+
+    @Test func aReaderCanStopWhileARoutesOwnChangeIsHandedToIt() async throws {
+        let direct = SignallingRoute()
+        let route = SwitchableRoute(direct: direct, private: SignallingRoute()) { false }
+        _ = try await route.session(for: request)
+        #expect(await readerStops(reading: route.changes()) { direct.signalChange() })
+        withExtendedLifetime(route) {}
     }
 
     @Test func aSessionWhoseSwitchWasReadBeforeAnApplyReadsItAgain() async throws {

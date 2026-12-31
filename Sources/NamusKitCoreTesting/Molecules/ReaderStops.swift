@@ -18,7 +18,8 @@ import Synchronization
 /// - Parameters:
 ///   - isolation: Where `handOut` runs: the caller's actor, by default.
 ///   - stream: A stream from the type under test, made for the check alone.
-///   - handOut: Hands the stream a value at once, as setting a state or reporting an event does.
+///   - handOut: Hands the stream a value: at once, as setting a state or reporting an event does, or soon after, from
+///     a task it starts or wakes.
 /// - Returns: Whether the reader stopped within 10 seconds while the value was handed to it; false too when no value
 ///   reached it before the waiting task was cancelled.
 package func readerStops<Element: Sendable>(

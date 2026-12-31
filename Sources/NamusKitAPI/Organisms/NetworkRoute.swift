@@ -195,6 +195,14 @@ private final class SwitchableRouteChoices: Sendable {
         var lastWatcherID: UInt64 = 0
         /// The tasks that pass on the direct and the private route's own changes, until the route goes.
         var following: [Task<Void, Never>] = []
+
+        /// Starts the record of the routes taken again when a session took `route`, `true` for the private one, since
+        /// the last change. Gives back the streams to signal the change to, or `nil` when no session took it.
+        mutating func startChange(ifTaken route: Bool) -> [AsyncStream<Void>.Continuation]? {
+            guard taken.contains(route) else { return nil }
+            taken = []
+            return Array(watchers.values)
+        }
     }
 
     private let state = Mutex(State())
@@ -232,10 +240,11 @@ private final class SwitchableRouteChoices: Sendable {
     /// Takes the switch as read, and signals a change when a session took the route it no longer picks. Gives
     /// back whether it signalled.
     func apply(_ isPrivate: Bool) -> Bool {
-        state.withLock { state in
+        let watchers = state.withLock { state in
             state.appliedCount += 1
-            return Self.signalChange(ifTaken: !isPrivate, in: &state)
+            return state.startChange(ifTaken: !isPrivate)
         }
+        return Self.signalChange(to: watchers)
     }
 
     /// Passes on each change `changes` brings, the private route's when `isPrivate` and the direct route's otherwise,
@@ -245,7 +254,8 @@ private final class SwitchableRouteChoices: Sendable {
         let task = Task { [weak self, log] in
             for await _ in changes {
                 guard let self else { return }
-                if state.withLock({ Self.signalChange(ifTaken: isPrivate, in: &$0) }) {
+                let watchers = state.withLock { $0.startChange(ifTaken: isPrivate) }
+                if Self.signalChange(to: watchers) {
                     log.notice("The \(public: name) route changed: sockets leave it")
                 } else {
                     log.debug("The \(public: name) route changed with no session on it since the last change")
@@ -255,12 +265,13 @@ private final class SwitchableRouteChoices: Sendable {
         state.withLock { $0.following.append(task) }
     }
 
-    /// Signals a change to every stream when a session took `route`, `true` for the private one, since the last
-    /// change, and starts the record of the routes taken again. Gives back whether it signalled.
-    private static func signalChange(ifTaken route: Bool, in state: inout State) -> Bool {
-        guard state.taken.contains(route) else { return false }
-        state.taken = []
-        for watcher in state.watchers.values {
+    /// Signals a change to `watchers`, unless they're `nil`, and gives back whether it signalled.
+    ///
+    /// Call it outside the lock, which a stream's end takes, so a reader can stop while a change is on its way to it.
+    /// Every change is the same signal, so they need no order between them.
+    private static func signalChange(to watchers: [AsyncStream<Void>.Continuation]?) -> Bool {
+        guard let watchers else { return false }
+        for watcher in watchers {
             watcher.yield()
         }
         return true
