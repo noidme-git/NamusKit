@@ -2,8 +2,11 @@ package catalogue
 
 import (
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/noidme-git/NamusKit/relay/nip99"
 )
 
 // Error is a refusal of this package's.
@@ -14,14 +17,17 @@ func (e Error) Error() string {
 	return string(e)
 }
 
-// What CheckLabels refuses labels with. Neither repeats a label.
+// What CheckLabels and CheckSpecs refuse a listing with. Neither repeats a label or a spec.
 const (
-	// ErrLabel is a label that isn't one of the category's attributes with a value its type takes, or an attribute
-	// labelled twice.
+	// ErrLabel is a label that's neither one of the bands the listing's price reaches nor one of the category's
+	// attributes with a value its type takes; or a label, or an attribute, given twice.
 	ErrLabel Error = "catalogue: a label the category doesn't take"
-	// ErrRequired is a required attribute with no label.
-	ErrRequired Error = "catalogue: a required attribute with no label"
+	// ErrRequired is a required attribute with no spec.
+	ErrRequired Error = "catalogue: a required attribute with no spec"
 )
+
+// priceLabel is the name of a price's labels, as in "price:XYZ:500", which no attribute has.
+const priceLabel = "price"
 
 // The attributes' types.
 const (
@@ -39,29 +45,111 @@ type attribute struct {
 	min, max int64    // an int's or a year's range, its ends included
 }
 
-// CheckLabels checks a listing's labels in the catalogue's namespace, their values as l tags give them, against the
-// category's attributes: each label is one of them, with a value its type takes, each attribute is labelled at most
-// once, and every required one is. It returns ErrLabel for the first label that breaks that, else ErrRequired when a
-// required attribute has no label, and nil for labels the category takes.
-func (c Category) CheckLabels(labels []string) error {
+// CheckLabels checks a listing's labels in the catalogue's namespace, their values as l tags give them, with price the
+// listing's price: each label is one of the price's, naming a band the price or its range reaches, in its currency
+// (see the package's doc), or one of the category's attributes, with a value its type takes; no label is given twice,
+// and no attribute labelled twice. None is required. It returns ErrLabel for the first label that breaks that, and
+// nil for labels the category takes. The zero Category takes no label.
+func (c Category) CheckLabels(labels []string, price nip99.Price) error {
 	if c.of == nil {
-		return ErrLabel
+		if len(labels) > 0 {
+			return ErrLabel
+		}
+		return nil
 	}
+	priced := c.of.priceBands.labels(price)
+	given := make(map[string]bool, len(labels))
 	labelled := make(map[string]bool, len(labels))
 	for _, label := range labels {
+		if given[label] {
+			return ErrLabel
+		}
+		given[label] = true
 		name, value, hasValue := SplitLabel(label)
+		if name == priceLabel {
+			if !slices.Contains(priced, label) {
+				return ErrLabel
+			}
+			continue
+		}
 		a, found := c.of.attributes[name]
 		if !found || labelled[name] || !a.takes(value, hasValue) {
 			return ErrLabel
 		}
 		labelled[name] = true
 	}
+	return nil
+}
+
+// CheckSpecs checks the names of the attributes a listing's specs give, as its spec tags name them: each attribute the
+// category requires, its own or an ancestor's, is among them. It returns ErrRequired when one isn't, and nil
+// otherwise. A spec of an attribute the category doesn't have is its reader's to skip, as the kits do.
+func (c Category) CheckSpecs(names []string) error {
+	if c.of == nil {
+		return nil
+	}
 	for _, name := range c.of.required {
-		if !labelled[name] {
+		if !slices.Contains(names, name) {
 			return ErrRequired
 		}
 	}
 	return nil
+}
+
+// priceBands are the floors of a catalogue's price bands, ascending, each once.
+type priceBands []nip99.Amount
+
+// standardPriceBands are the floors of a catalogue's price bands when it names none, the kits' standard ones: 0,
+// then 1, 2 and 5 times each power of ten from 1 to 10,000,000, then 100,000,000.
+func standardPriceBands() priceBands {
+	floors := priceBands{wholeAmount(0)}
+	for power := int64(1); power <= 10_000_000; power *= 10 {
+		for _, times := range []int64{1, 2, 5} {
+			floors = append(floors, wholeAmount(times*power))
+		}
+	}
+	return append(floors, wholeAmount(100_000_000))
+}
+
+// wholeAmount is the amount of a whole number from 0.
+func wholeAmount(n int64) nip99.Amount {
+	amount, _ := nip99.ParseAmount(strconv.FormatInt(n, 10)) // a whole number's digits are always an amount
+	return amount
+}
+
+// labels are the labels of the bands price reaches, lowest first: "price:", its currency, ":" and each band's floor.
+// A range, from the price's amount to its upper amount in either order, reaches each band it overlaps. None for no
+// price, or a price below the lowest band.
+func (b priceBands) labels(price nip99.Price) []string {
+	if price.IsZero() || len(b) == 0 {
+		return nil
+	}
+	low, high := price.Amount, price.Amount
+	if !price.UpTo.IsZero() {
+		if price.UpTo.Compare(low) < 0 {
+			low = price.UpTo
+		} else {
+			high = price.UpTo
+		}
+	}
+	if low.Compare(b[0]) < 0 {
+		low = b[0]
+	}
+	if low.Compare(high) > 0 {
+		return nil
+	}
+	start, end := b.holding(low), b.holding(high)
+	labels := make([]string, 0, end-start+1)
+	for _, floor := range b[start : end+1] {
+		labels = append(labels, priceLabel+":"+price.Currency+":"+floor.String())
+	}
+	return labels
+}
+
+// holding is the index of the band that holds amount, which is at least the lowest floor: the last whose floor isn't
+// above it.
+func (b priceBands) holding(amount nip99.Amount) int {
+	return sort.Search(len(b), func(i int) bool { return b[i].Compare(amount) > 0 }) - 1
 }
 
 // SplitLabel splits a label, as an l tag gives it, into its attribute's name and its value: the name is what comes

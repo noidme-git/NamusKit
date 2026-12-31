@@ -12,7 +12,7 @@ import (
 )
 
 // shop is a made-up catalogue: games, with board games and card games; and found items. Card games need a players
-// label, and board games may say they're boxed.
+// spec, and board games may say they're boxed. It names no price bands, so a price's labels name the standard ones.
 const shop = `{
   "v": 1, "version": 1, "namespace": "shop",
   "attributes": [
@@ -42,7 +42,7 @@ func shopRule(t *testing.T) *listing.Catalogue {
 	return r
 }
 
-func TestCatalogueTakesOneLeafWithItsAncestorsAndItsLabels(t *testing.T) {
+func TestCatalogueTakesOneLeafWithItsAncestorsItsLabelsAndItsSpecs(t *testing.T) {
 	r := shopRule(t)
 	tests := []struct {
 		name string
@@ -52,8 +52,15 @@ func TestCatalogueTakesOneLeafWithItsAncestorsAndItsLabels(t *testing.T) {
 		{"a leaf at the top", [][]string{{"t", "found-items"}}},
 		{"a flag and an inherited label", [][]string{{"t", "games"}, {"t", "board-games"}, {"L", "shop"},
 			{"l", "boxed", "shop"}, {"l", "year:1995", "shop"}}},
-		{"a required label", [][]string{{"t", "games"}, {"t", "card-games"}, {"L", "shop"},
-			{"l", "players:4", "shop"}}},
+		{"a required attribute's spec, with no label", [][]string{{"t", "games"}, {"t", "card-games"},
+			{"spec", "players", "4"}}},
+		{"a required attribute's spec beside its label", [][]string{{"t", "games"}, {"t", "card-games"},
+			{"spec", "players", "4"}, {"L", "shop"}, {"l", "players:4", "shop"}}},
+		{"a priced listing's band label, as the kits write it", [][]string{{"t", "found-items"},
+			{"price", "150", "XYZ"}, {"L", "shop"}, {"l", "price:XYZ:100", "shop"}}},
+		{"the band labels of a price's range", [][]string{{"t", "found-items"}, {"price", "150", "XYZ"},
+			{"price_max", "600"}, {"L", "shop"}, {"l", "price:XYZ:100", "shop"}, {"l", "price:XYZ:200", "shop"},
+			{"l", "price:XYZ:500", "shop"}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -69,7 +76,7 @@ func TestCatalogueRefusesWhatTheCatalogueDoesntTake(t *testing.T) {
 	const (
 		category = "not one category and its parents"
 		label    = "a label the category doesn't take"
-		required = "a required label is missing"
+		required = "a required attribute is missing"
 	)
 	tests := []struct {
 		name string
@@ -78,7 +85,17 @@ func TestCatalogueRefusesWhatTheCatalogueDoesntTake(t *testing.T) {
 	}{
 		{"another category's attribute", [][]string{{"t", "games"}, {"t", "board-games"}, {"L", "shop"},
 			{"l", "players:4", "shop"}}, "label"},
-		{"a missing required label", [][]string{{"t", "games"}, {"t", "card-games"}}, "required"},
+		{"a required attribute with no spec", [][]string{{"t", "games"}, {"t", "card-games"}}, "required"},
+		{"a required attribute with only its label", [][]string{{"t", "games"}, {"t", "card-games"}, {"L", "shop"},
+			{"l", "players:4", "shop"}}, "required"},
+		{"a required attribute's spec with no value", [][]string{{"t", "games"}, {"t", "card-games"},
+			{"spec", "players"}}, "required"},
+		{"a band the price doesn't reach", [][]string{{"t", "found-items"}, {"price", "150", "XYZ"}, {"L", "shop"},
+			{"l", "price:XYZ:500", "shop"}}, "label"},
+		{"a band with no price", [][]string{{"t", "found-items"}, {"L", "shop"}, {"l", "price:XYZ:100", "shop"}},
+			"label"},
+		{"a band label in another namespace", [][]string{{"t", "found-items"}, {"price", "150", "XYZ"},
+			{"L", "other"}, {"l", "price:XYZ:100", "other"}}, "label"},
 		{"a chain with a gap", [][]string{{"t", "board-games"}}, "category"},
 		{"no category", nil, "category"},
 		{"two leaves", [][]string{{"t", "games"}, {"t", "board-games"}, {"t", "card-games"}}, "category"},
@@ -97,7 +114,7 @@ func TestCatalogueRefusesWhatTheCatalogueDoesntTake(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			v, has := check(r, input(listingKind, test.tags...))
 			words := map[string]string{"category": category, "label": label, "required": required}[test.want]
-			field := map[string]string{"category": "t", "label": "l", "required": "l"}[test.want]
+			field := map[string]string{"category": "t", "label": "l", "required": "spec"}[test.want]
 			if want := refusal(words, "catalogue."+test.want, field); !has || v != want {
 				t.Errorf("got %v (%v), want %v", v, has, want)
 			}

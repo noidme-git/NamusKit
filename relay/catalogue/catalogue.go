@@ -1,7 +1,8 @@
 // Package catalogue reads a marketplace's catalogue: its categories and their parents, the attributes a listing in
-// each may carry as labels, and their types, the label namespace those labels are in, the price each category takes
-// and its bands by currency, and the risk flags and legal tags a category carries. One versioned document holds it,
-// in the relay's format below, which phones will read through the operator's published document.
+// each gives, and their types, the label namespace a listing's labels are in, the price bands those labels name, the
+// price each category takes and its usual prices by currency, and the risk flags and legal tags a category carries.
+// One versioned document holds it, in the relay's format below, which phones will read through the operator's
+// published document.
 //
 // A catalogue is JSON, read strictly (package strict):
 //
@@ -9,6 +10,7 @@
 //	  "v": 1,
 //	  "version": 3,
 //	  "namespace": "shop",
+//	  "priceBands": ["0", "100", "500", "1000"],
 //	  "attributes": [
 //	    {"name": "year", "type": "year", "min": 1950, "max": 2030},
 //	    {"name": "power", "type": "enum", "values": ["corded", "cordless"]},
@@ -32,13 +34,26 @@
 // leaf and every one of the leaf's ancestors as topics, as a listing's geohash cells name every length, so a reader
 // asking for a parent's listings finds its children's. A category takes its ancestors' attributes beside its own, and
 // their flags and legal tags; its price need and its bands are its own, or else its nearest ancestor's that gives
-// them, and a category that gives neither takes a price as an option.
+// them, and a category that gives neither takes a price as an option. A category's "bands" are the prices it
+// usually takes in each currency, its ends included, which a relay holds a listing outside of for review.
 //
-// A listing's labels about itself are in the catalogue's namespace, each an attribute's name and, but for a flag, a
-// colon and its value: "year:2015", "power:cordless", "weight:heavy", "boxed". An enum's value is one of its values; an
-// int's a whole number in decimal, with no leading zero, from its min to its max; a year's four digits within its
-// min and max; and a bucket's one of its buckets' values. A bucket holds the numbers from its "from" up to the next
-// bucket's, so a phone files an exact number under one bucket's label.
+// A listing gives its attributes' exact values in spec tags, as the kits write them: ["spec", "teeth", "24"]. A
+// category's required attributes are those a listing in it gives a spec for (Category.CheckSpecs).
+//
+// A listing's labels about itself are in the catalogue's namespace, and none is required: they let a relay that
+// matches labels exactly find the listing by its price and by its attributes (Category.CheckLabels).
+//
+//   - A price's labels name the bands its price, or the range from its amount to its upper amount, reaches, as the
+//     kits label a listing's price: "price:", its currency, ":" and the band's floor as the catalogue writes it, as in
+//     "price:XYZ:500". A band holds the prices from its floor up to the next band's, that floor left out, and the last
+//     one every price from its floor up. The floors are the catalogue's "priceBands", in any order, each an amount
+//     with no zero ending its decimals; one that names none has the kits' standard bands, from 0, then 1, 2 and 5
+//     times each power of ten from 1 to 10,000,000, then 100,000,000; and an empty list labels no price.
+//   - An attribute's label is its name and, but for a flag, a colon and its value: "year:2015", "power:cordless",
+//     "weight:heavy", "boxed". No attribute is named "price". An enum's value is one of its values; an int's a whole
+//     number in decimal, with no leading zero, from its min to its max; a year's four digits within its min and max;
+//     and a bucket's one of its buckets' values. A bucket holds the numbers from its "from" up to the next bucket's,
+//     so a phone files an exact number under one bucket's label.
 //
 // Pure value code: no I/O, no clock and no logging. Its refusals are a strict.Errors, each at its JSON path, within
 // strict's bounds.
@@ -65,6 +80,7 @@ type resolved struct {
 	bands      map[string]Band
 	attributes map[string]attribute // its own and its ancestors', by name
 	required   []string             // the names of the required ones, in the catalogue's order
+	priceBands priceBands           // the catalogue's, which every category shares
 }
 
 // Category is one category of a catalogue, with what it takes from its ancestors.

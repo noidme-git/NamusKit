@@ -8,11 +8,12 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/catalogue"
+	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
 // fixture is the made-up catalogue in testdata: tools, with saws and their hand saws, and drills; and found items,
-// which take no price. It's at version 3.
+// which take no price. It's at version 3, and its price bands start at 0, 100, 500 and 1000.
 func fixture(t *testing.T) []byte {
 	t.Helper()
 	data, err := os.ReadFile("testdata/catalogue.json")
@@ -144,41 +145,180 @@ func TestLeafFindsTheCategoryAChainOfTopicsNames(t *testing.T) {
 	}
 }
 
-func TestCheckLabelsTakesOnlyTheCategorysAttributes(t *testing.T) {
+// priced is a price of amount in currency, up to upTo when it's a range: upTo is empty for none.
+func priced(t *testing.T, amount, currency, upTo string) nip99.Price {
+	t.Helper()
+	price := nip99.Price{Amount: mustAmount(t, amount), Currency: currency}
+	if upTo != "" {
+		price.UpTo = mustAmount(t, upTo)
+	}
+	return price
+}
+
+// mustAmount is text read as an amount.
+func mustAmount(t *testing.T, text string) nip99.Amount {
+	t.Helper()
+	amount, err := nip99.ParseAmount(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return amount
+}
+
+// A listing's labels are its price's bands, as the kits write them, and its attributes' buckets, each optional: a
+// band's label names a band its price, or its price's range, reaches, in its currency, and its floor as the catalogue
+// writes it; an attribute's names one of its category's, with a value its type takes, each once.
+func TestCheckLabelsTakesThePricesBandsAndTheCategorysAttributes(t *testing.T) {
 	c := parsed(t)
+	none := nip99.Price{}
 	tests := []struct {
 		name     string
 		category string
 		labels   []string
+		price    nip99.Price
 		want     error
 	}{
-		{"every kind of value", "hand-saws", []string{"teeth:24", "power:cordless", "boxed", "weight:heavy"}, nil},
-		{"the required ones alone", "hand-saws", []string{"teeth:120"}, nil},
-		{"a year", "drills", []string{"year:2015"}, nil},
-		{"another category's attribute", "hand-saws", []string{"teeth:24", "year:2015"}, catalogue.ErrLabel},
-		{"no such attribute", "hand-saws", []string{"teeth:24", "colour:red"}, catalogue.ErrLabel},
-		{"a missing required label", "hand-saws", []string{"power:corded"}, catalogue.ErrRequired},
-		{"a required one inherited", "hand-saws", nil, catalogue.ErrRequired},
-		{"an attribute twice", "hand-saws", []string{"teeth:24", "teeth:25"}, catalogue.ErrLabel},
-		{"an option the attribute doesn't have", "hand-saws", []string{"teeth:24", "power:solar"}, catalogue.ErrLabel},
-		{"a number below the range", "hand-saws", []string{"teeth:0"}, catalogue.ErrLabel},
-		{"a number above the range", "hand-saws", []string{"teeth:121"}, catalogue.ErrLabel},
-		{"a number with a leading zero", "hand-saws", []string{"teeth:024"}, catalogue.ErrLabel},
-		{"a number with a sign", "hand-saws", []string{"teeth:+24"}, catalogue.ErrLabel},
-		{"a year of two digits", "drills", []string{"year:15"}, catalogue.ErrLabel},
-		{"a year past the range", "drills", []string{"year:2031"}, catalogue.ErrLabel},
-		{"a bucket the attribute doesn't have", "hand-saws", []string{"teeth:24", "weight:huge"}, catalogue.ErrLabel},
-		{"a flag with a value", "hand-saws", []string{"teeth:24", "boxed:yes"}, catalogue.ErrLabel},
-		{"a value with no name", "hand-saws", []string{"teeth:24", "power"}, catalogue.ErrLabel},
-		{"an empty value", "hand-saws", []string{"teeth:"}, catalogue.ErrLabel},
+		{"every kind of value", "hand-saws", []string{"teeth:24", "power:cordless", "boxed", "weight:heavy"}, none,
+			nil},
+		{"no label, though an attribute is required", "hand-saws", nil, none, nil},
+		{"a year", "drills", []string{"year:2015"}, none, nil},
+		{"the band a price reaches", "hand-saws", []string{"price:XYZ:100"}, priced(t, "150", "XYZ", ""), nil},
+		{"the bands a range reaches, beside an attribute", "hand-saws",
+			[]string{"price:XYZ:100", "teeth:24", "price:XYZ:500"}, priced(t, "150", "XYZ", "600"), nil},
+		{"the bands of a range given highest first", "hand-saws", []string{"price:XYZ:100", "price:XYZ:500"},
+			priced(t, "600", "XYZ", "150"), nil},
+		{"the lowest band, from 0", "hand-saws", []string{"price:XYZ:0"}, priced(t, "0.50", "XYZ", ""), nil},
+		{"a band's floor itself", "hand-saws", []string{"price:XYZ:500"}, priced(t, "500.00", "XYZ", ""), nil},
+		{"the top band, open above", "hand-saws", []string{"price:XYZ:1000"}, priced(t, "9999999", "XYZ", ""), nil},
+		{"a band of a price paid each month", "hand-saws", []string{"price:XYZ:100"},
+			nip99.Price{Amount: mustAmount(t, "150"), Currency: "XYZ", Frequency: "month"}, nil},
+		{"a band the price doesn't reach", "hand-saws", []string{"price:XYZ:500"}, priced(t, "150", "XYZ", ""),
+			catalogue.ErrLabel},
+		{"a band above a range", "hand-saws", []string{"price:XYZ:1000"}, priced(t, "150", "XYZ", "600"),
+			catalogue.ErrLabel},
+		{"a band in another currency", "hand-saws", []string{"price:ABC:100"}, priced(t, "150", "XYZ", ""),
+			catalogue.ErrLabel},
+		{"a band the catalogue doesn't have", "hand-saws", []string{"price:XYZ:150"}, priced(t, "150", "XYZ", ""),
+			catalogue.ErrLabel},
+		{"a floor written another way", "hand-saws", []string{"price:XYZ:100.0"}, priced(t, "150", "XYZ", ""),
+			catalogue.ErrLabel},
+		{"a band with no price", "hand-saws", []string{"price:XYZ:0"}, none, catalogue.ErrLabel},
+		{"a band given twice", "hand-saws", []string{"price:XYZ:100", "price:XYZ:100"}, priced(t, "150", "XYZ", ""),
+			catalogue.ErrLabel},
+		{"a price label with no band", "hand-saws", []string{"price:XYZ"}, priced(t, "150", "XYZ", ""),
+			catalogue.ErrLabel},
+		{"a price label with no value", "hand-saws", []string{"price"}, priced(t, "150", "XYZ", ""),
+			catalogue.ErrLabel},
+		{"another category's attribute", "hand-saws", []string{"teeth:24", "year:2015"}, none, catalogue.ErrLabel},
+		{"no such attribute", "hand-saws", []string{"teeth:24", "colour:red"}, none, catalogue.ErrLabel},
+		{"an attribute twice", "hand-saws", []string{"teeth:24", "teeth:25"}, none, catalogue.ErrLabel},
+		{"an option the attribute doesn't have", "hand-saws", []string{"teeth:24", "power:solar"}, none,
+			catalogue.ErrLabel},
+		{"a number below the range", "hand-saws", []string{"teeth:0"}, none, catalogue.ErrLabel},
+		{"a number above the range", "hand-saws", []string{"teeth:121"}, none, catalogue.ErrLabel},
+		{"a number with a leading zero", "hand-saws", []string{"teeth:024"}, none, catalogue.ErrLabel},
+		{"a number with a sign", "hand-saws", []string{"teeth:+24"}, none, catalogue.ErrLabel},
+		{"a year of two digits", "drills", []string{"year:15"}, none, catalogue.ErrLabel},
+		{"a year past the range", "drills", []string{"year:2031"}, none, catalogue.ErrLabel},
+		{"a bucket the attribute doesn't have", "hand-saws", []string{"teeth:24", "weight:huge"}, none,
+			catalogue.ErrLabel},
+		{"a flag with a value", "hand-saws", []string{"teeth:24", "boxed:yes"}, none, catalogue.ErrLabel},
+		{"a value with no name", "hand-saws", []string{"teeth:24", "power"}, none, catalogue.ErrLabel},
+		{"an empty value", "hand-saws", []string{"teeth:"}, none, catalogue.ErrLabel},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			category, _ := c.Category(test.category)
-			if got := category.CheckLabels(test.labels); got != test.want {
+			if got := category.CheckLabels(test.labels, test.price); got != test.want {
 				t.Errorf("got %v, want %v", got, test.want)
 			}
 		})
+	}
+}
+
+// A catalogue that names no price bands has the kits' standard ones: 0, then 1, 2 and 5 times each power of ten from
+// 1 to 10,000,000, then 100,000,000; and one that names none at all takes no price's label.
+func TestPriceBandsAreTheStandardOnesWhenTheCatalogueNamesNone(t *testing.T) {
+	const noBands = `{"v": 1, "version": 1, "namespace": "shop", "categories": [{"id": "tools"}]}`
+	standard, err := catalogue.Parse([]byte(noBands), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools, _ := standard.Category("tools")
+	floors := []string{"0", "1", "2", "5", "10", "20", "50", "100", "200", "500", "1000", "2000", "5000", "10000",
+		"20000", "50000", "100000", "200000", "500000", "1000000", "2000000", "5000000", "10000000", "20000000",
+		"50000000", "100000000"}
+	for index, floor := range floors {
+		amount := floor + ".5"
+		if index == len(floors)-1 {
+			amount = "999999999"
+		}
+		if err := tools.CheckLabels([]string{"price:XYZ:" + floor}, priced(t, amount, "XYZ", "")); err != nil {
+			t.Errorf("a price of %s with the band from %s: got %v, want no error", amount, floor, err)
+		}
+	}
+	all := make([]string, 0, len(floors))
+	for _, floor := range floors {
+		all = append(all, "price:XYZ:"+floor)
+	}
+	if err := tools.CheckLabels(all, priced(t, "0", "XYZ", "100000000")); err != nil {
+		t.Errorf("a range over every band, with each band's label: got %v, want no error", err)
+	}
+	if err := tools.CheckLabels([]string{"price:XYZ:3"}, priced(t, "3", "XYZ", "")); err != catalogue.ErrLabel {
+		t.Errorf("a band from 3, which the standard bands don't have: got %v, want %v", err, catalogue.ErrLabel)
+	}
+	none, err := catalogue.Parse([]byte(strings.Replace(noBands, `"namespace": "shop",`,
+		`"namespace": "shop", "priceBands": [],`, 1)), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools, _ = none.Category("tools")
+	if err := tools.CheckLabels([]string{"price:XYZ:0"}, priced(t, "3", "XYZ", "")); err != catalogue.ErrLabel {
+		t.Errorf("a band of a catalogue with none: got %v, want %v", err, catalogue.ErrLabel)
+	}
+}
+
+// A listing gives its attributes' values in its specs, and a spec for every attribute its category requires, its own
+// or an ancestor's; a spec of an attribute the category doesn't have is its reader's to skip.
+func TestCheckSpecsNeedsEveryRequiredAttribute(t *testing.T) {
+	c := parsed(t)
+	tests := []struct {
+		name     string
+		category string
+		specs    []string
+		want     error
+	}{
+		{"the required one", "hand-saws", []string{"teeth"}, nil},
+		{"the required one among others", "hand-saws", []string{"power", "colour", "teeth", "teeth"}, nil},
+		{"a category that requires none", "found-items", nil, nil},
+		{"another category's required one", "drills", []string{"year"}, nil},
+		{"a required one inherited, missing", "hand-saws", nil, catalogue.ErrRequired},
+		{"another attribute alone", "hand-saws", []string{"power"}, catalogue.ErrRequired},
+		{"another category's required one, not this one's", "hand-saws", []string{"year"}, catalogue.ErrRequired},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			category, _ := c.Category(test.category)
+			if got := category.CheckSpecs(test.specs); got != test.want {
+				t.Errorf("got %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+// The zero Category, which Category and Leaf give for no category, has no attribute, no band and nothing required.
+func TestTheZeroCategoryTakesNoLabelAndRequiresNoSpec(t *testing.T) {
+	var zero catalogue.Category
+	if err := zero.CheckLabels(nil, priced(t, "150", "XYZ", "")); err != nil {
+		t.Errorf("no label: got %v, want no error", err)
+	}
+	for _, label := range []string{"teeth:24", "price:XYZ:100", "price:XYZ:0"} {
+		if err := zero.CheckLabels([]string{label}, priced(t, "150", "XYZ", "")); err != catalogue.ErrLabel {
+			t.Errorf("%q: got %v, want %v", label, err, catalogue.ErrLabel)
+		}
+	}
+	if err := zero.CheckSpecs(nil); err != nil {
+		t.Errorf("no spec: got %v, want no error", err)
 	}
 }
 
@@ -256,6 +396,20 @@ func TestParseRefusesACatalogueThatBreaksItsFormat(t *testing.T) {
 			strict.Errors{{Path: "$.categories[4].bands", Problem: catalogue.BadBand}}},
 		{"a flag in capitals", `["blade"]`, `["Blade"]`,
 			strict.Errors{{Path: "$.categories[1].flags[0]", Problem: catalogue.BadName}}},
+		{"an attribute named as the price's labels", `{"name": "boxed", "type": "flag"}`,
+			`{"name": "price", "type": "flag"}`,
+			strict.Errors{{Path: "$.attributes[4].name", Problem: catalogue.Reserved},
+				{Path: "$.categories[0].attributes[1].name", Problem: catalogue.UnknownAttribute}}},
+		{"a price band with an exponent", `"1000", "0"`, `"1e3", "0"`,
+			strict.Errors{{Path: "$.priceBands[0]", Problem: catalogue.BadPriceBand}}},
+		{"a price band with a sign", `"1000", "0"`, `"-1000", "0"`,
+			strict.Errors{{Path: "$.priceBands[0]", Problem: catalogue.BadPriceBand}}},
+		{"a price band with a zero after its point", `"500", "100"`, `"500", "100.50"`,
+			strict.Errors{{Path: "$.priceBands[3]", Problem: catalogue.BadPriceBand}}},
+		{"a price band with a leading zero", `"500", "100"`, `"500", "0100"`,
+			strict.Errors{{Path: "$.priceBands[3]", Problem: catalogue.BadPriceBand}}},
+		{"a price band given twice", `"500", "100"`, `"500", "500"`,
+			strict.Errors{{Path: "$.priceBands[3]", Problem: catalogue.Repeated}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

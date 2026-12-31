@@ -2,6 +2,7 @@
   "v": 1,
   "version": 3,
   "namespace": "shop",
+  "priceBands": ["1000", "0", "500", "100"],
   "attributes": [
     {"name": "year", "type": "year", "min": 1950, "max": 2030},
     {"name": "power", "type": "enum", "values": ["corded", "cordless"]},
