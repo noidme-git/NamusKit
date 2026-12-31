@@ -92,17 +92,18 @@ func openResume(dir string, log func(line string)) (*journal.Journal[follow.Resu
 }
 
 // newFollower makes the follower of the listings of kinds, and of the requests to delete events (NIP-09), which
-// remove them: it reads those the relay holds from stored, the relay's scan, or from live when stored is nil; then
-// those that arrive, from live; and carries on, once started again, from the resume point it keeps in points, on
-// clock. Its log names no listing.
+// remove them, with options o, of which it keeps the caller's clock, log and states told: it reads those the relay
+// holds from stored, the relay's scan, or from live when stored is nil; then those that arrive, from live; and
+// carries on, once started again, from the resume point it keeps in points. Its log names no listing.
 //
 // Started again, it reads from its resume point less a margin: the follower's own (follow.DefaultMargin), for the
 // events the relay lets be dated behind their arrival, and the longest quiet period of the watches kept, with the
 // time an alert due can wait for the alerter (dueEvery). So it reads again every listing an alert waited for as the
 // matcher stopped, which arrived within that quiet period, for the watch's throttle to count it again.
 func newFollower(live, stored follow.Source, kinds []nostr.Kind, points *journal.Journal[follow.ResumePoint],
-	watches *watchstore.Store, clock follow.Clock, log func(line string)) (*follow.Follower, error) {
+	watches *watchstore.Store, o follow.Options) (*follow.Follower, error) {
 	read := append(slices.Clone(kinds), removals.DeletionKind)
-	return follow.New(live, nostr.Filter{Kinds: read}, follow.Options{Stored: stored, Resume: points, Clock: clock,
-		Margin: follow.DefaultMargin + watches.LongestQuietPeriod() + dueEvery, Log: log})
+	o.Stored, o.Resume = stored, points
+	o.Margin = follow.DefaultMargin + watches.LongestQuietPeriod() + dueEvery
+	return follow.New(live, nostr.Filter{Kinds: read}, o)
 }

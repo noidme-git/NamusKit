@@ -6,7 +6,6 @@ import (
 	"maps"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -180,12 +179,12 @@ func TestTheIntakeTellsOfEachWatchAListingMatches(t *testing.T) {
 }
 
 // followListings runs a follower of the listings, made as the matcher makes it, from live and stored, keeping its
-// resume point in points, for the watches f's store keeps, into f's intake, until the returned stop is called; stop
-// waits for it to return.
+// resume point in points, for the watches f's store keeps, on f's clock, into f's intake, until the returned stop is
+// called; stop waits for it to return.
 func (f *intakeFixture) followListings(t *testing.T, live, stored follow.Source,
-	points *journal.Journal[follow.ResumePoint], log func(string)) (stop func()) {
+	points *journal.Journal[follow.ResumePoint]) (stop func()) {
 	t.Helper()
-	follower, err := newFollower(live, stored, []nostr.Kind{30402}, points, f.store, f.clock, log)
+	follower, err := newFollower(live, stored, []nostr.Kind{30402}, points, f.store, follow.Options{Clock: f.clock})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +205,7 @@ func TestTheMatcherFollowsTheRelaysListings(t *testing.T) {
 	f := newIntakeFixture(t)
 	relay := followtest.NewSource()
 	relay.Store(listingAt(t, bob(), "lamp-1", testStart-60, "tdr1v", "lamps"))
-	stop := f.followListings(t, relay, nil, nil, nil)
+	stop := f.followListings(t, relay, nil, nil)
 	defer stop()
 	if got := f.alerts.next(t); got.listing.Identifier != "lamp-1" {
 		t.Fatalf("the first match is of %v, want the listing the relay held", got.listing)
@@ -250,7 +249,7 @@ func TestTheMatcherResumesFromItsJournal(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			stop := f.followListings(t, first, nil, points, nil)
+			stop := f.followListings(t, first, nil, points)
 			f.alerts.next(t)
 			stop()
 			if err := points.Close(); err != nil {
@@ -264,7 +263,7 @@ func TestTheMatcherResumesFromItsJournal(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer points.Close()
-			stop = f.followListings(t, again, nil, points, nil)
+			stop = f.followListings(t, again, nil, points)
 			defer stop()
 			if got := f.alerts.next(t); got.listing.Identifier != "lamp-2" {
 				t.Fatalf("the matcher started again matched %v first, want the listing stored since", got.listing)
@@ -275,32 +274,5 @@ func TestTheMatcherResumesFromItsJournal(t *testing.T) {
 				t.Fatalf("the matcher started again read %+v, want its first stored read from %d", stored, want)
 			}
 		})
-	}
-}
-
-// waitForLine waits for a line logged that starts with prefix.
-func waitForLine(t *testing.T, logged <-chan string, prefix string) string {
-	t.Helper()
-	for {
-		select {
-		case line := <-logged:
-			if strings.HasPrefix(line, prefix) {
-				return line
-			}
-		case <-time.After(10 * time.Second):
-			t.Fatalf("nothing logged starts with %q", prefix)
-			return ""
-		}
-	}
-}
-
-// logTo is a log that hands each line on to logged, and drops it when logged is full, so a log never holds up the
-// follower that writes it.
-func logTo(logged chan<- string) func(line string) {
-	return func(line string) {
-		select {
-		case logged <- line:
-		default:
-		}
 	}
 }

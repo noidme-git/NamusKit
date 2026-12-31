@@ -195,7 +195,7 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 		return err
 	}
 	defer closeLogged(points.Close, "the resume journal", log)
-	follower, err := newFollower(live, stored, c.Kinds, points, store, clock, log)
+	follower, err := newFollower(live, stored, c.Kinds, points, store, follow.Options{Clock: clock, Log: log})
 	if err != nil {
 		return err
 	}

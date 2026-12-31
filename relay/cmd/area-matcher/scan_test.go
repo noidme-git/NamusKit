@@ -4,10 +4,12 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"iter"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -111,8 +113,10 @@ func listingsInOneSecond(t *testing.T, count int) ([]nostr.Event, string) {
 	return events, path
 }
 
-// backfilledMatches follows the relay, live from live and stored as relay's configuration says, until the backfill
-// ends, and gives the listings it matched, each once, with what the follower logged.
+// backfilledMatches follows the relay, live from live and stored as relay's configuration says, with a follower made
+// as the matcher makes it, until its backfill ends and it goes live, and gives the listings it matched, each once,
+// with what the follower logged. A follower whose read fails before it goes live is stopped as it waits to read
+// again, and fails the test.
 func backfilledMatches(t *testing.T, relay relayConfig, live follow.Source) (map[string]bool, []string) {
 	t.Helper()
 	f := newIntakeFixture(t)
@@ -120,16 +124,27 @@ func backfilledMatches(t *testing.T, relay relayConfig, live follow.Source) (map
 	if err != nil {
 		t.Fatal(err)
 	}
-	logged, lines := make(chan string, 64), []string{}
-	stop := f.followListings(t, live, stored, nil, logTo(logged))
-	for {
-		line := waitForLine(t, logged, "follow: ")
-		lines = append(lines, line)
-		if strings.HasPrefix(line, "follow: backfilled") {
-			break
-		}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var states []follow.State
+	var lines []string
+	follower, err := newFollower(live, stored, []nostr.Kind{30402}, nil, f.store, follow.Options{Clock: f.clock,
+		OnState: func(s follow.State) {
+			states = append(states, s)
+			if s == follow.Live || s == follow.Reconnecting {
+				cancel()
+			}
+		},
+		Log: func(line string) { lines = append(lines, line) }})
+	if err != nil {
+		t.Fatal(err)
 	}
-	stop()
+	if err := follower.Run(ctx, f.intake.handle); !errors.Is(err, context.Canceled) {
+		t.Fatalf("the follower ended with %v, want it stopped once live", err)
+	}
+	if want := []follow.State{follow.Backfilling, follow.Live, follow.Stopped}; !slices.Equal(states, want) {
+		t.Fatalf("the follower went %v, logging %q, want %v", states, lines, want)
+	}
 	matched := map[string]bool{}
 	for _, m := range f.alerts.matches {
 		matched[m.listing.Identifier] = true
