@@ -251,8 +251,14 @@ func TestTheExportRouteListensOnLoopbackAlone(t *testing.T) {
 			notLoopback},
 		{"no port", func(c *exportConfig) { c.Listen = "::1" }, "$.export.listen", notLoopback},
 		{"an origin over http", func(c *exportConfig) { c.Origin = "http://relay.example.org" }, "$.export.origin",
-			badOrigin},
-		{"an origin with a path", func(c *exportConfig) { c.Origin = origin + "/x" }, "$.export.origin", badOrigin},
+			config.BadOrigin},
+		{"an origin with a path", func(c *exportConfig) { c.Origin = origin + "/x" }, "$.export.origin", config.BadOrigin},
+		{"an origin with a port and no host", func(c *exportConfig) { c.Origin = "https://:443" }, "$.export.origin",
+			config.BadOrigin},
+		{"an origin with an empty query", func(c *exportConfig) { c.Origin = origin + "?" }, "$.export.origin",
+			config.BadOrigin},
+		{"an origin with an empty fragment", func(c *exportConfig) { c.Origin = origin + "#" }, "$.export.origin",
+			config.BadOrigin},
 		{"a burst below zero", func(c *exportConfig) { c.Burst = -1 }, "$.export.burst", badPace},
 	}
 	var none strict.Collector

@@ -2,11 +2,9 @@ package main
 
 import (
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
@@ -38,7 +36,6 @@ func defaultLimits() serverLimits {
 const (
 	unknownVersion     strict.Problem = "a version this matcher doesn't read"
 	noListen           strict.Problem = "no address to listen on"
-	badOrigin          strict.Problem = "not an origin: https and a host, with no user, path, query or fragment"
 	noProfile          strict.Problem = "no profile: its file, beside the configuration or by an absolute path"
 	stateNotAbsolute   strict.Problem = "not an absolute path: the folder the matcher keeps its state in"
 	controlNotAbsolute strict.Problem = "not an absolute path: the control socket the relay's moderation evicts " +
@@ -59,9 +56,9 @@ type matcherConfig struct {
 	V int `json:"v"`
 	// Listen is the address the API listens on, such as a port on loopback that the relay's proxy forwards to.
 	Listen string `json:"listen"`
-	// Origin is the API's origin as devices reach it, such as "https://relay.example.org": a request's credential
-	// names this origin, then the path and query the request was sent to, and never the origin a request's own
-	// header gives.
+	// Origin is the API's origin as devices reach it, such as "https://relay.example.org", as config.IsOrigin takes
+	// one: a request's credential names this origin, then the path and query the request was sent to, and never the
+	// origin a request's own header gives.
 	Origin string `json:"origin"`
 	// Profile is the profile's file: a path beside the configuration, or an absolute one. readConfig gives it as a
 	// path the matcher opens.
@@ -148,8 +145,8 @@ func (c matcherConfig) check(refusals *strict.Collector) {
 	if c.Listen == "" {
 		refusals.Refuse("$.listen", noListen)
 	}
-	if !isOrigin(c.Origin) {
-		refusals.Refuse("$.origin", badOrigin)
+	if !config.IsOrigin(c.Origin) {
+		refusals.Refuse("$.origin", config.BadOrigin)
 	}
 	if c.Profile == "" {
 		refusals.Refuse("$.profile", noProfile)
@@ -194,12 +191,4 @@ func (l serverLimits) check(path string, refusals *strict.Collector) {
 	if l.MaxRemembered <= 0 {
 		refusals.Refuse(path+".maxRemembered", notAboveZero)
 	}
-}
-
-// isOrigin reports whether text is an origin devices reach the API at: https and a host, with no user, path, query or
-// fragment.
-func isOrigin(text string) bool {
-	parsed, err := url.Parse(text)
-	return err == nil && parsed.Scheme == "https" && parsed.Host != "" && parsed.User == nil && parsed.Opaque == "" &&
-		parsed.Path == "" && !strings.ContainsAny(text, "?#")
 }

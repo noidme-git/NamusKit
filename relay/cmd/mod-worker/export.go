@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -29,9 +28,9 @@ type exportConfig struct {
 	// Listen is the loopback address and port the route listens on, such as "[::1]:7790": never another address, so
 	// nothing reaches it but through the operator's proxy.
 	Listen string `json:"listen"`
-	// Origin is the https origin people reach the route at, such as "https://relay.example.org", with no path: a
-	// request's credential is checked against its URL there, never against the Host header the request gives, and an
-	// export's link is made under it.
+	// Origin is the https origin people reach the route at, such as "https://relay.example.org", as config.IsOrigin
+	// takes one, with nothing after its host and port: a request's credential is checked against its URL there, never
+	// against the Host header the request gives, and an export's link is made under it.
 	Origin string `json:"origin"`
 	// ClientHeader is the header the operator's proxy gives each request's client address in, one address alone, such
 	// as "X-Real-IP"; empty takes the connection's own address, for a route only the host's own programs reach.
@@ -60,19 +59,17 @@ const exportWork = 45 * time.Second
 // What an export route's configuration is refused with.
 const (
 	notLoopback strict.Problem = "not a loopback address and port: the route is reached only through the operator's proxy"
-	badOrigin   strict.Problem = "not an https origin: a scheme, a host, and no path, user, query or fragment"
 	badPace     strict.Problem = "a pace below zero"
 )
 
 // check refuses, into refusals at path, a route that listens anywhere but on a loopback address and port, an origin
-// that isn't an https origin, and a pace below zero.
+// that isn't one (config.IsOrigin), and a pace below zero.
 func (c exportConfig) check(path string, refusals *strict.Collector) {
 	if listen, err := netip.ParseAddrPort(c.Listen); err != nil || !listen.Addr().IsLoopback() || listen.Port() == 0 {
 		refusals.Refuse(path+".listen", notLoopback)
 	}
-	if link, err := url.Parse(c.Origin); err != nil || link.Scheme != "https" || link.Host == "" || link.User != nil ||
-		link.Path != "" || link.RawQuery != "" || link.Fragment != "" || link.Opaque != "" {
-		refusals.Refuse(path+".origin", badOrigin)
+	if !config.IsOrigin(c.Origin) {
+		refusals.Refuse(path+".origin", config.BadOrigin)
 	}
 	if c.Burst < 0 {
 		refusals.Refuse(path+".burst", badPace)

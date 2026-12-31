@@ -59,7 +59,7 @@ func TestRunRefusesWhatItCantRun(t *testing.T) {
 		{"an argument that isn't a flag", []string{"-config", configFile, "-instance", instance, "now"}, 2,
 			"an argument that isn't a flag"},
 		{"a configuration it refuses", []string{"-config", refused, "-instance", instance}, 1,
-			"the configuration is refused: $.origin: " + string(badOrigin)},
+			"the configuration is refused: $.origin: " + string(config.BadOrigin)},
 		{"an instance it can't read", []string{"-config", configFile, "-instance", filepath.Join(dir, "none.json")}, 1,
 			"none.json"},
 		{"a profile it refuses", []string{"-config", configFile, "-instance", instance}, 1,

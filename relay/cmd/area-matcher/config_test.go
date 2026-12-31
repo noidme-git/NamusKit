@@ -98,9 +98,11 @@ func TestReadConfigIsRefused(t *testing.T) {
 	}{
 		{"another version", `"v": 1`, `"v": 2`, "$.v", unknownVersion},
 		{"no address to listen on", `"listen": "[::1]:8091",`, ``, "$.listen", noListen},
-		{"an origin in clear", `"https://relay.example.org"`, `"http://relay.example.org"`, "$.origin", badOrigin},
+		{"an origin in clear", `"https://relay.example.org"`, `"http://relay.example.org"`, "$.origin", config.BadOrigin},
 		{"an origin with a path", `"https://relay.example.org"`, `"https://relay.example.org/watch/v1"`, "$.origin",
-			badOrigin},
+			config.BadOrigin},
+		{"an origin with a port and no host", `"https://relay.example.org"`, `"https://:443"`, "$.origin",
+			config.BadOrigin},
 		{"no profile", `"profile": "profile.json",`, ``, "$.profile", noProfile},
 		{"a state folder by a relative path", `"/var/lib/area-matcher"`, `"state"`, "$.state", stateNotAbsolute},
 		{"no control socket", `"control": "/run/area-matcher/control.sock",`, ``, "$.control", controlNotAbsolute},
