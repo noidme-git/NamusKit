@@ -3,7 +3,9 @@ package render
 import (
 	"maps"
 	"slices"
+	"strings"
 
+	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/instance"
 )
 
@@ -38,18 +40,33 @@ type uses map[instance.ModuleKind]use
 type folder struct {
 	path, user string
 	uses       uses
+	// byProcessID says the processes that write there are told apart by their IDs, so each has to count processes as
+	// the host does.
+	byProcessID bool
+}
+
+// usedBy reports whether any of modules opens the folder, and whether any writes there.
+func (f folder) usedBy(modules []instance.ModuleKind) (opens, writes bool) {
+	for _, module := range modules {
+		opens, writes = opens || f.uses[module] != 0, writes || f.uses[module].writes()
+	}
+	return opens, writes
 }
 
 // shared is the table of the folders the relay's modules share, with what each module's command does there: which
-// user a module's service runs as (user), and what its unit lets it write (writtenBy), come from it. A row's path is
-// empty when the instance has no such folder. A module whose command comes to open one takes its place in the row.
+// user a module's service runs as (user), and what its unit lets it write and hides from it (sandboxOf), come from
+// it. A row's path is empty when the instance has no such folder. A module whose command comes to open one takes its
+// place in the row.
 func (l layout) shared() []folder {
 	return []folder{
-		// strfry keeps it. The moderation worker runs strfry too, by its configuration's store, to delete from it.
-		{path: l.database(), uses: uses{instance.Relay: keeps, instance.Moderation: keeps}},
+		// strfry keeps it. The moderation worker runs strfry too, by its configuration's store, to delete from it. LMDB,
+		// which strfry keeps it in, has each process that reads it lock the byte of its lock file its ID gives.
+		{path: l.database(), uses: uses{instance.Relay: keeps, instance.Moderation: keeps}, byProcessID: true},
 		{path: l.banFolder(), uses: uses{instance.Policy: reads, instance.Search: reads, instance.Blob: reads,
 			instance.Moderation: appends}},
-		{path: l.drafts(), uses: uses{instance.Policy: puts, instance.Blob: puts, instance.Moderation: takes}},
+		// A spool names each draft's temporary file for the process that writes it.
+		{path: l.drafts(), uses: uses{instance.Policy: puts, instance.Blob: puts, instance.Moderation: takes},
+			byProcessID: true},
 		// The moderation worker calls the first two: they take its orders, though its configuration can't name them yet.
 		{path: l.runtimeFolder(instance.Search), uses: uses{instance.Search: serves, instance.Moderation: calls}},
 		{path: l.runtimeFolder(instance.Blob), uses: uses{instance.Blob: serves, instance.Moderation: calls}},
@@ -78,13 +95,39 @@ func (l layout) folders() []folder {
 	return all
 }
 
-// writtenBy lists the folders a service that runs modules writes in.
-func (l layout) writtenBy(modules ...instance.ModuleKind) []string {
-	var written []string
-	for _, each := range l.folders() {
-		if slices.ContainsFunc(modules, func(module instance.ModuleKind) bool { return each.uses[module].writes() }) {
+// sandbox is what a unit gives its service of the instance's: the user it runs as and, of the folders the instance
+// keeps on its host, those it may write and those it can't see.
+type sandbox struct {
+	User   string
+	Writes string   // the folders it writes in, as ReadWritePaths= takes them
+	Hidden []string // the folders it opens nothing in, each as InaccessiblePaths= takes it
+	// OwnProcessIDs says it counts processes apart from the host's, so it can't name another service's, to signal it.
+	OwnProcessIDs bool
+}
+
+// sandboxOf is the sandbox of the service that runs modules, by the table: it sees the folders they open, and those
+// that hold one, as nothing in a hidden folder can be seen; it writes in those they write in; and it counts processes
+// as the host does where one of those tells its writers apart by their IDs.
+func (l layout) sandboxOf(modules ...instance.ModuleKind) sandbox {
+	given := sandbox{User: l.user(modules[0]), OwnProcessIDs: true}
+	var opened, written []string
+	folders := l.folders()
+	for _, each := range folders {
+		opens, writes := each.usedBy(modules)
+		if opens {
+			opened = append(opened, each.path)
+		}
+		if writes {
 			written = append(written, each.path)
+			given.OwnProcessIDs = given.OwnProcessIDs && !each.byProcessID
 		}
 	}
-	return written
+	for _, each := range folders {
+		overlaps := func(path string) bool { return config.Overlaps(path, each.path) }
+		if !slices.ContainsFunc(opened, overlaps) && !slices.ContainsFunc(given.Hidden, overlaps) {
+			given.Hidden = append(given.Hidden, each.path)
+		}
+	}
+	given.Writes = strings.Join(written, " ")
+	return given
 }

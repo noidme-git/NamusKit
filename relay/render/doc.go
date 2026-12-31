@@ -42,12 +42,11 @@
 // <name>-<module>.service, which runs the module's program within the resources the instance gives it, and hardened as
 // a service that only listens on its port and talks to the network. The relay's unit runs strfry. The search relay's
 // runs search-relay with the flags it takes: the instance file; its control socket, /run/<name>-search/control.sock;
-// the relay's ban list; the relay's longest message, as strfry.conf sets it; -socket-only, as the unit lets it open
-// nothing of the relay's database, so the search relay reads the relay over its socket, where a second dated with more
-// events than a read gives is read short; and the header the search module's front gives each client's address in,
-// which the instance requires of a search module. Each other unit runs one of these packages' commands with -config
-// and its configuration, /opt/relay/<name>/<module>.json, in the command's own format, which the render doesn't write
-// yet.
+// the relay's ban list; the relay's longest message, as strfry.conf sets it; -socket-only, as the unit hides the
+// relay's database from it, so the search relay reads the relay over its socket, where a second dated with more events
+// than a read gives is read short; and the header the search module's front gives each client's address in, which the
+// instance requires of a search module. Each other unit runs one of these packages' commands with -config and its
+// configuration, /opt/relay/<name>/<module>.json, in the command's own format, which the render doesn't write yet.
 //
 // When the relay prunes kinds of event, it renders <name>-prune.service, which has strfry delete, off the network, the
 // events of each prune's kinds older than its age, one prune after another; and <name>-prune.timer, which starts it
@@ -127,16 +126,41 @@
 // What no unit runs, but calls a socket, runs as the services' user too: the bridge that carries a member of staff's
 // session to the moderation worker (cmd/mod-worker), and a monitor that asks a service how it is.
 //
+// # What keeps them apart
+//
+// The services' user could open all of that, so each unit, the prune's too, keeps its service to its own part, the
+// relay's above all, which reads what strangers send:
+//
+//   - It may write only the folders it writes in (ReadWritePaths=), and can't see one it doesn't open
+//     (InaccessiblePaths=): so the relay's service sees neither the moderation worker's cases and evidence nor any
+//     socket, and only the relay, its prune and the moderation worker see the relay's database. A unit whose folder to
+//     hide isn't there doesn't start, rather than start without that wall, and tmpfiles.d makes the runtime folders,
+//     rather than each unit (RuntimeDirectory=), so they're there before any service starts and stay when one stops.
+//     Both settings came with systemd 231.
+//   - It has a user namespace of its own (PrivateUsers=, systemd 232), so no other service, not even one of the same
+//     user, can trace it, read its memory or reach what it sees through /proc. Its unit refuses the calls that would
+//     too (SystemCallFilter=): a command's takes them out of the list of those the command may make, and strfry's
+//     refuses only them, as the rest of what strfry calls is strfry's own to say.
+//   - It has process IDs of its own (PrivatePIDs=, systemd 257), so it can't signal another service, unless it writes
+//     the relay's database or the spool. Those tell their writers apart by process ID, the one by the byte of its lock
+//     file each process locks and the other by its temporary files' names, so each of their writers counts processes
+//     as the host does. That leaves the search relay, the gate and the push relay with their own. An older systemd
+//     logs that it doesn't know the setting, and starts the service without it (systemd.unit(5)).
+//
+// systemd 249 has every other setting of the units. What the walls leave is what a user's services may do to each other
+// all the same: one can change or remove what another put in a folder both write in, and one with the host's process
+// IDs can stop another by a signal, after which systemd starts it again.
+//
 // # What the configurations name
 //
 // The configurations the render doesn't write yet name what their units let the commands open, and nothing else:
 //
 //   - blob.json gives each app a store in the module's data folder; as bans, the relay's ban list; as drafts, the
 //     spool; as control, a socket of its own, /run/<name>-blob/<app>.sock; and as relay, when it names one, the relay
-//     by socketOnly, as the unit lets the blob server open nothing of the relay's database, so a second dated with
-//     more events than a read gives is read short there too. With no relay in the instance there's no ban list to
-//     name, and with no moderation worker no spool: bans is then a file its operator makes, empty, in the module's
-//     data folder, and drafts a folder in it, where each draft stays;
+//     by socketOnly, as the unit hides the relay's database from the blob server, so a second dated with more events
+//     than a read gives is read short there too. With no relay in the instance there's no ban list to name, and with
+//     no moderation worker no spool: bans is then a file its operator makes, empty, in the module's data folder, and
+//     drafts a folder in it, where each draft stays;
 //   - moderation.json gives as instance the instance file, which names the module's data folder; as bans, the relay's
 //     ban list; as drafts, the spool; as store, /opt/relay/<name>/bin/strfry with
 //     --config=/opt/relay/<name>/strfry.conf; as its relay's scan, the same with scan after them; and as control's

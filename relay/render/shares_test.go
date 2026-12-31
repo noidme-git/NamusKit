@@ -95,10 +95,12 @@ func publicListings(t *testing.T) map[string]string {
 	return files
 }
 
-// sandbox is what a unit gives its service: the user it runs as, and the folders it may write.
+// sandbox is what a unit gives its service: the user it runs as, the folders it may write, those it can't see, and
+// each other setting's values, in the unit's order.
 type sandbox struct {
-	user   string
-	writes []string
+	user           string
+	writes, hidden []string
+	settings       map[string][]string
 }
 
 // sandboxOf reads what the unit of service, of the instance called name, gives it.
@@ -109,14 +111,19 @@ func sandboxOf(t *testing.T, files map[string]render.File, name, service string)
 	if !isGiven {
 		t.Fatalf("no %s; gave %v", path, paths(files))
 	}
-	var got sandbox
+	got := sandbox{settings: map[string][]string{}}
 	for line := range strings.Lines(string(unit.Data)) {
-		setting, value, _ := strings.Cut(strings.TrimSpace(line), "=")
-		switch setting {
-		case "User":
+		setting, value, isSetting := strings.Cut(strings.TrimSpace(line), "=")
+		switch {
+		case !isSetting || strings.HasPrefix(line, "#"):
+		case setting == "User":
 			got.user = value
-		case "ReadWritePaths":
+		case setting == "ReadWritePaths":
 			got.writes = append(got.writes, strings.Fields(value)...)
+		case setting == "InaccessiblePaths":
+			got.hidden = append(got.hidden, strings.Fields(value)...)
+		default:
+			got.settings[setting] = append(got.settings[setting], value)
 		}
 	}
 	return got
@@ -166,6 +173,91 @@ func TestWhoeverOpensAFolderOwnsItAndWritesItWhenItsCommandDoes(t *testing.T) {
 					if mayWrite := isWithin(unit.writes, each.folder); mayWrite != each.writes {
 						t.Errorf("the %s's unit lets it write %s: %t, want %t", service, each.folder, mayWrite, each.writes)
 					}
+				}
+			}
+		})
+	}
+}
+
+// TestNoServiceSeesAFolderItDoesntOpen: the services that share a user could each open whatever another keeps, so a
+// service's unit hides from it every folder the render makes but those it opens and those that hold one: from the
+// relay's, which reads what strangers send, the moderation worker's cases and evidence and every control socket. No
+// unit takes such a folder's absence for granted, with systemd's "-", as one that started without its folder would
+// hide nothing.
+func TestNoServiceSeesAFolderItDoesntOpen(t *testing.T) {
+	for _, full := range fullInstances(t) {
+		t.Run(full.name, func(t *testing.T) {
+			files := rendered(t, parsed(t, full.folder, full.name+".json"), full.folder)
+			made := ownersOf(t, files, full.name)
+			for service, opens := range openings(full.name, full.data) {
+				var opened []string
+				for _, each := range opens {
+					opened = append(opened, each.folder)
+				}
+				unit := sandboxOf(t, files, full.name, service)
+				for path := range made {
+					isSeen := isWithin(opened, path) ||
+						slices.ContainsFunc(opened, func(folder string) bool { return isWithin([]string{path}, folder) })
+					if isHidden := isWithin(unit.hidden, path); isHidden == isSeen {
+						t.Errorf("the %s's unit hides %s: %t, want %t", service, path, isHidden, !isSeen)
+					}
+				}
+			}
+		})
+	}
+}
+
+// commands are the services that run one of these packages' commands, Go programs, rather than strfry.
+func commands() []string {
+	return []string{"search", "blob", "moderation", "gate", "push"}
+}
+
+// TestNoServiceReadsAnothersMemory: systemd gives each service a user namespace of its own, in which it may trace and
+// read no process of another's, even one that runs as the same user; and the calls that would do it are refused, with
+// an error, on top of a command's own list of the calls it may make, which has to come first, as systemd takes a
+// filter's first list for its sense.
+func TestNoServiceReadsAnothersMemory(t *testing.T) {
+	const refused = "~@debug process_vm_readv process_vm_writev"
+	for _, full := range fullInstances(t) {
+		t.Run(full.name, func(t *testing.T) {
+			files := rendered(t, parsed(t, full.folder, full.name+".json"), full.folder)
+			for service := range openings(full.name, full.data) {
+				settings := sandboxOf(t, files, full.name, service).settings
+				if got := settings["PrivateUsers"]; !slices.Equal(got, []string{"yes"}) {
+					t.Errorf("the %s's unit has PrivateUsers=%q, want yes", service, got)
+				}
+				filters := []string{refused}
+				if slices.Contains(commands(), service) {
+					filters = []string{"@system-service", refused}
+				}
+				if got := settings["SystemCallFilter"]; !slices.Equal(got, filters) {
+					t.Errorf("the %s's unit filters calls by %q, want %q", service, got, filters)
+				}
+				if got := settings["SystemCallErrorNumber"]; !slices.Equal(got, []string{"EPERM"}) {
+					t.Errorf("the %s's unit answers a refused call with %q, want EPERM", service, got)
+				}
+			}
+		})
+	}
+}
+
+// TestAServiceKeepsTheHostsProcessIDsWhereWritersAreToldApartByThem: the relay's database and the spool of drafts tell
+// the processes that write there apart by their IDs, LMDB by the byte of its lock file each one locks and the spool by
+// its temporary files' names, so two that counted processes apart could take each other's. A service that writes in
+// either keeps the host's process IDs, and any other has its own, and so can't signal another service.
+func TestAServiceKeepsTheHostsProcessIDsWhereWritersAreToldApartByThem(t *testing.T) {
+	for _, full := range fullInstances(t) {
+		t.Run(full.name, func(t *testing.T) {
+			files := rendered(t, parsed(t, full.folder, full.name+".json"), full.folder)
+			relay := full.data["relay"]
+			for service, opens := range openings(full.name, full.data) {
+				var want []string
+				if !slices.Contains(opens, opening{relay + "/db", true}) &&
+					!slices.Contains(opens, opening{relay + "/drafts", true}) {
+					want = []string{"yes"}
+				}
+				if got := sandboxOf(t, files, full.name, service).settings["PrivatePIDs"]; !slices.Equal(got, want) {
+					t.Errorf("the %s's unit has PrivatePIDs=%q, want %q", service, got, want)
 				}
 			}
 		})

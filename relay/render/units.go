@@ -57,6 +57,44 @@ func serviceOf(module instance.ModuleKind) (service, bool) {
 	return service{}, false
 }
 
+// sandboxSettings are the settings that keep each unit's service to its own part of the host, a module's or the
+// relay's prune: which of the instance's folders it may write and which it can't see, by its sandbox, and what of the
+// host none of them needs. They come after a command's own list of the calls it may make, as systemd takes a filter's
+// first list for its sense: of a command's list, which allows, the second takes calls away; alone, it refuses them.
+const sandboxSettings = `ReadWritePaths={{.Sandbox.Writes}}
+{{- with .Sandbox.Hidden}}
+# What this service doesn't open, it can't see.
+{{- range .}}
+InaccessiblePaths={{.}}
+{{- end}}
+{{- end}}
+# Its user namespace is its own: no other service, of this user or another, can trace it or read its memory.
+PrivateUsers=yes
+{{- if .Sandbox.OwnProcessIDs}}
+# Its process IDs are its own: it can't name another service's process, to signal it.
+PrivatePIDs=yes
+{{- end}}
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=~@debug process_vm_readv process_vm_writev
+SystemCallErrorNumber=EPERM
+`
+
 // unitTemplate is a module's systemd unit, with the values the render gives it.
 const unitTemplate = `# The {{.Title}} of the instance {{.Instance}}, rendered from the instance.
 # Render it again rather than edit it: the next render replaces it.
@@ -69,8 +107,8 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-User={{.User}}
-Group={{.User}}
+User={{.Sandbox.User}}
+Group={{.Sandbox.User}}
 {{- range .Environment}}
 Environment={{.}}
 {{- end}}
@@ -91,35 +129,16 @@ TasksMax={{.}}
 {{- end}}
 LimitNOFILE={{.OpenFiles}}
 LimitCORE=0
-ReadWritePaths={{.Writes}}
-NoNewPrivileges=yes
-CapabilityBoundingSet=
-ProtectSystem=strict
-ProtectHome=yes
-PrivateTmp=yes
-PrivateDevices=yes
-ProtectKernelTunables=yes
-ProtectKernelModules=yes
-ProtectKernelLogs=yes
-ProtectControlGroups=yes
-ProtectClock=yes
-ProtectHostname=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
-RestrictNamespaces=yes
-RestrictRealtime=yes
-RestrictSUIDSGID=yes
-LockPersonality=yes
-SystemCallArchitectures=native
 {{- if .Command}}
 MemoryDenyWriteExecute=yes
 SystemCallFilter=@system-service
-SystemCallErrorNumber=EPERM
 ProtectProc=invisible
 ProcSubset=pid
 RemoveIPC=yes
 PrivateIPC=yes
 {{- end}}
-{{- with .Port}}
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+` + sandboxSettings + `{{- with .Port}}
 SocketBindDeny=any
 SocketBindAllow=tcp:{{.}}
 {{- end}}
@@ -130,10 +149,11 @@ WantedBy=multi-user.target
 
 // unitValues are the values unitTemplate takes; a limit at zero is one the module leaves to the host.
 type unitValues struct {
-	Instance, Title, After, User, ExecStart, Writes string
-	Environment                                     []string
-	Command                                         bool
-	Memory, CPU, Tasks, OpenFiles, Port             int64
+	Instance, Title, After, ExecStart   string
+	Sandbox                             sandbox
+	Environment                         []string
+	Command                             bool
+	Memory, CPU, Tasks, OpenFiles, Port int64
 }
 
 // defaultOpenFiles is how many files a service may hold open when its module's resources don't say: strfry holds one
@@ -141,9 +161,8 @@ type unitValues struct {
 const defaultOpenFiles = 65536
 
 // units renders a systemd unit for each module the instance runs as a service of its own: every one but the write
-// policy, which runs in the relay's. Each runs as its module's user, writes only in the folders its modules write in,
-// and keeps within its module's resources. The search relay's runs search-relay as its flags take it, with the relay's
-// events' bounds the render worked out.
+// policy, which runs in the relay's. Each keeps within its sandbox and its module's resources. The search relay's runs
+// search-relay as its flags take it, with the relay's events' bounds the render worked out.
 func units(where layout, in instance.Instance, events eventLimits) []File {
 	var files []File
 	for _, module := range in.Modules {
@@ -152,8 +171,8 @@ func units(where layout, in instance.Instance, events eventLimits) []File {
 			continue
 		}
 		values := unitValues{Instance: where.name, Title: run.title, After: "network-online.target",
-			User: where.user(module.Module), Command: run.command, OpenFiles: defaultOpenFiles, Port: int64(module.Port),
-			Writes: strings.Join(where.writtenBy(where.inServiceOf(module.Module)...), " ")}
+			Sandbox: where.sandboxOf(where.inServiceOf(module.Module)...), Command: run.command,
+			OpenFiles: defaultOpenFiles, Port: int64(module.Port)}
 		switch module.Module {
 		case instance.Relay:
 			values.ExecStart = strfryCommand(where) + " relay"
@@ -180,9 +199,9 @@ func units(where layout, in instance.Instance, events eventLimits) []File {
 
 // searchCommand is the command line search's unit runs search-relay with, as its flags take it: the instance file;
 // its control socket, in its runtime folder; the relay's ban list; the relay's longest message, as strfry.conf
-// sets it; -socket-only, as the unit lets it open nothing of the relay's database, so the search relay reads the relay
-// over its socket, where a second dated with more events than a read gives is read short; and the header the search
-// module's front gives each client's address in, which the instance requires of it.
+// sets it; -socket-only, as the unit hides the relay's database, so the search relay reads the relay over its socket,
+// where a second dated with more events than a read gives is read short; and the header the search module's front gives
+// each client's address in, which the instance requires of it.
 func searchCommand(where layout, search instance.Module, events eventLimits) string {
 	return strings.Join([]string{where.program("search-relay"),
 		"-instance", execWord(where.instanceFile()),
