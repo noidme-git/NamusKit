@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("https://192.0.2.10")

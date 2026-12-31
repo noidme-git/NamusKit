@@ -449,8 +449,40 @@ func TestServiceURLs(t *testing.T) {
 		{"", false},
 	}
 	for _, test := range tests {
+		testkit.CheckSeeds(t, "FuzzNames", []byte(test.text))
 		if got := config.IsServiceURL(test.text); got != test.want {
 			t.Errorf("IsServiceURL(%q) = %v, want %v", test.text, got, test.want)
+		}
+	}
+}
+
+// IsOrigin is the one rule for the https origin a file says a service is reached at: https, a hostname, and a port
+// where it needs one, written as a request's credential writes them before its path, with nothing after.
+func TestOrigins(t *testing.T) {
+	tests := []struct {
+		text string
+		want bool
+	}{
+		{"https://relay.example.org", true}, {"https://localhost", true}, {"https://relay.example.org:8443", true},
+		{"https://relay.example.org:1", true}, {"https://relay.example.org:65535", true},
+		{"", false}, {"https://", false}, {"https://:443", false}, {"relay.example.org", false},
+		{"//relay.example.org", false}, {"https:relay.example.org", false}, {"http://relay.example.org", false},
+		{"HTTPS://relay.example.org", false}, {"https://Relay.example.org", false}, {"https://192.0.2.10", false},
+		{"https://[2001:db8::1]:8443", false}, {"https://ops@relay.example.org", false},
+		{"https://relay.example.org/", false}, {"https://relay.example.org/watch", false},
+		{"https://relay.example.org?", false}, {"https://relay.example.org#", false},
+		{"https://relay.example.org:8443?to=desk", false}, {"https://relay.example.org:", false},
+		{"https://relay.example.org:0", false}, {"https://relay.example.org:0443", false},
+		{"https://relay.example.org:+443", false}, {"https://relay.example.org:65536", false},
+		{"https://relay.example.org:https", false}, {"https://relay.example.org:443:443", false},
+		{" https://relay.example.org", false}, {"https://relay.example.org\n", false},
+	}
+	for _, test := range tests {
+		if !test.want {
+			testkit.CheckSeeds(t, "FuzzNames", []byte(test.text))
+		}
+		if got := config.IsOrigin(test.text); got != test.want {
+			t.Errorf("IsOrigin(%q) = %v, want %v", test.text, got, test.want)
 		}
 	}
 }

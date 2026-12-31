@@ -4,6 +4,7 @@ import (
 	"net/netip"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 )
 
@@ -120,6 +121,23 @@ func IsServiceURL(text string) bool {
 		return err == nil && address.IsLoopback()
 	}
 	return false
+}
+
+// IsOrigin reports whether text is the https origin a service is reached at, as a file the relay reads gives one:
+// "https://", a hostname (IsHostname), and ":" and a port where it needs one, 1 to 65535 with no zero before it; and
+// nothing after, so no path, not even "/", no query or fragment, not even an empty one, and no user. A request's path
+// and query written after it are the URL the request's credential names, byte for byte, and a path after it is a link
+// people follow: an origin written any other way, such as one with a port and no host, or a "?" at its end, would
+// have every credential refused and break every link. The data-rights export route's origin and the area matcher's
+// API's are ones.
+func IsOrigin(text string) bool {
+	host, isHTTPS := strings.CutPrefix(text, "https://")
+	name, port, hasPort := strings.Cut(host, ":")
+	if !isHTTPS || !IsHostname(name) {
+		return false
+	}
+	number, err := strconv.ParseUint(port, 10, 16)
+	return !hasPort || err == nil && number > 0 && port[0] != '0'
 }
 
 // isAlphanumeric reports whether a byte is an ASCII letter or digit.

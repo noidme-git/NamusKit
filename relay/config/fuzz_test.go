@@ -3,6 +3,7 @@ package config_test
 import (
 	"encoding/json"
 	"errors"
+	"net"
 	"path"
 	"reflect"
 	"regexp"
@@ -139,8 +140,9 @@ func checkRule(t *testing.T, got rule, raw rawRule) {
 // an app's name are of the characters each allows, within its length; a relative path is plain names between single
 // slashes, which joined to a folder names a file inside it; an absolute path is "/" and then names between single
 // slashes, none "." or "..", with no control character; a hostname is lower-case DNS labels within DNS's lengths,
-// the last not all digits; and two absolute paths overlap exactly when one is the other or one of its parents, as
-// path.Dir finds them. Its seeds hold every text a unit table refuses.
+// the last not all digits; an origin is "https://", a hostname, and a port or none; a URL a program sends to goes over
+// TLS or to the machine itself (isSentSafely); and two absolute paths overlap exactly when one is the other or one of
+// its parents, as path.Dir finds them. Its seeds hold every text a unit table refuses.
 func FuzzNames(f *testing.F) {
 	// Beside the unit tables' refusals, the longest of each that a rule takes.
 	testkit.CheckSeeds(f, f.Name(),
@@ -149,12 +151,22 @@ func FuzzNames(f *testing.F) {
 		[]byte(strings.Repeat("k", 64)+"/"+strings.Repeat("k", 64)),
 		[]byte(strings.Repeat(strings.Repeat("a", 63)+".", 3)+strings.Repeat("a", 61)),
 		[]byte("/"+strings.Repeat("a/", 40)+"a\x00/"+strings.Repeat("a/", 40)+"a"),
+		[]byte("https://"+strings.Repeat(strings.Repeat("a", 63)+".", 3)+strings.Repeat("a", 61)+":65535"),
 	)
 	name := regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	appName := regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 	relativePath := regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(/[A-Za-z0-9][A-Za-z0-9._-]{0,63})*$`)
 	labels := regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$`)
 	lastAllDigits := regexp.MustCompile(`(^|\.)[0-9]+$`)
+	isHostname := func(text string) bool {
+		return len(text) <= 253 && labels.MatchString(text) && !lastAllDigits.MatchString(text)
+	}
+	origin := regexp.MustCompile(`^https://([^:]*)(?::([1-9][0-9]*))?$`)
+	isOrigin := func(text string) bool {
+		parts := origin.FindStringSubmatch(text)
+		return parts != nil && isHostname(parts[1]) &&
+			(len(parts[2]) < 5 || len(parts[2]) == 5 && parts[2] <= "65535") // of one length, digits order as numbers do
+	}
 	f.Fuzz(func(t *testing.T, input []byte) {
 		text := string(input)
 		rules := []struct {
@@ -165,13 +177,16 @@ func FuzzNames(f *testing.F) {
 			{"IsAppName", config.IsAppName(text), appName.MatchString(text)},
 			{"IsRelativePath", config.IsRelativePath(text), relativePath.MatchString(text)},
 			{"IsAbsolutePath", config.IsAbsolutePath(text), isAbsolute(text)},
-			{"IsHostname", config.IsHostname(text),
-				len(text) <= 253 && labels.MatchString(text) && !lastAllDigits.MatchString(text)},
+			{"IsHostname", config.IsHostname(text), isHostname(text)},
+			{"IsOrigin", config.IsOrigin(text), isOrigin(text)},
 		}
 		for _, each := range rules {
 			if each.got != each.want {
 				t.Errorf("%s(%q) = %v, want %v", each.rule, text, each.got, each.want)
 			}
+		}
+		if config.IsServiceURL(text) && !isSentSafely(text) {
+			t.Errorf("IsServiceURL took %q", text)
 		}
 		if config.IsRelativePath(text) && path.Join("/srv/relay", text) != "/srv/relay/"+text {
 			t.Errorf("the relative path %q names %q outside its folder", text, path.Join("/srv/relay", text))
@@ -197,6 +212,25 @@ func isAbsolute(text string) bool {
 		}
 	}
 	return true
+}
+
+// isSentSafely reads IsServiceURL's words over the parts RFC 3986's own expression finds in a URL (appendix B): the
+// scheme is https, or http with a host that's a loopback address, as package net reads one; there is a host, and no
+// user or fragment. It doesn't say which texts are URLs, so it holds for every one the rule takes, and more.
+func isSentSafely(text string) bool {
+	parts := regexp.MustCompile(`^(?:([^:/?#]+):)?(?://([^/?#]*))?[^?#]*(?:\?[^#]*)?(#(?s:.*))?$`).FindStringSubmatch(text)
+	if parts == nil || strings.Contains(parts[2], "@") || parts[3] != "" {
+		return false
+	}
+	host := regexp.MustCompile(`:[0-9]*$`).ReplaceAllString(parts[2], "")
+	switch strings.ToLower(parts[1]) {
+	case "https":
+		return host != ""
+	case "http":
+		address, _, _ := strings.Cut(strings.Trim(host, "[]"), "%") // an IPv6 address's zone
+		return net.ParseIP(address).IsLoopback()
+	}
+	return false
 }
 
 // holds reports whether folder is file, or one of the folders path.Dir finds above it.

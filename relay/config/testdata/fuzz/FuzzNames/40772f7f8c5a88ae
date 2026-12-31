@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("ftp://alerts.example.org/hook")
