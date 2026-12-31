@@ -563,7 +563,9 @@ func TestAListReadsTheKeysOwnBlobsAlone(t *testing.T) {
 			}
 		}
 		header := authorization(t, alice, blobauth.VerbList, f.clock.Now(), nil)
-		return testing.AllocsPerRun(10, func() {
+		// A hundred runs: under the race detector, a sync.Pool drops some of what it's given, so one list's count
+		// varies by tens of allocations, and the mean of ten by as much as the bound below.
+		return testing.AllocsPerRun(100, func() {
 			answer := f.do(request(http.MethodGet, "/list/"+alice.PublicKey(), nil, "Authorization", header))
 			if answer.StatusCode != http.StatusOK {
 				t.Fatalf("the list answered %d, want 200", answer.StatusCode)
