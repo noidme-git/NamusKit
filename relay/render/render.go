@@ -46,7 +46,7 @@ const ErrPolicyWithoutRelay Error = "render: the instance runs a write policy an
 const ErrSearchWithoutRelay Error = "render: the instance runs a search relay and no relay for it to follow"
 
 // ErrModerationWithoutRelay is an instance that runs a moderation worker and no relay for it to moderate: the worker
-// follows the relay on its own host, deletes from its database, and appends to its ban list.
+// follows the relay on its own host, changes its database through strfry, and appends to its ban list.
 const ErrModerationWithoutRelay Error = "render: the instance runs a moderation worker and no relay for it to moderate"
 
 // ErrDataFolderNotPlain is a module's data folder that isn't plain names joined by slashes under the root, each as

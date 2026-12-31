@@ -111,7 +111,7 @@
 //   - each module's data folder, which that module alone opens, but for the relay's; the write policy's is written in
 //     the relay's service, which runs it;
 //   - the relay's database, in the db folder of the relay's data folder: strfry writes it, as the relay and as its
-//     prune, and so does the moderation worker, whose configuration names strfry as its store, to delete from it;
+//     prune, and as the moderation worker's store, which its configuration names, to delete events and put them back;
 //   - the relay's ban list, bans.jsonl, in the bans folder beside the database, which holds nothing else: the
 //     moderation worker appends to it, under a lock it makes beside it, and the write policy, the search relay and the
 //     blob server read it;
@@ -131,8 +131,9 @@
 // The instance's name must name those users: a lower-case letter, then lower-case letters, digits, "_" and "-", 20 at
 // most.
 //
-// What no unit runs, but calls a socket, runs as the services' user too: the bridge that carries a member of staff's
-// session to the moderation worker (cmd/mod-worker), and a monitor that asks a service how it is.
+// What no unit runs, but calls a socket, runs as the services' user too, with no unit's walls around it: the bridge
+// that carries a member of staff's session to the moderation worker, so SSH must let a member's key run that alone, as
+// its documentation says (cmd/mod-worker); and a monitor that asks a service how it is.
 //
 // # What keeps them apart
 //
@@ -155,9 +156,12 @@
 //     counts processes as the host does. That leaves the search relay, the gate and the push relay with their own. An
 //     older systemd logs that it doesn't know the setting, and starts the service without it (systemd.unit(5)).
 //
-// systemd 249 has every other setting of the units. What the walls leave is what a user's services may do to each other
-// all the same: one can change or remove what another put in a folder both write in, and one with the host's process
-// IDs can stop another by a signal, after which systemd starts it again.
+// systemd 249 has every other setting of the units.
+//
+// What the walls leave is what a user's services may do to each other all the same. One can change or remove what
+// another put in a folder both write in; it can hold the lock the ban list's writer waits for, where it reads the list,
+// as a lock takes no write; and, with the host's process IDs, it can stop another by a signal, after which systemd
+// starts that one again.
 //
 // # What the configurations name
 //

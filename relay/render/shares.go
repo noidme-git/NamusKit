@@ -59,8 +59,9 @@ func (f folder) usedBy(modules []instance.ModuleKind) (opens, writes bool) {
 // place in the row.
 func (l layout) shared() []folder {
 	return []folder{
-		// strfry keeps it. The moderation worker runs strfry too, by its configuration's store, to delete from it. LMDB,
-		// which strfry keeps it in, has each process that reads it lock the byte of its lock file its ID gives.
+		// strfry keeps it. The moderation worker runs strfry too, by its configuration's store, to delete events and put
+		// them back. LMDB, which strfry keeps it in, has each process that reads it lock the byte of its lock file its
+		// ID gives.
 		{path: l.database(), uses: uses{instance.Relay: keeps, instance.Moderation: keeps}, byProcessID: true},
 		{path: l.banFolder(), uses: uses{instance.Policy: reads, instance.Search: reads, instance.Blob: reads,
 			instance.Moderation: appends}},

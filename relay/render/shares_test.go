@@ -34,11 +34,11 @@ const secretsFolder = "/etc/relay/secrets"
 //   - search-relay keeps its index, reads the ban list, and makes its control socket in its runtime folder;
 //   - blob-server keeps its blobs, reads the ban list, puts the drafts of the tickets its screen opens in the spool,
 //     and makes each app's control socket in its runtime folder;
-//   - mod-worker keeps its cases and their evidence, appends to the ban list, with a lock beside it, removes each draft
-//     from the spool as it takes it, has strfry delete from the relay's database, by the command its configuration
-//     names as the store's, and makes its staff's socket in its runtime folder; it's the moderation that the search
-//     relay's and the blob server's control sockets take orders from, which it gives without writing in their folders;
-//     and it reads its keys, each a secret its profile names;
+//   - mod-worker keeps its cases and their evidence, appends to the ban list, with a lock beside it, removes each
+//     draft from the spool as it takes it, has strfry delete events from the relay's database and import them back, by
+//     the command its configuration names as the store's, and makes its staff's socket in its runtime folder; it's the
+//     moderation that the search relay's and the blob server's control sockets take orders from, which it gives
+//     without writing in their folders; and it reads its keys, each a secret its profile names;
 //   - the gate and the push relay keep their own state, and open nothing another service keeps; and the push relay
 //     reads the key it signs with, a secret each of its apps' profiles names (package push).
 func openings(name string, data map[string]string) map[string][]opening {
