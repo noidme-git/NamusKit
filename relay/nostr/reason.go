@@ -30,7 +30,8 @@ const (
 	CodeInvalid Code = "invalid"
 	// CodeRestricted is what the relay's policy doesn't allow, whoever asks; and an event it holds for review.
 	CodeRestricted Code = "restricted"
-	// CodeMuted is an event the relay accepted but passes on to no one.
+	// CodeMuted is an ephemeral event no one was listening to, which the relay ignored: NIP-01 gives it with OK
+	// false, so the relay neither keeps the event nor passes it on.
 	CodeMuted Code = "mute"
 	// CodeError is a relay that failed.
 	CodeError Code = "error"

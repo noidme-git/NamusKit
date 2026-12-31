@@ -95,7 +95,7 @@ func TestVerdictValidate(t *testing.T) {
 			Reason: nostr.Reason{Code: nostr.CodeInvalid, Words: "too long", Field: "content"}}, false},
 		{"a refusal that says the relay has it", policy.Verdict{Action: policy.Reject,
 			Reason: nostr.Reason{Code: nostr.CodeDuplicate, Words: "have it"}}, false},
-		{"a refusal that says the relay took it", policy.Verdict{Action: policy.ShadowReject,
+		{"a refusal that says no one was listening", policy.Verdict{Action: policy.ShadowReject,
 			Reason: nostr.Reason{Code: nostr.CodeMuted, Words: "kept quiet"}}, false},
 		{"a refusal that reads as a hold", policy.Verdict{Action: policy.Reject, Reason: held}, false},
 		{"a hold of another code", policy.Verdict{Action: policy.Hold,
