@@ -222,7 +222,7 @@ func TestTheMembersKeyIsReadAsASecret(t *testing.T) {
 		t.Errorf("made %d holders and opened %d sessions, want neither", len(f.given), len(f.worker.dialed))
 	}
 
-	key, err := readKey(filepath.Join(filepath.Dir(newFixture(t, &fakeDesk{}).config), "member.key"))
+	key, err := keyfile.LoadFile(filepath.Join(filepath.Dir(newFixture(t, &fakeDesk{}).config), "member.key"))
 	if err != nil {
 		t.Fatal(err)
 	}

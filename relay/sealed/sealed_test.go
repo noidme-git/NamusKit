@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/keyfile"
 	"github.com/noidme-git/NamusKit/relay/sealed"
 	"github.com/noidme-git/NamusKit/relay/testkit"
@@ -29,7 +28,7 @@ const (
 )
 
 // keyFor writes 32 random bytes, as the 64 hex digits and newline a key file holds, to a file only its owner may
-// read, and loads it as an instance's secret. It returns the key and its bytes.
+// read, and loads it through keyfile. It returns the key and its bytes.
 func keyFor(t *testing.T) (keyfile.Key, []byte) {
 	t.Helper()
 	raw := make([]byte, 32)
@@ -38,24 +37,20 @@ func keyFor(t *testing.T) (keyfile.Key, []byte) {
 }
 
 // keyHolding writes raw, as the 64 hex digits and newline a key file holds, to a file only its owner may read, and
-// loads it as an instance's secret.
+// loads it through keyfile.
 func keyHolding(t *testing.T, raw []byte) keyfile.Key {
 	t.Helper()
 	return keyText(t, []byte(hex.EncodeToString(raw)+"\n"))
 }
 
-// keyText writes text, as it is, to a file only its owner may read, and loads it as an instance's secret.
+// keyText writes text, as it is, to a file only its owner may read, and loads it through keyfile.
 func keyText(t *testing.T, text []byte) keyfile.Key {
 	t.Helper()
 	path := filepath.Join(testkit.TempDir(t, nil), "key")
 	if err := os.WriteFile(path, text, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	var secret config.Secret
-	if err := secret.UnmarshalText([]byte("#secret:key")); err != nil {
-		t.Fatal(err)
-	}
-	key, err := keyfile.Load(config.Scope{Secrets: map[string]string{"key": path}}, secret)
+	key, err := keyfile.LoadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

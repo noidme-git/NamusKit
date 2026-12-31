@@ -18,7 +18,6 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/casejournal"
 	"github.com/noidme-git/NamusKit/relay/cases"
-	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/executor"
 	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/keyfile"
@@ -67,11 +66,7 @@ func auditKey(t *testing.T, seed string) keyfile.Key {
 	if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	var secret config.Secret
-	if err := secret.UnmarshalText([]byte("#secret:audit")); err != nil {
-		t.Fatal(err)
-	}
-	key, err := keyfile.Load(config.Scope{Secrets: map[string]string{"audit": path}}, secret)
+	key, err := keyfile.LoadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

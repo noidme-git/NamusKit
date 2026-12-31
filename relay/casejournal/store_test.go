@@ -16,7 +16,6 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/casejournal"
 	"github.com/noidme-git/NamusKit/relay/cases"
-	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/keyfile"
 	"github.com/noidme-git/NamusKit/relay/testkit"
@@ -51,18 +50,14 @@ func signingKey(seed string) ed25519.PrivateKey {
 	return ed25519.NewKeyFromSeed(sum[:])
 }
 
-// keyFileHolding writes contents to a key file only its owner may read, and loads it as an instance's secret.
+// keyFileHolding writes contents to a key file only its owner may read, and loads it through keyfile.
 func keyFileHolding(t testing.TB, contents []byte) keyfile.Key {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "audit.pem")
 	if err := os.WriteFile(path, contents, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	var secret config.Secret
-	if err := secret.UnmarshalText([]byte("#secret:audit")); err != nil {
-		t.Fatal(err)
-	}
-	key, err := keyfile.Load(config.Scope{Secrets: map[string]string{"audit": path}}, secret)
+	key, err := keyfile.LoadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

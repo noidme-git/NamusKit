@@ -49,7 +49,7 @@ func openEvidence(ctx context.Context, c modctlConfig, client *staff.Client, std
 	ref cases.SealedRef, out string) error {
 	var key *keyfile.Key
 	if c.Evidence != "" {
-		read, err := readKey(c.Evidence)
+		read, err := keyfile.LoadFile(c.Evidence)
 		if err != nil {
 			return err
 		}

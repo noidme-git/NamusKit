@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
-	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/keyfile"
 	"github.com/noidme-git/NamusKit/relay/sealed"
 	"github.com/noidme-git/NamusKit/relay/staff"
@@ -29,12 +28,7 @@ const registration = "a key's profile event, as it was"
 func sealedRecord(t *testing.T, public *ecdh.PublicKey, data string) staff.Evidence {
 	t.Helper()
 	folder := testkit.TempDir(t, map[string]string{"evidence.pub": hex.EncodeToString(public.Bytes()) + "\n"})
-	var secret config.Secret
-	if err := secret.UnmarshalText([]byte("#secret:evidence")); err != nil {
-		t.Fatal(err)
-	}
-	key, err := keyfile.Load(config.Scope{Secrets: map[string]string{
-		"evidence": filepath.Join(folder, "evidence.pub")}}, secret)
+	key, err := keyfile.LoadFile(filepath.Join(folder, "evidence.pub"))
 	if err != nil {
 		t.Fatal(err)
 	}

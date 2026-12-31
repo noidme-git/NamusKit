@@ -145,7 +145,7 @@ func runCommand(ctx context.Context, args []string, stdout io.Writer, w world) e
 	if err != nil {
 		return fmt.Errorf("%s: %w", *path, err)
 	}
-	key, err := readKey(c.Key)
+	key, err := keyfile.LoadFile(c.Key)
 	if err != nil {
 		return fmt.Errorf("the member's key: %w", err)
 	}

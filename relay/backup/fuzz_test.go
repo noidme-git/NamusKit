@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/backup"
-	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/keyfile"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
@@ -24,17 +23,12 @@ import (
 func FuzzNewS3(f *testing.F) {
 	const link = "https://storage.example.org/bucket"
 	path := filepath.Join(f.TempDir(), "credentials")
-	var secret config.Secret
-	if err := secret.UnmarshalText([]byte("#secret:credentials")); err != nil {
-		f.Fatal(err)
-	}
-	scope := config.Scope{Secrets: map[string]string{"credentials": path}}
 	testkit.CheckSeeds(f, f.Name(), []byte(`{"region":"r","access_key_id":"K","secret_access_key":"s"}`))
 	f.Fuzz(func(t *testing.T, file []byte) {
 		if err := os.WriteFile(path, file, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		key, err := keyfile.Load(scope, secret)
+		key, err := keyfile.LoadFile(path)
 		if err != nil {
 			return
 		}
