@@ -1,7 +1,8 @@
 // Package nostrtest is test support for the packages that read or make Nostr events: a Signer whose key is worked out
 // from a short seed, the same on every run, so a test names its people ("alice", "bob") and compares their keys and
 // signatures from one run to the next. The seeds work keys out as the Swift kits' test support does, so a seed is the
-// same person on both sides of a conformance check.
+// same person on both sides of a conformance check. And JSON, which writes an event a test made by hand as a relay
+// that stored it gives it, for a reader that checks no signature.
 //
 // Its keys are public: anyone who knows a seed has its key. It signs on math/big, which isn't constant time. So it
 // signs for tests only, and only tests and other test support import it, which the layout tests check.
@@ -11,10 +12,12 @@
 package nostrtest
 
 import (
+	"cmp"
 	"context"
 	"crypto/hkdf"
 	"crypto/sha256"
 	"encoding/hex"
+	"strings"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/internal/bip340"
@@ -72,4 +75,13 @@ func (s Signer) Sign(ctx context.Context, event nostr.Event) (nostr.Event, error
 	}
 	event.Sig = hex.EncodeToString(signature)
 	return event, nil
+}
+
+// JSON is event's JSON as a relay that stored it gives it, for a test of a reader that checks no signature: an ID or
+// a signature the event leaves empty is written as zeros, so nostr.ParseEvent reads the event back.
+func JSON(event nostr.Event) []byte {
+	event.ID = cmp.Or(event.ID, strings.Repeat("0", 64))
+	event.Sig = cmp.Or(event.Sig, strings.Repeat("0", 128))
+	written, _ := event.MarshalJSON() // it writes into memory: nothing to fail
+	return written
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -70,5 +71,26 @@ func TestSignStopsWhenTheContextHasEnded(t *testing.T) {
 	cancel()
 	if _, err := nostrtest.NewSigner("alice").Sign(ctx, nostr.Event{Kind: 1}); err != context.Canceled {
 		t.Errorf("Sign: got %v, want context.Canceled", err)
+	}
+}
+
+// An event a test made by hand reads back from its JSON as it was, with zeros for the ID and the signature it lacks,
+// and one with its own keeps them.
+func TestJSONReadsBackAsTheEvent(t *testing.T) {
+	signer := nostrtest.NewSigner("alice")
+	unsigned := nostr.Event{PubKey: signer.PublicKey(), CreatedAt: 1700000000, Kind: 30402,
+		Tags: [][]string{{"d", "item-1"}, {"t"}}, Content: "a \"quote\"\n"}
+	signed, err := signer.Sign(t.Context(), unsigned)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, event := range []nostr.Event{unsigned, signed} {
+		want := event
+		if event.ID == "" {
+			want.ID, want.Sig = strings.Repeat("0", 64), strings.Repeat("0", 128)
+		}
+		if read, err := nostr.ParseEvent(nostrtest.JSON(event)); err != nil || !reflect.DeepEqual(read, want) {
+			t.Errorf("read %+v, %v; want %+v", read, err, want)
+		}
 	}
 }
