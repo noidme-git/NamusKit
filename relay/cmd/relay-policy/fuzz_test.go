@@ -115,7 +115,8 @@ func FuzzBuildProfile(f *testing.F) {
 		if err != nil {
 			return
 		}
-		built, err := profile.Build(loaded, profile.Deps{Rules: registry(nil)})
+		// No catalogue and no drafts: a profile with a catalogue rule, or a content rule that flags, is refused.
+		built, err := profile.Build(loaded, profile.Deps{Rules: registry(nil, nil)})
 		testkit.CheckRefusal(t, err)
 		if (err == nil) != (built != nil) {
 			t.Errorf("built %v, refused %v", built, err)

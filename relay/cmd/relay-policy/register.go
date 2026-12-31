@@ -4,9 +4,11 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/catalogue"
+	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/policy/access"
+	"github.com/noidme-git/NamusKit/relay/policy/content"
 	"github.com/noidme-git/NamusKit/relay/policy/listing"
 	"github.com/noidme-git/NamusKit/relay/policy/profile"
 	"github.com/noidme-git/NamusKit/relay/policy/quota"
@@ -22,14 +24,17 @@ const (
 
 // registry is every rule package's rules, by the names a profile gives them: the shape of events, who may write them
 // and how fast, listings, which the catalogue and price rules check against inForce, the catalogue in force (nil for
-// none), and quotas and holds, which read the category of a listing's slot in it. The plugin makes one for each build,
-// so each chain reads one edition.
-func registry(inForce *catalogue.Catalogue) *profile.Registry {
+// none), quotas and holds, which read the category of a listing's slot in it, and what events say, read with the text
+// screen (package detect) a content rule's options name, whose flags' ticket drafts go to drafts (nil when the plugin
+// takes none, so a profile that flags doesn't build). The plugin makes one for each build, so each chain reads one
+// edition.
+func registry(inForce *catalogue.Catalogue, drafts func(contract.TicketDraft)) *profile.Registry {
 	var rules profile.Registry
 	shape.Register(&rules)
 	access.Register(&rules)
 	listing.Register(&rules, inForce)
 	quota.Register(&rules, listingReader(inForce))
+	content.Register(&rules, drafts)
 	return &rules
 }
 

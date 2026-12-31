@@ -3,12 +3,13 @@
 //
 //	{
 //	  "v": 1,
+//	  "notes": ["the date window is a default to review"],
 //	  "reasons": {"ruleRefs": true, "failed": "the relay's write policy failed", "held": "held for review"},
 //	  "otherTypes": "reject",
-//	  "sets": {"refused-words": ["…"]},
+//	  "sets": {"allowed-values": ["…"]},
 //	  "rules": [
 //	    {"rule": "kinds", "options": {…}},
-//	    {"rule": "content", "options": {"words": "@refused-words", "lists": "@lists/numbers.en"}}
+//	    {"rule": "content", "options": {"screen": "@lists/screen.json", …}}
 //	  ]
 //	}
 //
@@ -23,12 +24,13 @@
 // what chain.New refuses. A constructor that panics made no rule (NotMade), so Build goes on to the next, and a
 // program that loads the profile again keeps the chain it had.
 //
-// "reasons" say how the chain answers (chain.Options): "ruleRefs" gives a refusal's rule, field and retry to its
-// sender, "failed" are the words of the error a rule's failure gives, and "held" are the words of every hold.
-// "otherTypes" says how the relay's write-policy plugin answers a request of a type other than "new", which it has no
-// rule for (AnswersOtherTypes): "reject", the default, refuses it with the chain's failure words, and "silent" leaves
-// it unanswered, the instance's choice for a relay that expects no answer. "sets" are lists of text a rule's options
-// name by "@name"; "@" and a path beside the profile names a list file instead (config.Ref).
+// "notes" are lines of text for whoever reads or edits the profile, such as which of its values are a template's
+// defaults to review; nothing else reads them. "reasons" say how the chain answers (chain.Options): "ruleRefs" gives a
+// refusal's rule, field and retry to its sender, "failed" are the words of the error a rule's failure gives, and "held"
+// are the words of every hold. "otherTypes" says how the relay's write-policy plugin answers a request of a type other
+// than "new", which it has no rule for (AnswersOtherTypes): "reject", the default, refuses it with the chain's failure
+// words, and "silent" leaves it unanswered, the instance's choice for a relay that expects no answer. "sets" are lists
+// of text a rule's options name by "@name"; "@" and a path beside the profile names a list file instead (config.Ref).
 //
 // It reads through the fs.FS its caller gives, and keeps no clock: a program loads a profile again when it changes,
 // as package reload does, and keeps the chain it had when a new one fails to build.
@@ -83,6 +85,7 @@ type Profile struct {
 // document is a profile file as strict reads it.
 type document struct {
 	V          version              `json:"v"`
+	Notes      []string             `json:"notes"`
 	Reasons    reasons              `json:"reasons"`
 	OtherTypes otherTypes           `json:"otherTypes"`
 	Sets       map[setName][]string `json:"sets"`

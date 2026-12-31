@@ -282,6 +282,10 @@ func TestProfileFaults(t *testing.T) {
 			strict.Errors{{Path: "$.otherTypes", Problem: profile.UnknownOtherTypes}}},
 		{"other types answered in another case", `{"v": 1, "otherTypes": "Silent", "rules": [{"rule": "count"}]}`,
 			strict.Errors{{Path: "$.otherTypes", Problem: profile.UnknownOtherTypes}}},
+		{"notes that aren't a list", `{"v": 1, "notes": "one note", "rules": [{"rule": "count"}]}`,
+			strict.Errors{{Path: "$.notes", Problem: strict.WrongType}}},
+		{"a note that isn't text", `{"v": 1, "notes": ["a note", 2], "rules": [{"rule": "count"}]}`,
+			strict.Errors{{Path: "$.notes[1]", Problem: strict.WrongType}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -303,6 +307,8 @@ func TestProfileBuilds(t *testing.T) {
 			`{"v": 1, "rules": [{"rule": "note", "options": {"id": "a", "words": "@lists/words.txt"}}]}`},
 		{"a rule with no options", `{"v": 1, "rules": [{"rule": "count"}]}`},
 		{"a rule's words", `{"v": 1, "rules": [{"rule": "worded", "options": {"words": "tag [0] is empty"}}]}`},
+		{"notes for whoever reads it", `{"v": 1, "notes": ["the rate is a guess", "kind 1 is for tests"],
+		  "rules": [{"rule": "count"}]}`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

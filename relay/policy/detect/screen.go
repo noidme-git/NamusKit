@@ -47,6 +47,21 @@ type Finding struct {
 	Span fold.Range
 }
 
+// Keep says which findings a screening keeps: those of a class in a field it reports true for, such as only the classes
+// a caller acts on in each field. A finding it doesn't keep is neither given nor counted toward maxFindings, so those a
+// caller passes over don't crowd out those it acts on. A nil Keep keeps every finding.
+type Keep func(class, field string) bool
+
+// Screening is what a screen found in some fields: the findings it keeps, and whether it read the fields whole.
+type Screening struct {
+	// Findings are the findings it keeps, in the order Find or FindJoined gives them: at most maxFindings.
+	Findings []Finding
+	// Whole reports that it read every character of the fields and gives every finding it keeps in them: no field went
+	// on past maxLength characters, and there were no more than maxFindings to keep. What a screening that isn't whole
+	// left unread or out may be anything, so a caller that acts on what a screen finds can't take it for clean.
+	Whole bool
+}
+
 // Read reads a screen from its document, in the kit's text screen format: one strict JSON document, every key checked
 // and every value the format's. A document that breaks the format is refused with a *DocumentError: the first problem
 // the kit's own reader finds, at its JSON Pointer.
@@ -63,59 +78,74 @@ func Read(document []byte) (*Screen, error) {
 }
 
 // Find gives what the screen's detectors find in fields, each field read alone, up to its first maxLength
-// characters. The findings come field by field, and in a field in the order they start; those that start at one
+// characters: the findings keep keeps, field by field, and in a field in the order they start; those that start at one
 // place come in the order of their detectors, then the shorter first, then by class. A detector gives one finding for
-// each class and place, however many of its entries match there, and different detectors may find the same text.
-// At most maxFindings are given in all, the first in that order.
+// each class and place, however many of its entries match there, and different detectors may find the same text. At
+// most maxFindings are given in all, the first in that order. The screening is whole when no field went on past
+// maxLength characters and there were no more than maxFindings findings to keep; it reads on past the cap only to
+// learn that.
 //
 // Its work grows linearly with the characters it reads, which maxLength bounds for each field, however a text is
 // made: no detector backtracks.
-func (s *Screen) Find(fields ...Field) []Finding {
-	findings, _ := s.find(fields)
-	return findings
+func (s *Screen) Find(keep Keep, fields ...Field) Screening {
+	screened, _ := s.find(keep, fields)
+	return screened
 }
 
 // find is Find, and the steps it took (see text's steps).
-func (s *Screen) find(fields []Field) ([]Finding, int) {
-	var findings []Finding
+func (s *Screen) find(keep Keep, fields []Field) (Screening, int) {
+	screened := Screening{Whole: true}
 	steps := 0
 	for _, field := range fields {
-		if len(findings) >= s.maxFindings {
-			break
-		}
 		t := readText(field.Text, s.maxLength)
-		for _, f := range s.found(t, s.maxFindings-len(findings)) {
-			findings = append(findings, Finding{
+		if t.cut {
+			screened.Whole = false
+		}
+		for _, f := range s.found(t) {
+			if !keep.keeps(f.class, field.Name) {
+				continue
+			}
+			if len(screened.Findings) == s.maxFindings {
+				screened.Whole = false
+				break
+			}
+			screened.Findings = append(screened.Findings, Finding{
 				Detector: s.detectors[f.detector].id, Class: f.class, Field: field.Name, Span: t.source(f.start, f.end),
 			})
 		}
 		steps += t.steps
+		if !screened.Whole && len(screened.Findings) == s.maxFindings {
+			break // it gives no more, and has left something out already
+		}
 	}
-	return findings, steps
+	return screened, steps
 }
 
 // FindJoined gives what the screen's detectors find in fields read as one text, each field after a line break, so
-// what a person splits between fields, such as a number half in a title and half in a description, is found. Each
-// field is cut to its first maxLength characters first, and a field with no text adds no line break. The findings
-// come in the order they start in the joined text, those that start at one place as Find orders them. A finding that
-// runs across fields is given as one finding in each field it covers, each with the span of its part there, all its
-// parts in the fields' order before the next finding, so a part in a later field can come before a finding in an
-// earlier one. At most maxFindings are given in all, the first in that order.
+// what a person splits between fields, such as a number half in a title and half in a description, is found: the
+// findings keep keeps. Each field is cut to its first maxLength characters first, and a field with no text adds no
+// line break. The findings come in the order they start in the joined text, those that start at one place as Find
+// orders them. A finding that runs across fields is given as one finding in each field it covers where keep keeps it,
+// each with the span of its part there, all its parts in the fields' order before the next finding, so a part in a
+// later field can come before a finding in an earlier one. At most maxFindings are given in all, the first in that
+// order. The screening is whole when no field went on past maxLength characters and there were no more than
+// maxFindings findings to keep.
 //
 // Its work grows linearly with the characters it reads, as Find's does.
-func (s *Screen) FindJoined(fields ...Field) []Finding {
-	findings, _ := s.findJoined(fields)
-	return findings
+func (s *Screen) FindJoined(keep Keep, fields ...Field) Screening {
+	screened, _ := s.findJoined(keep, fields)
+	return screened
 }
 
 // findJoined is FindJoined, and the steps it took: a step for each character of a field it cuts, and those of
 // reading the joined text (see text's steps).
-func (s *Screen) findJoined(fields []Field) ([]Finding, int) {
+func (s *Screen) findJoined(keep Keep, fields []Field) (Screening, int) {
 	// place is where a field's text is in the joined text, in UTF-8 bytes.
 	type place struct {
 		name       string
 		start, end int
 	}
+	screened := Screening{Whole: true}
 	var joined strings.Builder
 	var places []place
 	steps := 0
@@ -126,32 +156,40 @@ func (s *Screen) findJoined(fields []Field) ([]Finding, int) {
 			continue
 		}
 		cut := field.Text[:pieces[len(pieces)-1].Source.End]
+		if len(cut) < len(field.Text) {
+			screened.Whole = false
+		}
 		if len(places) > 0 {
 			joined.WriteByte('\n')
 		}
 		places = append(places, place{name: field.Name, start: joined.Len(), end: joined.Len() + len(cut)})
 		joined.WriteString(cut)
 	}
-	whole := joined.String()
-	t := readText(whole, len(whole))
-	var findings []Finding
-	for _, f := range s.found(t, s.maxFindings) {
+	all := joined.String()
+	t := readText(all, len(all))
+	for _, f := range s.found(t) {
 		source := t.source(f.start, f.end)
 		for _, p := range places {
 			start, end := max(source.Start, p.start), min(source.End, p.end)
-			if start >= end {
+			if start >= end || !keep.keeps(f.class, p.name) {
 				continue
 			}
-			if len(findings) >= s.maxFindings {
-				return findings, steps + t.steps
+			if len(screened.Findings) == s.maxFindings {
+				screened.Whole = false
+				return screened, steps + t.steps
 			}
-			findings = append(findings, Finding{
+			screened.Findings = append(screened.Findings, Finding{
 				Detector: s.detectors[f.detector].id, Class: f.class, Field: p.name,
 				Span: fold.Range{Start: start - p.start, End: end - p.start},
 			})
 		}
 	}
-	return findings, steps + t.steps
+	return screened, steps + t.steps
+}
+
+// keeps reports whether k keeps a finding of class in field: every finding when k is nil.
+func (k Keep) keeps(class, field string) bool {
+	return k == nil || k(class, field)
 }
 
 // found is a span and the index of the detector that found it.
@@ -160,8 +198,8 @@ type found struct {
 	detector int
 }
 
-// found gives what the detectors find in t, in the screen's order, each detector's span once, at most limit of them.
-func (s *Screen) found(t *text, limit int) []found {
+// found gives what the detectors find in t, in the screen's order, each detector's span once.
+func (s *Screen) found(t *text) []found {
 	var all []found
 	for index, d := range s.detectors {
 		spans := d.matcher.spans(t)
@@ -176,9 +214,6 @@ func (s *Screen) found(t *text, limit int) []found {
 	})
 	kept := all[:0]
 	for _, f := range all {
-		if len(kept) >= limit {
-			break
-		}
 		if len(kept) > 0 && kept[len(kept)-1] == f {
 			continue
 		}

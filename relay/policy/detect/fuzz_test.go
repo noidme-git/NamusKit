@@ -156,14 +156,16 @@ func checkSameScreens(t *testing.T, first, second *detect.Screen, texts []string
 	for index, text := range texts {
 		fields[index] = detect.Field{Name: strconv.Itoa(index), Text: text}
 	}
-	for _, find := range []func(*detect.Screen, ...detect.Field) []detect.Finding{
+	for _, find := range []func(*detect.Screen, detect.Keep, ...detect.Field) detect.Screening{
 		(*detect.Screen).Find, (*detect.Screen).FindJoined,
 	} {
-		found := find(first, fields...)
-		if again := find(second, fields...); !reflect.DeepEqual(found, again) {
-			t.Errorf("two screens read from one document found %v, then %v", describe(found), describe(again))
+		// A nil Keep keeps every finding, so the screens are held to all they find.
+		screened := find(first, nil, fields...)
+		if again := find(second, nil, fields...); !reflect.DeepEqual(screened, again) {
+			t.Errorf("two screens read from one document found %v (whole %t), then %v (whole %t)",
+				describe(screened.Findings), screened.Whole, describe(again.Findings), again.Whole)
 		}
-		for _, finding := range found {
+		for _, finding := range screened.Findings {
 			index, err := strconv.Atoi(finding.Field)
 			if err != nil || index < 0 || index >= len(fields) {
 				t.Errorf("a finding in the field %q, which wasn't given", finding.Field)
