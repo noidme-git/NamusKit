@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\n  \"v\": 1,\n  \"push\": {\n    \"url\": \"https://push.example.org/push/v1\",\n    \"keyID\": 1,\n    \"key\": \"#secret:push-relay-key\",\n    \"labels\": {\"request\": \"#secret:push-request-label\", \"answer\": \"#secret:push-answer-label\"},\n    \"templates\": \"@listings.json\",\n    \"template\": \"area.match\"\n  }, \"limits\": {\"lengths\": [4, 5], \"maxValues\": 8, \"maxWordBytes\": 40, \"maxPassBytes\": 600,\n\t\t\"maxLifetime\": \"7d\", \"skew\": \"2m\", \"maxCounted\": 10, \"minQuietPeriod\": \"1h\"}\n}\n")

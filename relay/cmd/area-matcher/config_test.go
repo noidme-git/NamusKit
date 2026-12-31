@@ -28,10 +28,11 @@ const minimalConfig = `{"v": 1, "listen": "[::1]:8091", "origin": "https://relay
 	"profile": "profile.json", "state": "/var/lib/area-matcher", "control": "/run/area-matcher/control.sock",
 	"relay": {` + reachedRelay + `, ` + relayScan + `}}`
 
-// readConfigText writes text as a configuration file in a new folder and reads it, as the matcher does; it returns
-// the folder too.
+// readConfigText writes text as a configuration file in a new folder and reads it, as the matcher does, once the seeds
+// of FuzzReadConfig hold text; it returns the folder too.
 func readConfigText(t *testing.T, text string) (matcherConfig, string, error) {
 	t.Helper()
+	testkit.CheckSeeds(t, "FuzzReadConfig", []byte(text))
 	dir := testkit.TempDir(t, map[string]string{"area-matcher.json": text})
 	c, err := readConfig(filepath.Join(dir, "area-matcher.json"))
 	return c, dir, err

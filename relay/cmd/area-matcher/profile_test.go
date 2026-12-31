@@ -32,7 +32,7 @@ func testLabels() pushenv.Labels {
 }
 
 // sampleProfile is the sample profile's text: the defaults written out.
-func sampleProfile(t *testing.T) string {
+func sampleProfile(t testing.TB) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", "profile.json"))
 	if err != nil {
@@ -54,7 +54,7 @@ func editedProfile(t *testing.T, from, to string) string {
 // profileFolder writes a profile into a new folder with what it names beside it: the push template set the kit gives
 // for listings, and the files of the secrets the instance names, by the names the sample gives them. files replaces
 // or adds files by their paths in the folder. It returns the profile's scope.
-func profileFolder(t *testing.T, text string, files map[string]string) config.Scope {
+func profileFolder(t testing.TB, text string, files map[string]string) config.Scope {
 	t.Helper()
 	key, labels := testServerKey(), testLabels()
 	all := map[string]string{
@@ -74,7 +74,7 @@ func profileFolder(t *testing.T, text string, files map[string]string) config.Sc
 }
 
 // listingsSet is the text of the push template set the kit gives for listings.
-func listingsSet(t *testing.T) string {
+func listingsSet(t testing.TB) string {
 	t.Helper()
 	set, err := os.ReadFile(filepath.Join("..", "..", "templates", "push", "listings.json"))
 	if err != nil {
@@ -107,11 +107,19 @@ func readProfileIn(t *testing.T, scope config.Scope) (profile, error) {
 	return loadProfile(scope)(data)
 }
 
+// loadText writes a profile and the files beside it into a new folder, as profileFolder does, and loads it, once the
+// seeds of FuzzLoadProfile hold text.
+func loadText(t *testing.T, text string, files map[string]string) (profile, error) {
+	t.Helper()
+	testkit.CheckSeeds(t, "FuzzLoadProfile", []byte(text))
+	return readProfileIn(t, profileFolder(t, text, files))
+}
+
 // TestTheSampleProfileLoads: the sample profile loads as the push relay it names, with the key and the labels its
 // secrets' files hold, the template and the keys of its values from the set beside it, and the limits it writes out,
 // which are the defaults.
 func TestTheSampleProfileLoads(t *testing.T) {
-	got, err := readProfileIn(t, profileFolder(t, sampleProfile(t), nil))
+	got, err := loadText(t, sampleProfile(t), nil)
 	if err != nil {
 		t.Fatalf("the sample profile is refused: %v", err)
 	}
@@ -149,7 +157,7 @@ func TestAProfileTakesItsTemplatesCollapseRule(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			set := setWithAreaMatchRules(t, `"thread": {"rule": "server", "id": "alerts"}, `+test.collapse)
-			got, err := readProfileIn(t, profileFolder(t, sampleProfile(t), map[string]string{"listings.json": set}))
+			got, err := loadText(t, sampleProfile(t), map[string]string{"listings.json": set})
 			if err != nil {
 				t.Fatalf("the profile is refused: %v", err)
 			}
@@ -173,7 +181,7 @@ func TestAProfileGivesEachLimit(t *testing.T) {
 	}
 	given := withLimits(`, "limits": {"lengths": [4, 5], "maxValues": 8, "maxWordBytes": 40, "maxPassBytes": 600,
 		"maxLifetime": "7d", "skew": "2m", "maxCounted": 10, "minQuietPeriod": "1h"}`)
-	got, err := readProfileIn(t, profileFolder(t, given, nil))
+	got, err := loadText(t, given, nil)
 	if err != nil {
 		t.Fatalf("the profile is refused: %v", err)
 	}
@@ -183,7 +191,7 @@ func TestAProfileGivesEachLimit(t *testing.T) {
 		t.Errorf("the limits are %+v, want %+v", got.limits, wantLimits)
 	}
 
-	got, err = readProfileIn(t, profileFolder(t, withLimits(""), nil))
+	got, err = loadText(t, withLimits(""), nil)
 	if err != nil {
 		t.Fatalf("a profile with no limits is refused: %v", err)
 	}
@@ -244,7 +252,7 @@ func TestAProfileIsRefused(t *testing.T) {
 			if tc.from != "" {
 				text = editedProfile(t, tc.from, tc.to)
 			}
-			got, err := readProfileIn(t, profileFolder(t, text, tc.files))
+			got, err := loadText(t, text, tc.files)
 			refusals, isRefusal := errors.AsType[strict.Errors](err)
 			if !isRefusal || len(refusals) != 1 || refusals[0].Path != tc.path || refusals[0].Problem != tc.problem {
 				t.Fatalf("got %v, want %q at %s", err, tc.problem, tc.path)
@@ -295,7 +303,7 @@ func TestAProfileWhoseFilesDontReadIsRefused(t *testing.T) {
 
 // TestAProfileWithLimitsNoWatchReadsWithIsRefused: limits package watch refuses are refused, with its reason.
 func TestAProfileWithLimitsNoWatchReadsWithIsRefused(t *testing.T) {
-	_, err := readProfileIn(t, profileFolder(t, editedProfile(t, `"lengths": [3, 6]`, `"lengths": [6, 3]`), nil))
+	_, err := loadText(t, editedProfile(t, `"lengths": [3, 6]`, `"lengths": [6, 3]`), nil)
 	if !errors.Is(err, watch.ErrLimits) || !strings.HasPrefix(err.Error(), "$.limits: ") {
 		t.Fatalf("got %v, want watch's refusal of the limits at $.limits", err)
 	}

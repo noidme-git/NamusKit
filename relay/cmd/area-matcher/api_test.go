@@ -101,9 +101,11 @@ func credential(t *testing.T, signer nostrtest.Signer, method, url, body string,
 	return "Nostr " + base64.StdEncoding.EncodeToString(data)
 }
 
-// signed is a request to target, the path and query as sent, with body and a credential signer makes for it now.
+// signed is a request to target, the path and query as sent, with body and a credential signer makes for it now, once
+// the seeds of FuzzWatchID hold target.
 func (f *apiFixture) signed(t *testing.T, signer nostrtest.Signer, method, target, body string) *http.Request {
 	t.Helper()
+	testkit.CheckSeeds(t, "FuzzWatchID", []byte(target))
 	r := httptest.NewRequest(method, target, strings.NewReader(body))
 	r.Header.Set("Authorization", credential(t, signer, method, testOrigin+target, body, f.clock.Now()))
 	return r

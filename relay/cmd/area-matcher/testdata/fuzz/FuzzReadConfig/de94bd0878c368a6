@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1, \"listen\": \"[::1]:8091\", \"origin\": \"http://relay.example.org\",\n\t\"profile\": \"profile.json\", \"state\": \"/var/lib/area-matcher\", \"control\": \"/run/area-matcher/control.sock\",\n\t\"relay\": {\"url\": \"ws://[::1]:7777/\", \"maxMessage\": 131072, \"scan\": [\"/usr/local/bin/relay\", \"--config=/etc/relay/relay.conf\", \"scan\"]}}")
