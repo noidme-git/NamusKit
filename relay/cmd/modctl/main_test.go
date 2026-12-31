@@ -330,6 +330,7 @@ func TestTheConfigurationIsReadStrictly(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzReadConfig", []byte(test.document))
 			f := newFixture(t, &fakeDesk{})
 			f.config = configured(t, test.document)
 			got := f.run(t, "approve", number.String())

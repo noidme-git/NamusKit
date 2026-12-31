@@ -121,6 +121,7 @@ func TestEvidenceThatDoesntOpenWritesNothing(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzReadConfig", []byte(test.document))
 			f := newFixture(t, &fakeDesk{evidence: test.evidence})
 			f.config = configured(t, test.document)
 			out := filepath.Join(t.TempDir(), "evidence")
