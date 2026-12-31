@@ -27,9 +27,13 @@ extension LocationShare {
             }
             self.sourceEnded(attempt: attempt)
         }
-        firstLocationTimer = timer(after: policy.firstLocationTimeout, firing: .firstLocationTimeout(attempt: attempt))
+        let now = stopwatch.elapsed
+        firstLocationTimer = timer(
+            until: now + policy.firstLocationTimeout,
+            firing: .firstLocationTimeout(attempt: attempt)
+        )
         if let endDate {
-            expiry = timer(after: remaining(until: endDate), firing: .expiry(attempt: attempt))
+            expiry = timer(until: now + remaining(until: endDate), firing: .expiry(attempt: attempt))
         }
     }
 
@@ -158,7 +162,7 @@ extension LocationShare {
         updateTimer?.cancel()
         let heartbeat = lastSentAt + policy.heartbeatInterval
         let wake = pending == nil ? heartbeat : min(heartbeat, lastSentAt + policy.minimumInterval)
-        updateTimer = timer(after: wake - stopwatch.elapsed, firing: .update)
+        updateTimer = timer(until: wake, firing: .update)
     }
 
     /// What a share's timer is for.
@@ -171,10 +175,11 @@ extension LocationShare {
         case update
     }
 
-    /// A task that fires `event` once `delay` has passed by the share's stopwatch, unless it's cancelled first.
-    func timer(after delay: Duration, firing event: TimerEvent) -> Task<Void, Never> {
-        let deadline = stopwatch.elapsed + delay
-        return Task { [stopwatch] in
+    /// A task that fires `event` once the share's stopwatch reads `deadline`, at once where it has passed, unless it's
+    /// cancelled first. Each caller reads the stopwatch once for its deadlines, so a clock moving meanwhile can't move
+    /// one.
+    func timer(until deadline: Duration, firing event: TimerEvent) -> Task<Void, Never> {
+        Task { [stopwatch] in
             do {
                 try await stopwatch.sleep(until: deadline)
             } catch {
