@@ -75,8 +75,8 @@ func moduleOf(t *testing.T, in instance.Instance, kind instance.ModuleKind) inst
 // instance: the instance file, beside the profiles; the relay's longest message, as strfry.conf sets it; the relay's
 // ban list, which the render makes; a control socket in the service's runtime folder, which tmpfiles.d makes for its
 // user alone and the unit lets it write; and the header the module's front gives each client's address in. The unit
-// lets the command open nothing of the relay's database, so it reads the relay over its socket. The command listens
-// where the instance's tunnel reaches it, and reads the relay where strfry listens.
+// hides the relay's database from the command, so it reads the relay over its socket. The command listens where the
+// instance's tunnel reaches it, and reads the relay where strfry listens.
 func TestTheRenderedUnitRunsTheCommandAsItsFlagsTakeIt(t *testing.T) {
 	in, files := renderedSample(t)
 	unit := files["host/etc/systemd/system/sample-search.service"]
@@ -118,8 +118,9 @@ func TestTheRenderedUnitRunsTheCommandAsItsFlagsTakeIt(t *testing.T) {
 	if writes := strings.Fields(settingOf(t, unit, "ReadWritePaths=")); !slices.Contains(writes, runtime) {
 		t.Errorf("the unit lets the command write %q, want its runtime folder, %s, among them", writes, runtime)
 	}
-	if given.scan != nil {
-		t.Errorf("-scan %q, want -socket-only: the unit lets the command open nothing of the relay's database", given.scan)
+	database := strings.TrimSuffix(settingOf(t, strfry, "db ="), "/")
+	if given.scan != nil || !strings.Contains(unit, "\nInaccessiblePaths="+database+"\n") {
+		t.Errorf("-scan %q, want -socket-only, as the unit hides the relay's database, %s:\n%s", given.scan, database, unit)
 	}
 	if routes := files["tunnel/routes.json"]; !strings.Contains(routes, `"http://`+loopback(search.Port)+`"`) {
 		t.Errorf("the command listens on %s, where the tunnel doesn't reach it: %s", loopback(search.Port), routes)

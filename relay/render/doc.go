@@ -58,7 +58,8 @@
 // first, so the first route that matches a request is its module's. It names no account, tunnel or token, which are
 // the tunnel's own and its operator's.
 //
-// Every instance's files sit in one layout on its host, the render's own, with the instance's name in each path:
+// Every instance's files sit in one layout on its host, the render's own, with the instance's name in each path but
+// the last:
 //
 //   - /opt/relay/<name>/bin holds the programs, strfry and these packages' commands, which the build step puts there;
 //   - /opt/relay/<name> holds the files the render writes for the programs, such as strfry.conf, and the commands'
@@ -67,10 +68,10 @@
 //   - /etc/relay/<name> is the instance's folder as its operator keeps it: the instance file, as <name>.json, its
 //     profiles and their lists, and the catalogue in force, which the deploy step puts there, so each sits at
 //     /etc/relay/<name>/<its path in the instance>;
-//   - /etc/relay/secrets, the secrets' folder, holds the file of each of the instance's secrets, and nothing else of
-//     the instance's (ErrSecretsFolder);
 //   - /run/<name>-<module> is the runtime folder of a module that serves a socket, as the search relay, the blob server
-//     and the moderation worker do.
+//     and the moderation worker do;
+//   - /etc/relay/secrets, the secrets' folder, holds the files of every secret of every instance on the host, and
+//     nothing else (ErrSecretsFolder).
 //
 // Where each module keeps its state is the instance's to say: its data folder. The render takes one of plain names
 // joined by slashes alone (ErrDataFolderNotPlain), as systemd's units and tmpfiles.d's lines read it as written.
@@ -144,15 +145,15 @@
 //     to hide isn't there doesn't start, rather than start without that wall, and tmpfiles.d makes the runtime
 //     folders, rather than each unit (RuntimeDirectory=), so they're there before any service starts and stay when one
 //     stops. Both settings came with systemd 231.
-//   - It has a user namespace of its own (PrivateUsers=, systemd 232), so no other service, not even one of the same
-//     user, can trace it, read its memory or reach what it sees through /proc. Its unit refuses the calls that would
-//     too (SystemCallFilter=): a command's takes them out of the list of those the command may make, and strfry's
-//     refuses only them, as the rest of what strfry calls is strfry's own to say.
+//   - It has a user namespace of its own (PrivateUsers=, systemd 232), so none of the others, though one runs as the
+//     same user, can trace it, read its memory or reach what it sees through /proc. Its unit refuses the calls that
+//     would too (SystemCallFilter=): a command's takes them out of the list of those the command may make, and
+//     strfry's refuses only them, as the rest of what strfry calls is strfry's own to say.
 //   - It has process IDs of its own (PrivatePIDs=, systemd 257), so it can't signal another service, unless it writes
-//     the relay's database or the spool. Those tell their writers apart by process ID, the one by the byte of its lock
-//     file each process locks and the other by its temporary files' names, so each of their writers counts processes
-//     as the host does. That leaves the search relay, the gate and the push relay with their own. An older systemd
-//     logs that it doesn't know the setting, and starts the service without it (systemd.unit(5)).
+//     the relay's database or the spool. Those tell the processes that use them apart by process ID, the one by the
+//     byte of its lock file each process locks and the other by its temporary files' names, so each of those services
+//     counts processes as the host does. That leaves the search relay, the gate and the push relay with their own. An
+//     older systemd logs that it doesn't know the setting, and starts the service without it (systemd.unit(5)).
 //
 // systemd 249 has every other setting of the units. What the walls leave is what a user's services may do to each other
 // all the same: one can change or remove what another put in a folder both write in, and one with the host's process
@@ -172,7 +173,8 @@
 //     keys its profile names by their secrets; as bans, the relay's ban list; as drafts, the spool; as store,
 //     /opt/relay/<name>/bin/strfry with --config=/opt/relay/<name>/strfry.conf; as its relay's scan, the same with
 //     scan after them; and as control's socket, /run/<name>-moderation/staff.sock;
-//   - gate.json and push.json name nothing another module keeps, only what's in their own module's data folder.
+//   - gate.json and push.json name nothing another module keeps: only what's in their own module's data folder, and the
+//     push relay's keys, in the secrets' folder.
 //
 // Level: molecule.
 package render

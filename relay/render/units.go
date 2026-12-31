@@ -8,8 +8,8 @@ import (
 	"github.com/noidme-git/NamusKit/relay/instance"
 )
 
-// ErrNameNotAUser is an instance whose name can't name its services' users, which are the name, "-" and the
-// module's: a lower-case letter, then lower-case letters, digits, "_" and "-", and short enough that each user's name
+// ErrNameNotAUser is an instance whose name can't name its services' users, which are the name, "-" and "services", or
+// a module's: a lower-case letter, then lower-case letters, digits, "_" and "-", and short enough that each user's name
 // takes at most 31 characters, as systemd takes them.
 const ErrNameNotAUser Error = `render: the instance's name can't name its services' users: a lower-case letter, then ` +
 	`lower-case letters, digits, "_" and "-", 20 at most`
@@ -68,7 +68,7 @@ const sandboxSettings = `ReadWritePaths={{.Sandbox.Writes}}
 InaccessiblePaths={{.}}
 {{- end}}
 {{- end}}
-# Its user namespace is its own: no other service, of this user or another, can trace it or read its memory.
+# Its user namespace is its own: no other service of the instance's, even as this user, can trace it or read its memory.
 PrivateUsers=yes
 {{- if .Sandbox.OwnProcessIDs}}
 # Its process IDs are its own: it can't name another service's process, to signal it.

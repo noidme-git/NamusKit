@@ -28,7 +28,7 @@ InaccessiblePaths=/run/sample-search
 InaccessiblePaths=/run/sample-blob
 InaccessiblePaths=/run/sample-moderation
 InaccessiblePaths=/etc/relay/secrets
-# Its user namespace is its own: no other service, of this user or another, can trace it or read its memory.
+# Its user namespace is its own: no other service of the instance's, even as this user, can trace it or read its memory.
 PrivateUsers=yes
 NoNewPrivileges=yes
 CapabilityBoundingSet=
