@@ -57,19 +57,32 @@ func keyFile(t *testing.T, contents []byte, mode fs.FileMode) (config.Scope, str
 	return config.Scope{Secrets: map[string]string{"key": path}}, path
 }
 
-func TestLoadReadsAFileOnlyItsOwnerMayRead(t *testing.T) {
+// loaders are the two ways a key file is read: by its path (LoadFile), and as the secret an instance names (Load),
+// here one whose secrets name the file "key". Each reads the file alike.
+func loaders(t *testing.T) map[string]func(path string) (keyfile.Key, error) {
+	return map[string]func(path string) (keyfile.Key, error){
+		"LoadFile": keyfile.LoadFile,
+		"Load": func(path string) (keyfile.Key, error) {
+			return keyfile.Load(config.Scope{Secrets: map[string]string{"key": path}}, named(t, "key"))
+		},
+	}
+}
+
+func TestAFileOnlyItsOwnerMayReadIsLoaded(t *testing.T) {
 	for _, mode := range []fs.FileMode{0o600, 0o400} {
-		t.Run(fmt.Sprintf("%04o", mode), func(t *testing.T) {
-			secrets, _ := keyFile(t, key, mode)
-			got, err := keyfile.Load(secrets, named(t, "key"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(got.Bytes()) != string(key) {
-				t.Errorf("loaded %d bytes that aren't the file's %d, want them as they are", len(got.Bytes()),
-					len(key))
-			}
-		})
+		for name, load := range loaders(t) {
+			t.Run(fmt.Sprintf("%s %04o", name, mode), func(t *testing.T) {
+				_, path := keyFile(t, key, mode)
+				got, err := load(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if string(got.Bytes()) != string(key) {
+					t.Errorf("loaded %d bytes that aren't the file's %d, want them as they are", len(got.Bytes()),
+						len(key))
+				}
+			})
+		}
 	}
 }
 
@@ -85,10 +98,10 @@ func TestBytesIsACopy(t *testing.T) {
 	}
 }
 
-func TestLoadRefuses(t *testing.T) {
+func TestWhatIsntAKeyFileIsRefused(t *testing.T) {
 	tests := []struct {
 		name    string
-		make    func(t *testing.T) (config.Scope, config.Secret)
+		make    func(t *testing.T) string // the path of what's read
 		refusal error
 	}{
 		{"a file its group may read", modeOf(0o640), keyfile.ErrMode},
@@ -96,67 +109,74 @@ func TestLoadRefuses(t *testing.T) {
 		{"a file others may write", modeOf(0o602), keyfile.ErrMode},
 		{"a file its group may write", modeOf(0o620), keyfile.ErrMode},
 		{"a file its owner may run", modeOf(0o700), keyfile.ErrMode},
-		{"a link to a file anyone may read", func(t *testing.T) (config.Scope, config.Secret) {
+		{"a link to a file anyone may read", func(t *testing.T) string {
 			_, path := keyFile(t, key, 0o644)
 			link := filepath.Join(t.TempDir(), "link")
 			if err := os.Symlink(path, link); err != nil {
 				t.Fatal(err)
 			}
-			return config.Scope{Secrets: map[string]string{"key": link}}, named(t, "key")
+			return link
 		}, keyfile.ErrMode},
-		{"a pipe, which Load doesn't wait on", func(t *testing.T) (config.Scope, config.Secret) {
+		{"a pipe, which a load doesn't wait on", func(t *testing.T) string {
 			pipe := filepath.Join(t.TempDir(), "key")
 			if err := syscall.Mkfifo(pipe, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			return config.Scope{Secrets: map[string]string{"key": pipe}}, named(t, "key")
+			return pipe
 		}, keyfile.ErrNotFile},
-		{"a folder", func(t *testing.T) (config.Scope, config.Secret) {
+		{"a folder", func(t *testing.T) string {
 			folder := filepath.Join(t.TempDir(), "key")
 			if err := os.Mkdir(folder, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			return config.Scope{Secrets: map[string]string{"key": folder}}, named(t, "key")
+			return folder
 		}, keyfile.ErrNotFile},
-		{"an empty file", func(t *testing.T) (config.Scope, config.Secret) {
-			secrets, _ := keyFile(t, nil, 0o600)
-			return secrets, named(t, "key")
+		{"an empty file", func(t *testing.T) string {
+			_, path := keyFile(t, nil, 0o600)
+			return path
 		}, keyfile.ErrEmpty},
-		{"a file larger than a key file is", func(t *testing.T) (config.Scope, config.Secret) {
-			secrets, _ := keyFile(t, []byte(strings.Repeat(string(key), 64<<10/len(key)+1)), 0o600)
-			return secrets, named(t, "key")
+		{"a file larger than a key file is", func(t *testing.T) string {
+			_, path := keyFile(t, []byte(strings.Repeat(string(key), 64<<10/len(key)+1)), 0o600)
+			return path
 		}, keyfile.ErrSize},
-		{"a secret the instance doesn't name", func(t *testing.T) (config.Scope, config.Secret) {
-			secrets, _ := keyFile(t, key, 0o600)
-			return secrets, named(t, "other")
-		}, config.UnknownSecret},
-		{"a file that isn't there", func(t *testing.T) (config.Scope, config.Secret) {
-			secrets := config.Scope{Secrets: map[string]string{"key": filepath.Join(t.TempDir(), "key")}}
-			return secrets, named(t, "key")
+		{"a file that isn't there", func(t *testing.T) string {
+			return filepath.Join(t.TempDir(), "key")
 		}, fs.ErrNotExist},
 	}
 	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			secrets, secret := test.make(t)
-			got, err := keyfile.Load(secrets, secret)
-			if !errors.Is(err, test.refusal) {
-				t.Fatalf("got %v, want %v", err, test.refusal)
-			}
-			if len(got.Bytes()) != 0 {
-				t.Errorf("gave %d bytes with the refusal, want none", len(got.Bytes()))
-			}
-			if text := fmt.Sprintf("%v %+v %#v %s %q", err, err, err, err, err); leaks(text) {
-				t.Errorf("the refusal %q holds the key's bytes", text)
-			}
-		})
+		for name, load := range loaders(t) {
+			t.Run(name+" "+test.name, func(t *testing.T) {
+				got, err := load(test.make(t))
+				refused(t, got, err, test.refusal)
+			})
+		}
+	}
+	t.Run("Load a secret the instance doesn't name", func(t *testing.T) {
+		secrets, _ := keyFile(t, key, 0o600)
+		got, err := keyfile.Load(secrets, named(t, "other"))
+		refused(t, got, err, config.UnknownSecret)
+	})
+}
+
+// refused fails t unless a load gave refusal, no bytes, and an error that doesn't hold the key's.
+func refused(t *testing.T, got keyfile.Key, err, refusal error) {
+	t.Helper()
+	if !errors.Is(err, refusal) {
+		t.Fatalf("got %v, want %v", err, refusal)
+	}
+	if len(got.Bytes()) != 0 {
+		t.Errorf("gave %d bytes with the refusal, want none", len(got.Bytes()))
+	}
+	if text := fmt.Sprintf("%v %+v %#v %s %q", err, err, err, err, err); leaks(text) {
+		t.Errorf("the refusal %q holds the key's bytes", text)
 	}
 }
 
-// modeOf makes a key file with mode, and names it.
-func modeOf(mode fs.FileMode) func(t *testing.T) (config.Scope, config.Secret) {
-	return func(t *testing.T) (config.Scope, config.Secret) {
-		secrets, _ := keyFile(t, key, mode)
-		return secrets, named(t, "key")
+// modeOf makes a key file with mode, and gives its path.
+func modeOf(mode fs.FileMode) func(t *testing.T) string {
+	return func(t *testing.T) string {
+		_, path := keyFile(t, key, mode)
+		return path
 	}
 }
 
