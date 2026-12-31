@@ -18,27 +18,33 @@ import (
 // clientHeader is the header the tests' front gives each client's address in.
 const clientHeader = "x-client-address"
 
-// dialFrom opens a connection to the relay through a front, as a gate or a tunnel brings each client to the relay on
-// the host, which gives the relay address as the client's in the relay's client header. The client ends it when the
-// test ends.
+// dialFrom opens a connection to the relay at host, its address and port, through a front, as a gate or a tunnel
+// brings each client to the relay on the host, which gives the relay address as the client's in the relay's client
+// header. The client ends it when the test ends.
+func dialFrom(t *testing.T, host, address string) *ws.Conn {
+	t.Helper()
+	front := httptest.NewServer(&httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
+		r.SetURL(&url.URL{Scheme: "http", Host: host})
+		r.Out.Header.Set(clientHeader, address)
+	}})
+	t.Cleanup(front.Close)
+	conn, err := ws.Dial(t.Context(), "ws://"+front.Listener.Addr().String()+route,
+		ws.DialOptions{Options: ws.Options{MaxMessage: 1 << 20}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close(ws.NormalClosure, "", time.Now().Add(ws.DefaultCloseWait)) })
+	return conn
+}
+
+// dialFrom opens a connection to the live relay through a front that gives address as the client's, as dialFrom does.
 func (l *live) dialFrom(address string) *ws.Conn {
 	l.t.Helper()
 	relay, err := url.Parse(l.url)
 	if err != nil {
 		l.t.Fatal(err)
 	}
-	front := httptest.NewServer(&httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
-		r.SetURL(&url.URL{Scheme: "http", Host: relay.Host})
-		r.Out.Header.Set(clientHeader, address)
-	}})
-	l.t.Cleanup(front.Close)
-	conn, err := ws.Dial(l.t.Context(), "ws://"+front.Listener.Addr().String()+route,
-		ws.DialOptions{Options: ws.Options{MaxMessage: 1 << 20}})
-	if err != nil {
-		l.t.Fatal(err)
-	}
-	l.t.Cleanup(func() { _ = conn.Close(ws.NormalClosure, "", time.Now().Add(ws.DefaultCloseWait)) })
-	return conn
+	return dialFrom(l.t, relay.Host, address)
 }
 
 // askAll sends each message on conn, and checks the relay answers it with its replies.

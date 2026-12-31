@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -465,8 +467,9 @@ func TestTheCommandReadsACrowdedSecondWholeThroughItsScan(t *testing.T) {
 }
 
 // TestTheCommandLogsCountsAndNothingAClientSent: what the command writes holds what it served, as counts, once an
-// hour, and nothing a client sent: no word, place, key, tag, subscription or event's text of its messages, whether
-// the relay answered them or refused them.
+// hour, and nothing a client sent: not the address the client came from, nor its network or site; no word of a
+// query, place, key, tag, subscription or event of its messages, whether the relay answered them or refused them; and
+// no ID, signature, author, place or identifier of the events it searched.
 func TestTheCommandLogsCountsAndNothingAClientSent(t *testing.T) {
 	const (
 		word         = "zanzibarquux"
@@ -474,19 +477,22 @@ func TestTheCommandLogsCountsAndNothingAClientSent(t *testing.T) {
 		tag          = "quuxtag"
 		subscription = "subzanzibar"
 		content      = "quuxcontent"
+		client       = "2001:db8:5:6::7" // as the front gives it
 	)
 	key := strings.Repeat("e7", 32)
-	c := newCommand(t, newRawRelay(0), testEvents(t)...)
+	stored := testEvents(t)
+	c := newCommand(t, newRawRelay(0), stored...)
 	clock := waits{ManualClock: testkit.NewManualClock(start), set: make(chan time.Duration, 1024)}
 	r := c.start(c.args(), clock, nil)
 	clock.waitFor(t, time.Hour) // the counts' first hour has begun
-	conn := r.dial(t)
-	event := strings.Replace(string(testEvents(t)[0]), `"content":"`, `"content":"`+content+` `, 1)
+	conn := dialFrom(t, r.address, client)
+	event := strings.Replace(string(stored[0]), `"content":"`, `"content":"`+content+` `, 1)
+	queries := []string{word + ` near:` + cell, word, word + " quuxone quuxtwo quuxthree quuxfour"}
 	for _, message := range []string{
-		`["REQ","` + subscription + `",{"search":"` + word + ` near:` + cell + `","authors":["` + key + `"],` +
+		`["REQ","` + subscription + `",{"search":"` + queries[0] + `","authors":["` + key + `"],` +
 			`"#t":["` + tag + `"]}]`,
-		`["COUNT","` + subscription + `",{"search":"` + word + `"}]`,
-		`["REQ","` + subscription + `",{"search":"` + word + ` one two three four"}]`,
+		`["COUNT","` + subscription + `",{"search":"` + queries[1] + `"}]`,
+		`["REQ","` + subscription + `",{"search":"` + queries[2] + `"}]`,
 		`["EVENT",` + event + `]`,
 		`["AUTH","` + word + `"]`,
 	} {
@@ -502,11 +508,34 @@ func TestTheCommandLogsCountsAndNothingAClientSent(t *testing.T) {
 		t.Errorf("exited %d", code)
 	}
 	logged := r.stderr.String()
-	for _, sent := range []string{word, cell, key, tag, subscription, content} {
-		if strings.Contains(logged, sent) {
-			t.Errorf("the log holds %q, which a client sent:\n%s", sent, logged)
+	never := &testkit.Never{}
+	never.Address("the client's address", netip.MustParseAddr(client))
+	for index, query := range queries {
+		// The words a person typed, and the place near: names: near is the search's own word, which its counts name,
+		// as refused.search.near.
+		never.Text(fmt.Sprintf("query %d", index+1), strings.ReplaceAll(query, "near:", ""))
+	}
+	never.Cell("the place a query names", cell)
+	never.Key("the author a filter names", key)
+	never.Text("the tag a filter names", tag)
+	never.Text("the subscription", subscription)
+	sent := eventOf(t, []byte(event))
+	never.Event("the event the client sent", sent.ID, sent.Sig, sent.PubKey, sent.Tags, sent.Content)
+	for index, each := range stored {
+		e, name := eventOf(t, each), fmt.Sprintf("stored event %d", index+1)
+		never.Key(name+"'s ID", e.ID)
+		never.Key(name+"'s signature", e.Sig)
+		never.Key(name+"'s author", e.PubKey)
+		for _, tag := range e.Tags {
+			switch {
+			case len(tag) > 1 && tag[0] == "g":
+				never.Cell(name+"'s place", tag[1])
+			case len(tag) > 1 && tag[0] == "d":
+				never.Text(name+"'s identifier", tag[1])
+			}
 		}
 	}
+	never.Check(t, logged)
 	var line string
 	for each := range strings.Lines(logged) {
 		if strings.HasPrefix(each, "search-relay: counts seconds=3600 ") {
@@ -519,6 +548,16 @@ func TestTheCommandLogsCountsAndNothingAClientSent(t *testing.T) {
 			t.Errorf("the hour's counts hold no%s: %q", count, line)
 		}
 	}
+}
+
+// eventOf reads an event from its JSON.
+func eventOf(t *testing.T, data []byte) nostr.Event {
+	t.Helper()
+	var e nostr.Event
+	if err := json.Unmarshal(data, &e); err != nil {
+		t.Fatal(err)
+	}
+	return e
 }
 
 func TestTheCommandReadsARelayWithNoScanOverItsSocket(t *testing.T) {
