@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"strings"
 	"testing"
@@ -23,8 +24,11 @@ import (
 // counter's name and number, and nothing else (package counts).
 var countsLine = regexp.MustCompile(`^mod-worker seconds=[0-9]+( [a-z0-9._-]+=[0-9]+)+$`)
 
-// clientAddress is the address the tests' export requests come from, as the operator's proxy gives it.
-const clientAddress = "203.0.113.7"
+// The addresses the tests' export requests come from, as the operator's proxy gives each.
+const (
+	clientAddress  = "203.0.113.7"
+	clientAddress6 = "2001:db8:7::9"
+)
 
 // loggedRoute is the export route over the worker's own rights, taking each request's client address from the header
 // ask gives it in, and counting what it does in the worker's tally.
@@ -38,16 +42,26 @@ func loggedRoute(t *testing.T, r *running) http.Handler {
 	return route
 }
 
-// namesNone fails t for each line of logged that holds one of values.
-func namesNone(t *testing.T, logged, values []string) {
+// namesNoOne fails t for each line of logged that holds a value never holds, in any of the forms testkit.Never looks
+// for, or that holds the webhook's URL, the operator's, which a line may only name by what failed.
+func namesNoOne(t *testing.T, logged []string, never *testkit.Never, webhook string) {
 	t.Helper()
-	for _, line := range logged {
-		for _, value := range values {
-			if strings.Contains(line, value) {
-				t.Errorf("logged %q, which names %q", line, value)
-			}
-		}
+	text := strings.Join(logged, "\n")
+	never.Check(t, text)
+	if strings.Contains(text, webhook) {
+		t.Errorf("the log names the webhook's URL:\n%s", text)
 	}
+}
+
+// staffAndKeys are what every log test looks for: the member's identity, as their bridge names them, and the keys
+// of the operator, the report key and a person who asks for an export.
+func staffAndKeys(r *running, person string) *testkit.Never {
+	never := &testkit.Never{}
+	never.Text("the member", "7f3a")
+	never.Key("the operator's key", nostrtestKey(operatorSeed))
+	never.Key("the report key", r.reportKey)
+	never.Key("the person's key", person)
+	return never
 }
 
 // TestAWorkerAtItsWorkLogsItsCountsAlone: a worker at its work writes nothing to its log but its counts' line, an
@@ -64,7 +78,7 @@ func TestAWorkerAtItsWorkLogsItsCountsAlone(t *testing.T) {
 	r.start()
 	ctx := context.Background()
 	reporter := contracttest.NewMailbox("reporter", nil, r.clock.Now, wrap.Options{})
-	const reportID = "report-logged"
+	const reportID = "quokka-filed-71"
 	report, err := reporter.Wrap(ctx, itemReport(reportID), r.reportKey)
 	if err != nil {
 		t.Fatal(err)
@@ -99,9 +113,18 @@ func TestAWorkerAtItsWorkLogsItsCountsAlone(t *testing.T) {
 			t.Errorf("logged %q, which isn't the counts' line", line)
 		}
 	}
-	namesNone(t, logged, []string{reportID, ticket, draft.String(), report.ID, reporter.PublicKey(), seller,
-		"Asked me to pay", hex.EncodeToString(sum("photo")), "7f3a", clientAddress, h.server.URL,
-		person.PublicKey(), nostrtestKey(operatorSeed), r.reportKey})
+	never := staffAndKeys(r, person.PublicKey())
+	never.Text("the ticket", ticket)
+	never.Text("the draft's ticket", draft.String())
+	never.Key("the report's wrap", report.ID)
+	never.Key("the reporter", reporter.PublicKey())
+	never.Key("the seller", seller)
+	inner := itemReport(reportID)
+	never.Tags("the report's tags", inner.Tags)
+	never.Text("the report's words", inner.Content)
+	never.Key("the draft's hash", hex.EncodeToString(sum("photo")))
+	never.Address("the client's address", netip.MustParseAddr(clientAddress))
+	namesNoOne(t, logged, never, h.server.URL)
 }
 
 // TestAWorkersFailuresAreLoggedWithNoValue: what fails is logged in words of its own, which name the part that
@@ -138,7 +161,7 @@ func TestAWorkersFailuresAreLoggedWithNoValue(t *testing.T) {
 			answers.String(), err)
 	}
 	person := nostrtest.NewSigner("person")
-	if asked := ask(loggedRoute(t, r), http.MethodGet, "http://[::1]:7790"+rights.ExportPath, clientAddress,
+	if asked := ask(loggedRoute(t, r), http.MethodGet, "http://[::1]:7790"+rights.ExportPath, clientAddress6,
 		credentialFor(t, "person", "https://elsewhere.example/export", r.clock.Now()), ""); asked.StatusCode ==
 		http.StatusOK {
 		t.Fatal("the export route made an export for a credential signed for another route")
@@ -152,7 +175,12 @@ func TestAWorkersFailuresAreLoggedWithNoValue(t *testing.T) {
 	})
 	r.stop()
 
-	namesNone(t, r.log.all(), []string{draft, hex.EncodeToString(sum("photo")), "7f 3a", "7f3a", seller,
-		clientAddress, h.server.URL, "elsewhere.example", person.PublicKey(), nostrtestKey(operatorSeed),
-		r.reportKey})
+	never := staffAndKeys(r, person.PublicKey())
+	never.Text("the draft's ticket", draft)
+	never.Key("the draft's hash", hex.EncodeToString(sum("photo")))
+	never.Text("the identity no member has", "7f 3a")
+	never.Key("the seller", seller)
+	never.Address("the client's address", netip.MustParseAddr(clientAddress6))
+	never.Text("the route another credential names", "elsewhere.example")
+	namesNoOne(t, r.log.all(), never, h.server.URL)
 }
