@@ -42,8 +42,6 @@ func kitOnlyAreas() []kitOnlyArea {
 			"the module"},
 		{"push-passes", "its Go reader comes with the push relay, which reads its passes and lines, when that " +
 			"moves into the module; the module holds only the side that sends a push relay its requests"},
-		{"store-rules", "strfry applies these, keeping events and answering as NIP-01, NIP-09 and NIP-40 say; " +
-			"the strfry harness's untagged facts test reads them once it lands"},
 	}
 }
 
