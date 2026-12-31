@@ -33,19 +33,21 @@
 //
 // A run is a case's: its plan names the case's ticket. A case has one run at a time, so its plans never interleave:
 // Run refuses a plan for a case whose last plan hasn't finished (ErrBusy), until Resume finishes that one or it fails.
-// Runs of different cases are independent, and Resume runs them side by side, so one that waits doesn't hold up the
-// rest. A run may wait long, for a service that's down, so a program runs Resume beside the Runs of its new plans, as
-// the example does, never before them. The journal keeps every run, finished, failed or not: what a decision did
-// stays on record beside the case.
+// A plan is made from where its case stood, so Run also refuses, before any step, one whose move the case can't make
+// from where it stands by then (ErrStale), as when someone else decided it meanwhile: of two decisions made on a case
+// at once, one runs, the one the case journal records, and the other does nothing. Runs of different cases are
+// independent, and Resume runs them side by side, so one that waits doesn't hold up the rest. A run may wait long, for
+// a service that's down, so a program runs Resume beside the Runs of its new plans, as the example does, never before
+// them. The journal keeps every run, finished, failed or not: what a decision did stays on record beside the case.
 //
 // # Failures
 //
 // A target answers a failure that trying again can't mend with an error that wraps ErrFinal: an approval's event the
 // hold store no longer holds, as one that lapsed at its expiry or that a newer version replaced; a move the case's
-// states don't allow, as for a case closed meanwhile, or of a case the case journal doesn't have; an event strfry
-// can't take as one line, and a filter it won't delete by; and an eviction of one value too long for a control line.
-// An import whose events the relay's store still doesn't hold after Options.ImportTries tries fails so too, as when
-// the store holds an event's deletion. Such a failure ends the run there: the executor logs it, journals the step
+// states don't allow, as for a case closed while its plan ran, or of a case the case journal no longer has; an event
+// strfry can't take as one line, and a filter it won't delete by; and an eviction of one value too long for a control
+// line. An import whose events the relay's store still doesn't hold after Options.ImportTries tries fails so too, as
+// when the store holds an event's deletion. Such a failure ends the run there: the executor logs it, journals the step
 // failed, with its time, runs none of the steps after it, and Run, or Resume, returns the failure. The case may then
 // take another plan, as one that releases the events an approval couldn't import.
 //

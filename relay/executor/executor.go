@@ -31,6 +31,9 @@ const (
 	ErrNoTarget Error = "executor: a step whose target the executor wasn't given"
 	// ErrBusy is a plan for a case whose last plan hasn't finished: Resume finishes that one first.
 	ErrBusy Error = "executor: a plan for a case whose last plan hasn't finished"
+	// ErrStale is a plan whose move its case can't make from where it stands, as one made before another decision
+	// moved the case on. The error that wraps it wraps cases.NotAMove too.
+	ErrStale Error = "executor: a plan whose move its case can't make from where it stands"
 	// ErrDamaged is a journal record that isn't one the executor writes: a run that doesn't follow the one before
 	// it; a step started out of order or twice, or done or failed out of order or before it started; a step's record
 	// of a run that failed; a step's record without a time a record holds, or a plan's with one; a plan's record
@@ -190,11 +193,13 @@ func Open(o Options) (*Executor, error) {
 // can't mend, a target's error that wraps ErrFinal or an import's whose events the relay's store still doesn't hold
 // after Options.ImportTries tries, ends the run: Run journals the step failed, runs none of the steps after it, and
 // returns that failure, wrapping ErrFinal, so the case may take another plan. It returns nil once the last step is
-// done. It refuses, writing nothing, a plan plans.ParsePlan would refuse (strict.Errors), one with a step whose target
-// the executor wasn't given (a wrapped ErrNoTarget), and one for a case whose last plan hasn't finished (ErrBusy). It
-// returns ctx's error when ctx ends before the run finishes, as while it waits to run a step again; the journal's when
-// a record can't be written; and cases.BadTime when the clock gives a time a record can't hold, as one before 1970,
-// before the step it would date runs: then the run stays in the journal, unfinished, and Resume goes on with it.
+// done. It refuses, writing nothing, a plan plans.ParsePlan would refuse (strict.Errors); one with a step whose target
+// the executor wasn't given (a wrapped ErrNoTarget); one for a case whose last plan hasn't finished (ErrBusy); and one
+// that moves its case, when the case can't make that move from where it stands (a wrapped ErrStale), or the case
+// journal doesn't have it (casejournal.ErrNoCase). It returns ctx's error when ctx ends before the run finishes, as
+// while it waits to run a step again; the journal's when a record can't be written; and cases.BadTime when the clock
+// gives a time a record can't hold, as one before 1970, before the step it would date runs: then the run stays in the
+// journal, unfinished, and Resume goes on with it.
 func (e *Executor) Run(ctx context.Context, plan plans.Plan) error {
 	return e.run(ctx, plan, "")
 }
@@ -260,7 +265,8 @@ func (e *Executor) Close() error {
 }
 
 // start journals plan as a new run, by by, a member of staff, or "" for the executor's own, claimed for the caller.
-// It refuses a plan for a case with a run that hasn't finished.
+// It refuses a plan for a case with a run that hasn't finished, then one whose move its case can't make: a case's
+// runs start one at a time here, so of two decisions made from where a case stood, only the first runs.
 func (e *Executor) start(plan plans.Plan, by casejournal.Actor) (*run, error) {
 	e.lock.Lock()
 	defer e.lock.Unlock()
@@ -268,6 +274,9 @@ func (e *Executor) start(plan plans.Plan, by casejournal.Actor) (*run, error) {
 		if r.plan.Ticket == plan.Ticket {
 			return nil, ErrBusy
 		}
+	}
+	if err := e.targets.canMove(plan); err != nil {
+		return nil, err
 	}
 	rec := record{Run: e.book.last + 1, Plan: &plan}
 	if by != "" {

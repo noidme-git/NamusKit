@@ -98,6 +98,14 @@ func acknowledged(t *testing.T, store *casejournal.Store, c cases.Case) cases.Ti
 	return file.Number
 }
 
+// appealed moves the decided case numbered n back to reviewing, as an appeal does, so a plan may decide it again.
+func appealed(t *testing.T, store *casejournal.Store, n cases.TicketNumber) {
+	t.Helper()
+	if _, err := store.Apply(n, casejournal.Move(cases.Reviewing), "staff:moderator-1"); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+}
+
 // states are the states a case's trail has passed through, in order.
 func states(t *testing.T, store *casejournal.Store, n cases.TicketNumber) []cases.State {
 	t.Helper()

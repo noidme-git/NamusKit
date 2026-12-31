@@ -136,6 +136,23 @@ func (t Targets) check(steps []plans.Step) error {
 	return nil
 }
 
+// canMove refuses plan when it ends with a move its case can't make from where it stands (ErrStale), or the case
+// journal doesn't have its case (casejournal.ErrNoCase). A plan that moves nothing runs wherever its case stands.
+func (t Targets) canMove(plan plans.Plan) error {
+	last := plan.Steps[len(plan.Steps)-1]
+	if last.Kind != plans.KindMove {
+		return nil
+	}
+	file, err := t.fileOf(plan)
+	if err != nil {
+		return err
+	}
+	if !cases.CanMove(file.Case.State(), last.To) {
+		return fmt.Errorf("%w: %w", ErrStale, cases.NotAMove)
+	}
+	return nil
+}
+
 // has reports whether the targets give what step acts on: for a delete-blobs step, the blob server for the blobs it
 // names and the record of owners for the keys.
 func (t Targets) has(step plans.Step) bool {
@@ -341,22 +358,31 @@ func halve(e contract.Eviction) (first, second contract.Eviction, split bool) {
 // before, and isn't moved again. A case the journal doesn't have (casejournal.ErrNoCase), and a move the case's
 // states don't allow from where it stands, as when it was closed meanwhile (cases.NotAMove), fail for good.
 func (t Targets) move(plan plans.Plan, to cases.State, by casejournal.Actor) error {
-	number, err := cases.ParseTicketNumber(plan.Ticket)
+	file, err := t.fileOf(plan)
 	if err != nil {
-		return err
-	}
-	file, found := t.Cases.Get(number)
-	if !found {
-		return final(casejournal.ErrNoCase)
+		return final(err)
 	}
 	if file.Case.State() == to {
 		return nil
 	}
-	_, err = t.Cases.Apply(number, casejournal.Move(to), by)
+	_, err = t.Cases.Apply(file.Number, casejournal.Move(to), by)
 	if errors.Is(err, cases.NotAMove) || errors.Is(err, casejournal.ErrNoCase) {
 		return final(err)
 	}
 	return err
+}
+
+// fileOf is the file of plan's case in the case journal, or casejournal.ErrNoCase when it doesn't have the case.
+func (t Targets) fileOf(plan plans.Plan) (casejournal.CaseFile, error) {
+	number, err := cases.ParseTicketNumber(plan.Ticket)
+	if err != nil {
+		return casejournal.CaseFile{}, err
+	}
+	file, found := t.Cases.Get(number)
+	if !found {
+		return casejournal.CaseFile{}, casejournal.ErrNoCase
+	}
+	return file, nil
 }
 
 // isRunnerKind reports whether the executor gives steps of kind to a Runner: seal, forget, label, unlabel,
