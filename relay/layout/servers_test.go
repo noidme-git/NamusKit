@@ -10,22 +10,27 @@ import (
 	"testing"
 )
 
-// The server rule. Every HTTP server a package's non-test files make is an http.Server literal that bounds what one
-// client may hold of it: the time to send a request's header (ReadHeaderTimeout) and the whole request
-// (ReadTimeout), the time to take its answer (WriteTimeout), the time an idle connection stays open (IdleTimeout),
-// the bytes of a request's header (MaxHeaderBytes), and the bytes of its body, as its Handler is
-// http.MaxBytesHandler's, so no route the server answers reads more, whatever that route bounds of its own. A bound
-// set to the literal 0 bounds nothing. A server that can't show its bounds is refused too: those net/http's own
-// functions serve on (ListenAndServe, ListenAndServeTLS, Serve and ServeTLS), one new makes, and one declared
-// without a value. So is net/http imported with a dot, which hides its servers from the rule. Tests serve as they
-// like.
+// The server rule. Package httpserver alone makes an HTTP server: it refuses a bound of zero, and counts its error
+// log, so every server of the relay's services keeps its bounds. Every HTTP server a package's non-test files make is
+// an http.Server literal, in httpserver, that bounds what one client may hold of it: the time to send a request's
+// header (ReadHeaderTimeout) and the whole request (ReadTimeout), the time to take its answer (WriteTimeout), the time
+// an idle connection stays open (IdleTimeout), the bytes of a request's header (MaxHeaderBytes), and the bytes of its
+// body, as its Handler is http.MaxBytesHandler's, so no route the server answers reads more, whatever that route
+// bounds of its own. A bound set to the literal 0 bounds nothing. A server that can't show its bounds is refused too:
+// those net/http's own functions serve on (ListenAndServe, ListenAndServeTLS, Serve and ServeTLS), one new makes, and
+// one declared without a value. So is net/http imported with a dot, which hides its servers from the rule. Tests
+// serve as they like.
 
-// The rules an HTTP server can break, as its problems name them.
+// The rules an HTTP server can break, as their problems name them.
 const (
 	ruleServerBound     = "an HTTP server without a bound"
 	ruleServerBody      = "an HTTP server without a body limit"
 	ruleServerUnbounded = "an HTTP server that can't show its bounds"
+	ruleServerOwner     = "an HTTP server outside httpserver"
 )
+
+// serverOwner is the folder of the one package that makes HTTP servers.
+const serverOwner = "httpserver"
 
 // serverBounds lists the fields of an http.Server that every server literal sets, each to something other than 0.
 func serverBounds() []string {
@@ -106,6 +111,7 @@ func serverLiteralProblems(read tree, literal *ast.CompositeLit, names []string)
 func serverProblems(read tree) []problem {
 	var problems []problem
 	for _, p := range read.packages {
+		owns := p.dir == serverOwner
 		for _, f := range p.files {
 			if f.test {
 				continue
@@ -118,9 +124,13 @@ func serverProblems(read tree) []problem {
 			ast.Inspect(f.syntax, func(node ast.Node) bool {
 				switch n := node.(type) {
 				case *ast.CompositeLit:
-					if selected(n.Type, names) == "Server" {
-						problems = append(problems, serverLiteralProblems(read, n, names)...)
+					if selected(n.Type, names) != "Server" {
+						break
 					}
+					if !owns {
+						problems = append(problems, problem{read.position(n.Pos()), ruleServerOwner, "net/http.Server"})
+					}
+					problems = append(problems, serverLiteralProblems(read, n, names)...)
 				case *ast.CallExpr:
 					if called := selected(n.Fun, names); slices.Contains(serverlessServing(), called) {
 						problems = append(problems, problem{read.position(n.Pos()), ruleServerUnbounded,
@@ -166,6 +176,10 @@ func TestServerRules(t *testing.T) {
 			[]problem{{"zero/zero.go:13", ruleServerBody, "Handler"}},
 			bounds("renamed/renamed.go:14", "IdleTimeout"),
 			[]problem{
+				{"open/open.go:10", ruleServerOwner, "net/http.Server"},
+				{"zero/zero.go:13", ruleServerOwner, "net/http.Server"},
+				{"renamed/renamed.go:14", ruleServerOwner, "net/http.Server"},
+				{"elsewhere/elsewhere.go:13", ruleServerOwner, "net/http.Server"},
 				{"renamed/renamed.go:14", ruleServerBody, "Handler"},
 				{"renamed/renamed.go:25", ruleServerUnbounded, "net/http.ListenAndServe"},
 				{"helpers/helpers.go:12", ruleServerUnbounded, "var plain net/http.Server"},
@@ -197,8 +211,8 @@ func TestServers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(read.packages, func(p goPackage) bool { return p.dir == "layout" }) {
-		t.Fatalf("read no layout package from %s", moduleRoot)
+	if !slices.ContainsFunc(read.packages, func(p goPackage) bool { return p.dir == serverOwner }) {
+		t.Fatalf("read no %s package from %s", serverOwner, moduleRoot)
 	}
 	for _, p := range serverProblems(read) {
 		t.Error(p)

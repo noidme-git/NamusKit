@@ -44,10 +44,11 @@ below. The layout tests check this on every run.
   shaped like a key. Only `keyfile` reads a secret's file, refusing one that others may read, and only it keeps the
   file's path: the layout tests refuse any other package that uses the path `SecretPath` gives, or reads the paths a
   `Secrets` map holds outside `config` and `instance`, which declare and carry them.
-- **Bounded servers.** Every HTTP server is an `http.Server` literal that sets its header, read, write and idle
-  timeouts and its header's size, and limits a request's body with `http.MaxBytesHandler`, whatever each route
-  bounds of its own. The layout tests check each server, and refuse net/http's own `ListenAndServe` and `Serve`,
-  which bound nothing.
+- **Bounded servers.** Only `httpserver` makes an HTTP server: its `http.Server` literal sets the header, read, write
+  and idle timeouts and the header's size, and limits a request's body with `http.MaxBytesHandler`, whatever each
+  route bounds of its own. It refuses a bound of zero, which net/http reads as none, and counts its error log, whose
+  lines name clients' addresses, rather than writing it. The layout tests refuse a server any other package makes,
+  check each server's bounds, and refuse net/http's own `ListenAndServe` and `Serve`, which bound nothing.
 - **Bounded state.** A map grows with what goes into it, so every map an organism keeps in a struct's field says
   what bounds it in a note that starts `Bound:`: `fixed` for a set its configuration or its code gives as it starts,
   or else the bound and the test that shows it kept, the map evicting or its owner refusing past it. The layout

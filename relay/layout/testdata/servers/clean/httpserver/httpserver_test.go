@@ -1,4 +1,4 @@
-package service
+package httpserver
 
 import (
 	"net/http"

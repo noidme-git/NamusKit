@@ -1,7 +1,6 @@
-// Package renamed imports net/http by another name, and serves within every bound.
-//
-// Level: organism.
-package renamed
+package httpserver
+
+// This file imports net/http by another name, and serves within every bound.
 
 import (
 	"time"
@@ -9,8 +8,8 @@ import (
 	web "net/http"
 )
 
-// newServer makes the server that answers with handler.
-func newServer(handler web.Handler, limit int64) *web.Server {
+// newRenamedServer makes the server that answers with handler.
+func newRenamedServer(handler web.Handler, limit int64) *web.Server {
 	return &web.Server{
 		ReadHeaderTimeout: time.Second,
 		ReadTimeout:       time.Minute,

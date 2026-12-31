@@ -1,7 +1,7 @@
-// Package service serves HTTP within every bound.
+// Package httpserver serves HTTP within every bound: the one package that makes a server.
 //
 // Level: organism.
-package service
+package httpserver
 
 import (
 	"net/http"
