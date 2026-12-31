@@ -17,7 +17,8 @@ import (
 
 // The problems that stop a client, beside AnswerTooLong. Each says what's wrong with the session, never with what.
 const (
-	// NotAnAnswer is a line from the worker that isn't an answer the protocol gives to the request it answers.
+	// NotAnAnswer is a line from the worker that isn't an answer the protocol gives to the request it answers, one
+	// that gives another case, or another piece of evidence, than the request asks for among them.
 	NotAnAnswer strict.Problem = "not an answer the staff channel gives"
 	// NoAnswer is a session that ended, or broke, before the worker's answer came whole.
 	NoAnswer strict.Problem = "the session ended before the worker answered"
@@ -35,10 +36,10 @@ func (r Refusal) Error() string {
 // Client is a member's end of a session. Each request it's asked to send, it checks with the protocol's own rules,
 // signs with the member's key, and writes as one line; then it reads the worker's answer. A request the protocol
 // refuses, the client refuses itself, in the protocol's words, and signs and sends nothing; one the worker refuses
-// comes back as a Refusal, and the session goes on. A line from the worker that isn't an answer the protocol gives,
-// one longer than MostAnswer, or a session that ends before its answer, stops the client: it sends nothing more, and
-// each later request comes back with that problem. Its requests go one at a time, in the order they're asked for;
-// several goroutines may share a client.
+// comes back as a Refusal, and the session goes on. A line from the worker that isn't an answer the protocol gives to
+// the request, one longer than MostAnswer, or a session that ends before its answer, stops the client: it sends nothing
+// more, and each later request comes back with that problem. Its requests go one at a time, in the order they're asked
+// for; several goroutines may share a client.
 type Client struct {
 	signer nostr.Signer
 	now    func() time.Time
@@ -184,7 +185,7 @@ func (c *Client) ask(ctx context.Context, w wireRequest) (answer, error) {
 		c.stopped = fmt.Errorf("%w: %w", NoAnswer, err)
 		return answer{}, c.stopped
 	}
-	a, err := c.read(*w.Op)
+	a, err := c.read(w)
 	if err != nil {
 		c.stopped = err
 		return answer{}, err
@@ -195,9 +196,9 @@ func (c *Client) ask(ctx context.Context, w wireRequest) (answer, error) {
 	return a, nil
 }
 
-// read reads the answer to a request for op: one line, at most MostAnswer bytes before its newline, that's an
-// answer the protocol gives to op. It reads no further than just past an answer too long.
-func (c *Client) read(op Op) (answer, error) {
+// read reads the answer to the request w gives: one line, at most MostAnswer bytes before its newline, that's an
+// answer the protocol gives to w. It reads no further than just past an answer too long.
+func (c *Client) read(w wireRequest) (answer, error) {
 	var line []byte
 	for {
 		chunk, err := c.answers.ReadSlice('\n')
@@ -214,22 +215,44 @@ func (c *Client) read(op Op) (answer, error) {
 			return answer{}, fmt.Errorf("%w: %w", NoAnswer, err)
 		}
 		var a answer
-		if err := strict.Decode(line[:len(line)-1], &a); err != nil || !a.fits(op) {
+		if err := strict.Decode(line[:len(line)-1], &a); err != nil || !a.fits(w) {
 			return answer{}, NotAnAnswer
 		}
 		return a, nil
 	}
 }
 
-// fits reports whether a is an answer the protocol gives to a request for op: of its version, and done, with what
-// op gives back and nothing else, or refused, in words, with nothing else.
-func (a answer) fits(op Op) bool {
-	if a.V != Version {
+// fits reports whether a is an answer the protocol gives to the request w gives: of its version, and refused, in
+// words, with nothing else, or done, with what w's op gives back and nothing else: a queue no longer than MostQueued,
+// with more only once it's that long; the case w asks for by its ticket; a vanishing's ticket; or the evidence w asks
+// for by its reference.
+func (a answer) fits(w wireRequest) bool {
+	if a.V != Version || a.OK != (a.Error == "") {
 		return false
 	}
-	if !a.OK {
-		return a.Error != "" && a.Queue == nil && !a.More && a.Case == nil && a.Ticket == nil && a.Evidence == nil
+	if a.OK {
+		switch *w.Op {
+		case OpQueue:
+			if len(a.Queue) > MostQueued || a.More && len(a.Queue) < MostQueued {
+				return false
+			}
+			a.Queue, a.More = nil, false
+		case OpShow:
+			if a.Case == nil || a.Case.Ticket != *w.Ticket {
+				return false
+			}
+			a.Case = nil
+		case OpVanish:
+			if a.Ticket == nil {
+				return false
+			}
+			a.Ticket = nil
+		case OpEvidence:
+			if a.Evidence == nil || a.Evidence.Ref != *w.Ref {
+				return false
+			}
+			a.Evidence = nil
+		}
 	}
-	return a.Error == "" && (op == OpQueue || a.Queue == nil && !a.More) && (op == OpShow) == (a.Case != nil) &&
-		(op == OpVanish) == (a.Ticket != nil) && (op == OpEvidence) == (a.Evidence != nil)
+	return a.Queue == nil && !a.More && a.Case == nil && a.Ticket == nil && a.Evidence == nil
 }

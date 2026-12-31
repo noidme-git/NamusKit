@@ -75,7 +75,8 @@
 // and counts what its desk does, never a value.
 //
 // A Client is the member's end: it checks each request with the protocol's own rules, signs it with the member's key
-// (a nostr.Signer, such as a seal.KeyHolder their machine holds), sends it, and reads its answer strictly. A request
+// (a nostr.Signer, such as a seal.KeyHolder their machine holds), sends it, and reads its answer strictly, and only as
+// that request's: an answer that gives another case or piece of evidence than the one asked for stops it. A request
 // the protocol refuses it never signs or sends, and a refusal comes back in the worker's words, as a Refusal.
 //
 // Level: molecule.

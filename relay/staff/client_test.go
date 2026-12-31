@@ -3,6 +3,7 @@ package staff_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"reflect"
 	"strings"
@@ -254,6 +255,51 @@ func TestASessionThatBreaksStopsTheClient(t *testing.T) {
 			}
 			if sent.Len() != sentFirst {
 				t.Errorf("sent %q after the session broke, want nothing more", sent.String()[sentFirst:])
+			}
+		})
+	}
+}
+
+// TestAnAnswerToAnotherRequestStopsTheClient: an answer that's one the protocol gives, but not to the request the
+// client sent, stops it as any other line would: another case than the one asked for, or another piece of evidence, so
+// a member never decides one case by what another holds; and a queue longer than the protocol gives, or one that says
+// there are more cases while it could hold them.
+func TestAnAnswerToAnotherRequestStopsTheClient(t *testing.T) {
+	queue := func(length int, more bool) string {
+		one := `{"ticket":"` + number.String() + `","kind":"report","state":"held","opened":1800000000}`
+		return fmt.Sprintf(`{"v":1,"ok":true,"queue":[%s],"more":%t}`,
+			strings.TrimSuffix(strings.Repeat(one+",", length), ","), more)
+	}
+	show := func(c *staff.Client) error { _, err := c.Show(t.Context(), number); return err }
+	evidence := func(c *staff.Client) error { _, err := c.Evidence(t.Context(), number, "ref-1"); return err }
+	cases := func(c *staff.Client) error { _, _, err := c.Queue(t.Context(), staff.Query{}); return err }
+	tests := []struct {
+		name   string
+		ask    func(*staff.Client) error
+		answer string
+		isIts  bool // whether it's an answer to the request
+	}{
+		{"the case asked for", show, `{"v":1,"ok":true,"case":{"ticket":"{ticket}","kind":"report","trail":[]}}`, true},
+		{"another case", show, `{"v":1,"ok":true,"case":{"ticket":"{vanished}","kind":"report","trail":[]}}`, false},
+		{"the evidence asked for", evidence, `{"v":1,"ok":true,"evidence":{"ref":"ref-1","material":"eA=="}}`, true},
+		{"another piece of evidence", evidence, `{"v":1,"ok":true,"evidence":{"ref":"ref-2","material":"eA=="}}`, false},
+		{"the most cases a queue gives, and more", cases, queue(staff.MostQueued, true), true},
+		{"a case more than the most", cases, queue(staff.MostQueued+1, true), false},
+		{"more cases, with fewer than the most", cases, queue(staff.MostQueued-1, true), false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			client := staff.NewClient(strings.NewReader(filled(test.answer)+"\n"+`{"v":1,"ok":true}`+"\n"), io.Discard,
+				sealtest.NewHolder(memberSeed), now)
+			want := error(nil)
+			if !test.isIts {
+				want = staff.NotAnAnswer
+			}
+			if err := test.ask(client); err != want {
+				t.Errorf("got %v, want %v", err, want)
+			}
+			if err := client.Approve(t.Context(), number); err != want {
+				t.Errorf("the next request: got %v, want %v", err, want)
 			}
 		})
 	}
