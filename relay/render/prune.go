@@ -78,7 +78,7 @@ func prunes(where layout, relay instance.Module) []File {
 		return nil
 	}
 	values := pruneValues{Instance: where.name, After: where.unit(instance.Relay), User: where.user(instance.Relay),
-		Writes: where.data(instance.Relay)}
+		Writes: relay.Data}
 	for _, prune := range relay.Retention.Events {
 		values.Prunes = append(values.Prunes, strfryCommand(where)+" delete --age="+
 			strconv.FormatInt(int64(time.Duration(prune.After)/time.Second), 10)+" '--filter="+kindsFilter(prune.Kinds)+"'")

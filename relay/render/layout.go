@@ -3,7 +3,8 @@ package render
 import "github.com/noidme-git/NamusKit/relay/instance"
 
 // layout is where an instance's files sit on its host: the render's own, the same for every instance but for its
-// name, which instance.Parse keeps to letters, digits, ".", "_" and "-", so it can't climb out of a folder.
+// name, which instance.Parse keeps to letters, digits, ".", "_" and "-", so it can't climb out of a folder. Where a
+// module keeps its state is the instance's to say, in each module's data folder.
 type layout struct {
 	name string
 }
@@ -38,11 +39,6 @@ func (l layout) profile(path string) string {
 	return "/etc/relay/" + l.name + "/" + path
 }
 
-// data is the folder module keeps its data in.
-func (l layout) data(module instance.ModuleKind) string {
-	return "/var/lib/" + l.name + "/" + string(module)
-}
-
 // user is the user module's service runs as, which owns its data folder.
 func (l layout) user(module instance.ModuleKind) string {
 	return l.name + "-" + string(module)
@@ -74,9 +70,9 @@ func (l layout) commandConfig(module instance.ModuleKind) string {
 	return l.release() + "/" + string(module) + ".json"
 }
 
-// database is the folder the relay keeps its database in, in its data folder.
-func (l layout) database() string {
-	return l.data(instance.Relay) + "/db"
+// database is the folder the relay keeps its database in, in the data folder the instance names for it.
+func database(relay instance.Module) string {
+	return relay.Data + "/db"
 }
 
 // loopback is the address each module listens on: the host's IPv6 loopback, so only the host reaches a module, the

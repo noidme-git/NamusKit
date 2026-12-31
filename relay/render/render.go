@@ -2,9 +2,12 @@ package render
 
 import (
 	"cmp"
+	"fmt"
 	"io/fs"
 	"slices"
+	"strings"
 
+	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/instance"
 )
 
@@ -38,13 +41,23 @@ func (e Error) Error() string {
 // plugin.
 const ErrPolicyWithoutRelay Error = "render: the instance runs a write policy and no relay to run it"
 
+// ErrDataFolderNotPlain is a module's data folder that isn't plain names joined by slashes under the root, each as
+// config.IsName takes one. The render writes a data folder in systemd's units and tmpfiles.d's lines, which read a
+// space as a path's end and "%" as a specifier of their own, so a folder holding either would name another folder.
+const ErrDataFolderNotPlain Error = "render: a data folder that isn't plain names joined by slashes, as systemd's " +
+	"units and tmpfiles.d's lines take one"
+
 // Render renders the files that run in on its host, reading the profiles it names from folder, the folder of in's
 // file, by their paths in in. It gives them sorted by path, and gives the same files, byte for byte, each time it
-// renders an instance from the same profiles, whatever order the instance lists its sets in. It refuses an instance
-// that runs a write policy and no relay; one whose name can't name its services' users (ErrNameNotAUser); and a
-// profile it can't read: one folder doesn't hold, or one its package refuses, with that package's error, naming the
-// profile's path in the instance.
+// renders an instance from the same profiles, whatever order the instance lists its sets in. Each module keeps its
+// state in the data folder the instance names for it. It refuses an instance that runs a write policy and no relay;
+// one whose name can't name its services' users (ErrNameNotAUser); a data folder that systemd's files would read as
+// another (ErrDataFolderNotPlain); and a profile it can't read: one folder doesn't hold, or one its package refuses,
+// with that package's error, naming the profile's path in the instance.
 func Render(in instance.Instance, folder fs.FS) ([]File, error) {
+	if err := checkDataFolders(in); err != nil {
+		return nil, err
+	}
 	in = inOrder(in)
 	running := modulesOf(in)
 	if running.has(instance.Policy) && !running.has(instance.Relay) {
@@ -93,6 +106,17 @@ func modulesOf(in instance.Instance) modules {
 		running[module.Module] = module
 	}
 	return running
+}
+
+// checkDataFolders refuses, with ErrDataFolderNotPlain at its path in the instance file, a module's data folder that
+// isn't plain names joined by slashes under the root. instance.Parse took it absolute and clean already.
+func checkDataFolders(in instance.Instance) error {
+	for index, module := range in.Modules {
+		if !config.IsRelativePath(strings.TrimPrefix(module.Data, "/")) {
+			return fmt.Errorf("%w: $.modules[%d].data", ErrDataFolderNotPlain, index)
+		}
+	}
+	return nil
 }
 
 // has reports whether the instance runs module.

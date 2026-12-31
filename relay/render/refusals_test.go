@@ -14,7 +14,7 @@ import (
 )
 
 // gateOn is a gate module whose profile is gate.json.
-const gateOn = `,{"module":"gate","port":7778,"profile":"gate.json"}`
+const gateOn = `,{"module":"gate","data":"/var/lib/mini/gate","port":7778,"profile":"gate.json"}`
 
 func TestRenderRefuses(t *testing.T) {
 	tests := []struct {
@@ -25,8 +25,15 @@ func TestRenderRefuses(t *testing.T) {
 		refusal  *strict.Error // a refusal it holds, at its path in the profile, when it holds one
 		names    string        // what its words name
 	}{
-		{name: "a policy with no relay to run it", modules: `{"module":"policy","profile":"policy.json"}`,
+		{name: "a policy with no relay to run it",
+			modules:  `{"module":"policy","data":"/var/lib/mini/policy","profile":"policy.json"}`,
 			profiles: map[string]string{"policy.json": policyOf(acceptOneAndSeven)}, is: render.ErrPolicyWithoutRelay},
+		{name: "a data folder with a space, which systemd and tmpfiles.d read as the end of a path",
+			modules: `{"module":"relay","data":"/var/lib/mini/a relay","port":7777}`, is: render.ErrDataFolderNotPlain,
+			names: "$.modules[0].data"},
+		{name: "a data folder with a specifier, which systemd and tmpfiles.d read as another folder",
+			modules: relayOnly + `,{"module":"gate","data":"/var/lib/mini/%h","port":7778,"profile":"gate.json"}`,
+			is:      render.ErrDataFolderNotPlain, names: "$.modules[1].data"},
 		{name: "a profile the folder doesn't hold", modules: relayOnly + gateOn, is: fs.ErrNotExist,
 			names: "gate.json"},
 		{name: "a gate profile its package refuses", modules: relayOnly + gateOn,

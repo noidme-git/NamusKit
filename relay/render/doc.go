@@ -60,8 +60,12 @@
 //     configurations;
 //   - /etc/systemd/system, /etc/sysusers.d and /etc/tmpfiles.d hold the units, the users and the data folders;
 //   - /etc/relay/<name> is the instance's folder as its operator keeps it: the instance file, its profiles and their
-//     lists, which the deploy step puts there, so a profile sits at /etc/relay/<name>/<its path in the instance>;
-//   - /var/lib/<name>/<module> is each module's data folder; the relay keeps its database in its db folder.
+//     lists, which the deploy step puts there, so a profile sits at /etc/relay/<name>/<its path in the instance>.
+//
+// Where each module keeps its state is the instance's to say: its data folder, which the render makes for the
+// module's user alone (the write policy's for the relay's user, as strfry runs it) and lets the module's service
+// write; the relay keeps its database in its db folder. The render takes a data folder of plain names joined by
+// slashes alone (ErrDataFolderNotPlain), as systemd's units and tmpfiles.d's lines read it as written.
 //
 // The relay keeps no less than its profiles publish, and refuses nothing its write policy takes. So its caps on a read
 // are the gate's budget's (the most events a filter is served, subscriptions a connection holds and filters a request

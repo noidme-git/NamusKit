@@ -149,12 +149,12 @@ func units(where layout, in instance.Instance, running modules) []File {
 			continue
 		}
 		values := unitValues{Instance: where.name, Title: run.title, After: "network-online.target",
-			User: where.user(module.Module), Writes: where.data(module.Module), Command: run.command,
+			User: where.user(module.Module), Writes: module.Data, Command: run.command,
 			OpenFiles: defaultOpenFiles, Port: int64(module.Port)}
 		if module.Module == instance.Relay {
 			values.ExecStart = strfryCommand(where) + " relay"
 			if running.has(instance.Policy) {
-				values.Writes += " " + where.data(instance.Policy)
+				values.Writes += " " + running[instance.Policy].Data
 			}
 		} else {
 			values.ExecStart = where.program(run.program) + " -config " + where.commandConfig(module.Module)
@@ -225,12 +225,12 @@ func dataFolders(where layout, in instance.Instance) File {
 	for _, module := range in.Modules {
 		switch module.Module {
 		case instance.Relay:
-			folder(where.data(instance.Relay), instance.Relay)
-			folder(where.database(), instance.Relay)
+			folder(module.Data, instance.Relay)
+			folder(database(module), instance.Relay)
 		case instance.Policy:
-			folder(where.data(instance.Policy), instance.Relay)
+			folder(module.Data, instance.Relay)
 		default:
-			folder(where.data(module.Module), module.Module)
+			folder(module.Data, module.Module)
 		}
 	}
 	return File{Path: onHost("/etc/tmpfiles.d/" + where.name + ".conf"), Mode: readable, Data: []byte(out.String())}

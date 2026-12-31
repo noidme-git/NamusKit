@@ -64,8 +64,8 @@ func miniFolder(modules string, profiles map[string]string) fstest.MapFS {
 
 // The modules and profiles the strfry.conf tests compose.
 const (
-	relayOnly         = `{"module":"relay","port":7777}`
-	relayWithPolicy   = relayOnly + `,{"module":"policy","profile":"policy.json"}`
+	relayOnly         = `{"module":"relay","data":"/var/lib/mini/relay","port":7777}`
+	relayWithPolicy   = relayOnly + `,{"module":"policy","data":"/var/lib/mini/policy","profile":"policy.json"}`
 	acceptOneAndSeven = `{"rule":"kinds","options":{"accept":[1,7]}}`
 )
 
@@ -149,7 +149,7 @@ func TestStrfryConfReadsClientsAddressesFromTheHeaderTheInstanceNames(t *testing
 		{"a front that gives no client's address: none, so strfry sees each client at the loopback", relayOnly,
 			`realIpHeader = ""`},
 		{"the header the front gives each client's address in",
-			`{"module":"relay","port":7777,"clientAddressHeader":"x-client-address"}`,
+			`{"module":"relay","data":"/var/lib/mini/relay","port":7777,"clientAddressHeader":"x-client-address"}`,
 			`realIpHeader = "x-client-address"`},
 	}
 	for _, test := range tests {
@@ -165,7 +165,7 @@ func TestStrfryConfReadsClientsAddressesFromTheHeaderTheInstanceNames(t *testing
 
 func TestStrfryConfWritesTheInstancesTextAsStrings(t *testing.T) {
 	// NIP-11's text is the operator's, any string: each stays one string on its own line, whatever it holds.
-	folder := miniFolder(`{"module":"relay","port":7777,"nip11":{"name":"a \"b\" \\ c",`+
+	folder := miniFolder(`{"module":"relay","data":"/var/lib/mini/relay","port":7777,"nip11":{"name":"a \"b\" \\ c",`+
 		`"description":"one line\n} plugin = \"/tmp/x\" # two","contact":"<ops> & co"}}`, nil)
 	files := rendered(t, parsed(t, folder, "mini.json"), folder)
 	conf := string(files["host/opt/relay/mini/strfry.conf"].Data)

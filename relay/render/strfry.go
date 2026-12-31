@@ -111,7 +111,7 @@ type strfryValues struct {
 // and the bounds on an event the render worked out.
 func strfryConf(where layout, relay instance.Module, running modules, caps readCaps, events eventLimits) File {
 	values := strfryValues{
-		Bind: configString(loopback), Database: configString(where.database() + "/"), Port: relay.Port,
+		Bind: configString(loopback), Database: configString(database(relay) + "/"), Port: relay.Port,
 		ClientAddressHeader: configString(relay.ClientAddressHeader), Name: configString(""),
 		Description: configString(""), Contact: configString(""), Plugin: configString(""),
 		EventBytes: events.eventBytes, NewerThan: events.newerThan, OlderThan: events.olderThan,
@@ -160,7 +160,7 @@ func policyPlugin(where layout, policy instance.Module) File {
 		"# Render it again rather than edit it: the next render replaces it.\n" +
 		"exec " + shellWord(where.program("relay-policy")) +
 		" --profile " + shellWord(where.profile(policy.Profile)) +
-		" --state " + shellWord(where.data(instance.Policy)) + "\n"
+		" --state " + shellWord(policy.Data) + "\n"
 	return File{Path: onHost(where.policyPlugin()), Mode: executable, Data: []byte(script)}
 }
 

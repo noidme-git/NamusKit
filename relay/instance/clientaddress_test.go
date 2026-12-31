@@ -8,8 +8,9 @@ import (
 )
 
 func TestClientAddressHeaderIsRead(t *testing.T) {
-	got, err := instance.Parse([]byte(withModules(`{"module":"relay","port":7777,` +
-		`"clientAddressHeader":"x-client-address"},{"module":"gate","port":7778,"profile":"gate.json"}`)))
+	got, err := instance.Parse([]byte(withModules(`{"module":"relay","data":"/var/lib/sample/relay","port":7777,` +
+		`"clientAddressHeader":"x-client-address"},` +
+		`{"module":"gate","data":"/var/lib/sample/gate","port":7778,"profile":"gate.json"}`)))
 	if err != nil {
 		t.Fatalf("refused: %v", err)
 	}
@@ -22,7 +23,7 @@ func TestClientAddressHeaderIsRead(t *testing.T) {
 }
 
 func TestClientAddressHeaderIsChecked(t *testing.T) {
-	const relay = `{"module":"relay","port":7777,"clientAddressHeader":`
+	const relay = `{"module":"relay","data":"/var/lib/sample/relay","port":7777,"clientAddressHeader":`
 	refused := func(problem strict.Problem) strict.Errors {
 		return strict.Errors{{Path: "$.modules[0].clientAddressHeader", Problem: problem}}
 	}
@@ -34,8 +35,8 @@ func TestClientAddressHeaderIsChecked(t *testing.T) {
 		{"none, as an empty name", relay + `""}`, nil},
 		// RFC 9110's token: letters, digits and these marks, here in lower case.
 		{"every mark a field's name may hold", relay + quoted("!#$%&'*+-.^_`|~09az") + `}`, nil},
-		{"on a module other than the relay", `{"module":"gate","port":7778,"profile":"gate.json",` +
-			`"clientAddressHeader":"x-client-address"}`, refused(instance.NotTaken)},
+		{"on a module other than the relay", `{"module":"gate","data":"/var/lib/sample/gate","port":7778,` +
+			`"profile":"gate.json","clientAddressHeader":"x-client-address"}`, refused(instance.NotTaken)},
 		{"an upper-case letter, which no header's name the relay reads holds", relay + `"X-Client-Address"}`,
 			refused(instance.BadHeaderName)},
 		{"a space", relay + `"x-client address"}`, refused(instance.BadHeaderName)},

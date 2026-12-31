@@ -1,7 +1,13 @@
 package render_test
 
 import (
+	"errors"
+	"slices"
 	"testing"
+
+	"github.com/noidme-git/NamusKit/relay/instance"
+	"github.com/noidme-git/NamusKit/relay/render"
+	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
 // policyPlugin is where the render puts the sample's write-policy plugin.
@@ -16,19 +22,21 @@ func TestPolicyPluginOfTheSample(t *testing.T) {
 }
 
 func TestPolicyPluginKeepsEachPathOneWord(t *testing.T) {
-	// A profile's path may hold what a shell reads as its own: each path stays one word, as it is.
-	path := "it's $HOME `id` *.json"
-	folder := miniFolder(`{"module":"relay","port":7777},{"module":"policy","profile":"`+path+`"}`,
-		map[string]string{path: policyOf(acceptOneAndSeven)})
-	files := rendered(t, parsed(t, folder, "mini.json"), folder)
-	plugin, isGiven := files["host/opt/relay/mini/policy-plugin"]
-	if !isGiven {
-		t.Fatalf("no policy-plugin; gave %v", paths(files))
+	// A path a shell reads as its own never reaches the plugin, whose words are a profile's path and the write
+	// policy's data folder: the instance takes a profile's path of plain names alone, and the render a data folder of
+	// plain names alone. The plugin quotes each word all the same.
+	const odd = "it's $HOME `id` *"
+	_, err := instance.Parse(miniInstance(relayOnly + `,{"module":"policy","data":"/var/lib/mini/policy",` +
+		`"profile":"` + odd + `.json"}`))
+	if refusals, _ := errors.AsType[strict.Errors](err); !slices.Contains(refusals,
+		strict.Error{Path: "$.modules[1].profile", Problem: instance.BadProfilePath}) {
+		t.Errorf("instance.Parse of a profile's path a shell reads as its own: %v, want %q at $.modules[1].profile",
+			err, instance.BadProfilePath)
 	}
-	want := `exec '/opt/relay/mini/bin/relay-policy' --profile '/etc/relay/mini/it'\''s $HOME ` + "`id`" +
-		` *.json' --state '/var/lib/mini/policy'`
-	if !hasLine(string(plugin.Data), want) {
-		t.Errorf("policy-plugin has no line %q:\n%s", want, plugin.Data)
+	folder := miniFolder(relayOnly+`,{"module":"policy","data":"/var/lib/mini/`+odd+`","profile":"policy.json"}`,
+		map[string]string{"policy.json": policyOf(acceptOneAndSeven)})
+	if _, err := render.Render(parsed(t, folder, "mini.json"), folder); !errors.Is(err, render.ErrDataFolderNotPlain) {
+		t.Errorf("Render of a data folder a shell reads as its own: %v, want %v", err, render.ErrDataFolderNotPlain)
 	}
 }
 
