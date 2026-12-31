@@ -90,9 +90,10 @@ func eventsFile(t *testing.T, events ...nostr.Event) string {
 }
 
 // TestTheMatchersLogHoldsNoWatchOrListing: everything the matcher logs as it runs, every part of it, holds nothing of
-// a watch, its cells, topics, owner, ID, alert ID or pass, nothing of a listing or its seller, and nothing of the push
-// relay but that it answered: run with a watch, the relay's listings that match it, a deletion, an eviction through
-// its control socket, and a push relay that refuses the alert, so the push client logs it.
+// a watch, its cells, topics, owner, ID, alert ID or pass, nothing of a listing, a deletion or their seller, and
+// nothing of the push relay but that it answered: run with a watch, the relay's listings that match it, a deletion,
+// an eviction through its control socket, and a push relay that refuses the alert, so the push client logs it. It
+// looks for what a person's device or a seller sent as testkit.Never does, in every form a log line might give it.
 func TestTheMatchersLogHoldsNoWatchOrListing(t *testing.T) {
 	binary, err := os.Executable()
 	if err != nil {
@@ -181,23 +182,24 @@ func TestTheMatchersLogHoldsNoWatchOrListing(t *testing.T) {
 			t.Errorf("the log doesn't say %q, so it didn't take every part's lines:\n%s", said, text)
 		}
 	}
+	never := &testkit.Never{}
+	never.Cell("the watch's cell", saved.Cells[0])
+	never.Text("the watch's topic", saved.Topics[0])
+	never.Key("the watch's owner", key.Owner)
+	never.Text("the watch's ID", key.ID)
+	never.Text("the watch's alert ID", watch.AlertID(key.ID))
+	never.Key("the pass, in hex", hex.EncodeToString(pass))
+	for name, e := range map[string]nostr.Event{"the hall's listing": hall, "the door's listing": door,
+		"the deletion": deletion} {
+		never.Event(name, e.ID, e.Sig, e.PubKey, e.Tags, e.Content)
+	}
+	never.Check(t, text)
+	// The operator's and the push relay's own values, and the pass as it travels, each looked for whole.
 	labels, server := testLabels(), testServerKey()
 	for name, secret := range map[string]string{
-		"a cell":                  "tdr1v",
-		"a topic":                 "lamps",
-		"the watch's owner":       key.Owner,
-		"the watch's ID":          key.ID,
-		"the watch's alert ID":    watch.AlertID(key.ID),
 		"the pass":                string(pass),
 		"the pass in base64":      base64.StdEncoding.EncodeToString(pass),
 		"the pass in base64url":   base64.RawURLEncoding.EncodeToString(pass),
-		"the pass in hex":         hex.EncodeToString(pass),
-		"the seller":              bob().PublicKey(),
-		"a listing's d":           "lamp-in-the-hall",
-		"another listing's d":     "lamp-by-the-door",
-		"a listing's ID":          door.ID,
-		"the deletion's ID":       deletion.ID,
-		"a listing's words":       "hardly used",
 		"the push relay's place":  strings.TrimPrefix(pushRelay.server.URL, "http://"),
 		"the push relay's label":  string(labels.Request),
 		"the push relay's answer": string(labels.Answer),

@@ -29,7 +29,7 @@ func listingAt(t *testing.T, signer nostrtest.Signer, d string, createdAt int64,
 	tags ...[]string) nostr.Event {
 	t.Helper()
 	event, err := signer.Sign(context.Background(), nostr.Event{CreatedAt: createdAt, Kind: 30402,
-		Content: "a lamp, hardly used", Tags: append([][]string{{"d", d}, {"title", "A lamp"},
+		Content: "a lamp, barely scratched", Tags: append([][]string{{"d", d}, {"title", "A lamp"},
 			{"published_at", strconv.FormatInt(createdAt, 10)}, {"g", cell}, {"t", topic}}, tags...)})
 	if err != nil {
 		t.Fatal(err)
