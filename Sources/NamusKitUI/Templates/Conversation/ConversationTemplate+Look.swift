@@ -77,13 +77,21 @@ enum ConversationTemplateLook {
         return destination
     }
 
-    /// Whether people are at the newest: the timeline, `contentHeight` tall, fits the `room` it shows in above the
-    /// insets at the bottom, so there's nowhere else to scroll to, wherever a layout on the way to its foot has it; or
-    /// its foot is within `tolerance` of `shownBottom`, the bottom of what shows above the insets at the bottom, such
-    /// as the composer's and the keyboard's, which the timeline scrolls under and which never count toward the
-    /// tolerance.
-    static func isAtNewest(shownBottom: CGFloat, contentHeight: CGFloat, room: CGFloat, tolerance: CGFloat) -> Bool {
-        contentHeight <= room || shownBottom >= contentHeight - tolerance
+    /// Whether people are at the newest, as the timeline's scroll `geometry` reads: the timeline fits the room between
+    /// the bars over and under it, so there's nowhere else to scroll to, wherever a layout on the way to its foot has
+    /// it; or its foot is within `tolerance` of the foot of what shows, above the bars at the bottom, such as the
+    /// composer and the keyboard, which never count toward the tolerance.
+    ///
+    /// The timeline scrolls under its bars, and iOS and the Mac read its geometry alike: the container is the room
+    /// between the bars, the insets are the bars, and the offset is where the content stands at the scroll view's top,
+    /// under the bars there. So what shows starts the top inset below the offset and runs the container's height. The
+    /// top inset also holds the room that lines a timeline shorter than the container up at its foot, which only a
+    /// timeline that fits has.
+    static func isAtNewest(in geometry: ScrollGeometry, tolerance: CGFloat) -> Bool {
+        let content = geometry.contentSize.height
+        let room = geometry.containerSize.height
+        let shownFoot = geometry.contentOffset.y + geometry.contentInsets.top + room
+        return content <= room || shownFoot >= content - tolerance
     }
 }
 

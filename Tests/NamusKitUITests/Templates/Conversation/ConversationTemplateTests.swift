@@ -5,10 +5,10 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The conversation template: where its jumps go, when people count as at the newest, what it writes, the composer
-/// and the selection bar taking turns, the jump button kept away from the newest, where the timeline opens and when
-/// it works that out, its backdrop and banners, the items' direction, and its layout at the largest text size. Its
-/// requests for older items are in ConversationTemplateTests+Paging.
+/// The conversation template: where its jumps go, what it writes, the composer and the selection bar taking turns, the
+/// jump button kept away from the newest, where the timeline opens and when it works that out, its backdrop and
+/// banners, the items' direction, and its layout at the largest text size. When people count as at the newest is in
+/// ConversationTemplateTests+Newest, and its requests for older items in ConversationTemplateTests+Paging.
 ///
 /// Where a long timeline scrolls to can't be seen off screen: no host draws a scroll view's bottom anchor or a lazy
 /// stack's far items there. The opening position is checked as a value, and that it's worked out once the items are
@@ -25,27 +25,6 @@ struct ConversationTemplateTests {
         #expect(ConversationTemplateLook.destination(of: .item(1), in: items, unread: nil) == 1)
         #expect(ConversationTemplateLook.destination(of: .item(9), in: items, unread: nil) == nil)
         #expect(ConversationTemplateLook.destination(of: .newest, in: [Int](), unread: nil) == nil)
-    }
-
-    /// The composer's inset came in as a two-item timeline settled at its foot, and in the layout on the way the
-    /// timeline's foot sat past what showed: the template wrote that people had left the newest, which they never had.
-    @Test("People are at the newest while the timeline's foot shows above the composer, near enough, or it all fits")
-    func atNewest() {
-        func isAtNewest(shownBottom: CGFloat, contentHeight: CGFloat) -> Bool {
-            ConversationTemplateLook.isAtNewest(
-                shownBottom: shownBottom,
-                contentHeight: contentHeight,
-                room: 781,
-                tolerance: 16
-            )
-        }
-        #expect(isAtNewest(shownBottom: 1_000, contentHeight: 1_000))
-        #expect(isAtNewest(shownBottom: 990, contentHeight: 1_000))
-        #expect(!isAtNewest(shownBottom: 900, contentHeight: 1_000))
-        // A timeline shorter than the screen is all in view.
-        #expect(isAtNewest(shownBottom: 610, contentHeight: 300))
-        // And it's at its foot wherever a layout on the way there has it.
-        #expect(isAtNewest(shownBottom: 21, contentHeight: 42))
     }
 
     @Test("The timeline opens at the first unread where it holds it, else at its foot; each jump lands as it should")
