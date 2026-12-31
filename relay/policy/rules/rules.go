@@ -1,4 +1,11 @@
-package main
+// Package rules is every rule package's rules, by the names a write policy's profile gives them (package profile):
+// the one registry relay-policy builds its profiles with, and the render checks a profile with, so a profile the
+// render takes is one the plugin builds.
+//
+//	built, err := profile.Build(loaded, profile.Deps{Rules: rules.Registry(inForce, drafts)})
+//
+// Level: molecule.
+package rules
 
 import (
 	"time"
@@ -22,13 +29,13 @@ const (
 	statusClosed = "closed"
 )
 
-// registry is every rule package's rules, by the names a profile gives them: the shape of events, who may write them
+// Registry is every rule package's rules, by the names a profile gives them: the shape of events, who may write them
 // and how fast, listings, which the catalogue and price rules check against inForce, the catalogue in force (nil for
 // none), quotas and holds, which read the category of a listing's slot in it, and what events say, read with the text
 // screen (package detect) a content rule's options name, whose flags' ticket drafts go to drafts (nil when the plugin
 // takes none, so a profile that flags doesn't build). The plugin makes one for each build, so each chain reads one
 // edition.
-func registry(inForce *catalogue.Catalogue, drafts func(contract.TicketDraft)) *profile.Registry {
+func Registry(inForce *catalogue.Catalogue, drafts func(contract.TicketDraft)) *profile.Registry {
 	var rules profile.Registry
 	shape.Register(&rules)
 	access.Register(&rules)

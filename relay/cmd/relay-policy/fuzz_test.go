@@ -8,6 +8,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/policy/plugin"
 	"github.com/noidme-git/NamusKit/relay/policy/profile"
+	"github.com/noidme-git/NamusKit/relay/policy/rules"
 	"github.com/noidme-git/NamusKit/relay/strict"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
@@ -116,7 +117,7 @@ func FuzzBuildProfile(f *testing.F) {
 			return
 		}
 		// No catalogue and no drafts: a profile with a catalogue rule, or a content rule that flags, is refused.
-		built, err := profile.Build(loaded, profile.Deps{Rules: registry(nil, nil)})
+		built, err := profile.Build(loaded, profile.Deps{Rules: rules.Registry(nil, nil)})
 		testkit.CheckRefusal(t, err)
 		if (err == nil) != (built != nil) {
 			t.Errorf("built %v, refused %v", built, err)

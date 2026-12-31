@@ -17,6 +17,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/policy/chain"
 	"github.com/noidme-git/NamusKit/relay/policy/policytest"
 	"github.com/noidme-git/NamusKit/relay/policy/profile"
+	"github.com/noidme-git/NamusKit/relay/policy/rules"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
@@ -64,7 +65,7 @@ func listingsChain(t *testing.T, tray *draftTray) *chain.Chain {
 	if err != nil {
 		t.Fatal(err)
 	}
-	built, err := profile.Build(loaded, profile.Deps{Rules: registry(inForce, tray.open)})
+	built, err := profile.Build(loaded, profile.Deps{Rules: rules.Registry(inForce, tray.open)})
 	if err != nil {
 		t.Fatalf("the template doesn't build: %v", err)
 	}

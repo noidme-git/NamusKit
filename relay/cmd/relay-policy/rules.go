@@ -8,6 +8,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/policy/chain"
 	"github.com/noidme-git/NamusKit/relay/policy/profile"
+	"github.com/noidme-git/NamusKit/relay/policy/rules"
 	"github.com/noidme-git/NamusKit/relay/reload"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
@@ -46,7 +47,7 @@ func (r *ruleFiles) load(files *reload.Files) (*builtProfile, error) {
 	if err != nil {
 		return nil, fileFault{flag: "--profile", err: reload.Describe(err)}
 	}
-	built, err := profile.Build(loaded, profile.Deps{Rules: registry(inForce, r.drafts)})
+	built, err := profile.Build(loaded, profile.Deps{Rules: rules.Registry(inForce, r.drafts)})
 	if err != nil {
 		return nil, fileFault{flag: "--profile", err: err}
 	}
