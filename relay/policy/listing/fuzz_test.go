@@ -15,18 +15,21 @@ import (
 // docForms are the forms the rules' docs give a listing's values, for the rules as the unit tests make them, as
 // patterns written from the docs, apart from the code.
 type docForms struct {
-	cell, photo, info, price, year, players *regexp.Regexp
+	cell, photo, info, price, currency, word, year, players *regexp.Regexp
 }
 
 // newDocForms makes the patterns.
 func newDocForms() docForms {
 	return docForms{
-		cell:    regexp.MustCompile(`^[0-9b-hjkmnp-z]{3,6}$`),
-		photo:   regexp.MustCompile(`^https://blobs\.example\.org/([0-9a-f]{64})(?:\.[0-9a-z]{1,8})?$`),
-		info:    regexp.MustCompile(`(?s)^([^ ]+) (.+)$`),
-		price:   regexp.MustCompile(`^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`),
-		year:    regexp.MustCompile(`^year:(?:19[0-9]{2}|20[0-2][0-9]|2030)$`),
-		players: regexp.MustCompile(`^players:(?:[1-9]|1[0-2])$`),
+		cell:  regexp.MustCompile(`^[0-9b-hjkmnp-z]{3,6}$`),
+		photo: regexp.MustCompile(`^https://blobs\.example\.org/([0-9a-f]{64})(?:\.[0-9a-z]{1,8})?$`),
+		info:  regexp.MustCompile(`(?s)^([^ ]+) (.+)$`),
+		// A price's, as nip99.Read's doc gives them: an amount, its currency and its frequency.
+		price:    regexp.MustCompile(`^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`),
+		currency: regexp.MustCompile(`^[0-9A-Za-z]{3,8}$`),
+		word:     regexp.MustCompile(`^[0-9a-z-]{1,32}$`),
+		year:     regexp.MustCompile(`^year:(?:19[0-9]{2}|20[0-2][0-9]|2030)$`),
+		players:  regexp.MustCompile(`^players:(?:[1-9]|1[0-2])$`),
 	}
 }
 
@@ -97,69 +100,153 @@ func leafOf(event nostr.Event, chains ...[]string) string {
 	return ""
 }
 
-// isInShop reports whether event is in one leaf of shop, with the labels the leaf takes, as Catalogue's doc and
-// shop's own text say.
-func (f docForms) isInShop(event nostr.Event) bool {
-	leaf := leafOf(event, []string{"games", "board-games"}, []string{"games", "card-games"}, []string{"found-items"})
-	namespaces := event.TagValues("L")
-	if leaf == "" || slices.ContainsFunc(namespaces, func(name string) bool { return name != "shop" }) {
-		return false
-	}
-	labelled := map[string]bool{}
+// docPrice is a listing's price, as nip99.Read's doc says it reads the price and price_max tags.
+type docPrice struct {
+	isGiven, isRead   bool     // whether the event gives a price, and whether it's one that reads well
+	parts             []string // its amount, its currency and perhaps its frequency, as written
+	upTo              string   // its upper amount, as written; empty for none, or for one that doesn't read
+	isUpTo            bool     // whether the event gives an upper amount beside a price that reads
+	lowest, highest   *big.Rat // the ends of what it asks: the same without an upper amount
+	isUpToBelowAmount bool
+}
+
+// priceOf reads event's price: one price tag, of an amount, a currency and perhaps a frequency; and beside it
+// price_max, one amount.
+func (f docForms) priceOf(event nostr.Event) docPrice {
+	var read docPrice
+	var prices [][]string
 	for _, tag := range event.Tags {
+		if len(tag) > 1 && tag[0] == "price" {
+			prices = append(prices, tag[1:])
+		}
+	}
+	isAmount := func(text string) bool { return f.price.MatchString(text) && len(text) <= 32 }
+	read.isGiven = len(prices) > 0
+	if len(prices) != 1 || len(prices[0]) < 2 || len(prices[0]) > 3 || !isAmount(prices[0][0]) ||
+		!f.currency.MatchString(prices[0][1]) || len(prices[0]) == 3 && !f.word.MatchString(prices[0][2]) {
+		return read
+	}
+	read.isRead, read.parts = true, prices[0]
+	read.lowest, _ = new(big.Rat).SetString(read.parts[0])
+	read.highest = read.lowest
+	uppers := event.TagValues("price_max")
+	read.isUpTo = len(uppers) > 0
+	if len(uppers) != 1 || !isAmount(uppers[0]) {
+		return read
+	}
+	read.upTo = uppers[0]
+	upper, _ := new(big.Rat).SetString(read.upTo)
+	if read.isUpToBelowAmount = upper.Cmp(read.lowest) < 0; read.isUpToBelowAmount {
+		read.lowest = upper
+	} else {
+		read.highest = upper
+	}
+	return read
+}
+
+// standardFloors are the floors of the kits' standard price bands, as package catalogue's doc lists them, which a
+// catalogue that names none has, as shop does: 0, then 1, 2 and 5 times each power of ten from 1 to 10,000,000, then
+// 100,000,000.
+const standardFloors = "0 1 2 5 10 20 50 100 200 500 1000 2000 5000 10000 20000 50000 100000 200000 500000 1000000 " +
+	"2000000 5000000 10000000 20000000 50000000 100000000"
+
+// bandLabels are the labels of the standard bands price reaches, as package catalogue's doc writes them: a band holds
+// the prices from its floor up to the next one's, that floor left out, and the last every price from its floor up.
+func bandLabels(price docPrice) []string {
+	if !price.isRead {
+		return nil
+	}
+	var labels []string
+	floors := strings.Fields(standardFloors)
+	for index, floor := range floors {
+		from, _ := new(big.Rat).SetString(floor)
+		isBelow := false // whether the whole band is below the price
+		if index+1 < len(floors) {
+			next, _ := new(big.Rat).SetString(floors[index+1])
+			isBelow = next.Cmp(price.lowest) <= 0
+		}
+		if !isBelow && from.Cmp(price.highest) <= 0 {
+			labels = append(labels, "price:"+price.parts[1]+":"+floor)
+		}
+	}
+	return labels
+}
+
+// inShop is what Catalogue's doc and shop's own text say of event: the action, and the field a refusal names, which is
+// t for topics that aren't one leaf and its ancestors; then l for a label the leaf doesn't take beside the listing's
+// price, one in another namespace, or labels with no L; then spec for a required attribute with no spec that gives it
+// a value.
+func (f docForms) inShop(event nostr.Event) (policy.Action, string) {
+	leaf := leafOf(event, []string{"games", "board-games"}, []string{"games", "card-games"}, []string{"found-items"})
+	if leaf == "" {
+		return policy.Reject, "t"
+	}
+	namespaces := event.TagValues("L")
+	if slices.ContainsFunc(namespaces, func(name string) bool { return name != "shop" }) {
+		return policy.Reject, "l"
+	}
+	bands := bandLabels(f.priceOf(event))
+	labelled := map[string]bool{} // the attributes labelled, and the bands, by their whole labels
+	hasPlayers := false
+	for _, tag := range event.Tags {
+		if len(tag) > 2 && tag[0] == "spec" && tag[1] == "players" {
+			hasPlayers = true
+		}
 		if len(tag) < 2 || tag[0] != "l" {
 			continue
 		}
-		name, _, _ := strings.Cut(tag[1], ":")
+		about, _, _ := strings.Cut(tag[1], ":")
 		isTaken := leaf != "found-items" && f.year.MatchString(tag[1]) ||
 			leaf == "board-games" && tag[1] == "boxed" || leaf == "card-games" && f.players.MatchString(tag[1])
-		if len(tag) < 3 || tag[2] != "shop" || !isTaken || labelled[name] {
-			return false
+		if slices.Contains(bands, tag[1]) {
+			about, isTaken = tag[1], true
 		}
-		labelled[name] = true
-	}
-	return (len(labelled) == 0 || len(namespaces) > 0) && (leaf != "card-games" || labelled["players"])
-}
-
-// priceInMarket is what Price's doc and market's own text say of event's price: accept for one the listing's category
-// takes, or none where it needs none; hold for one outside the band; and reject for any other.
-func (f docForms) priceInMarket(event nostr.Event) policy.Action {
-	leaf := leafOf(event, []string{"instruments", "drums"}, []string{"lessons"}, []string{"found-items"})
-	var price []string
-	for _, tag := range event.Tags {
-		switch {
-		case len(tag) < 2 || tag[0] != "price":
-		case price != nil:
-			return policy.Reject
-		default:
-			price = tag[1:]
+		if len(tag) < 3 || tag[2] != "shop" || !isTaken || labelled[about] {
+			return policy.Reject, "l"
 		}
+		labelled[about] = true
 	}
 	switch {
-	case price == nil && leaf == "drums":
-		return policy.Reject
-	case price == nil:
-		return policy.Accept
-	case leaf == "found-items" || len(price) < 2 || len(price) > 3 || len(price[0]) > 32 ||
-		!f.price.MatchString(price[0]) || price[1] != "XYZ" && price[1] != "ABC" ||
-		len(price) == 3 && price[2] != "month":
-		return policy.Reject
+	case len(labelled) > 0 && len(namespaces) == 0:
+		return policy.Reject, "l"
+	case leaf == "card-games" && !hasPlayers:
+		return policy.Reject, "spec"
 	}
-	if _, decimals, _ := strings.Cut(price[0], "."); len(decimals) > 2 {
-		return policy.Reject
+	return policy.Accept, ""
+}
+
+// inMarket is what Price's doc and market's own text say of event's price: accept for one the listing's category
+// takes, or none where it needs none; hold for one with an end outside the band; and reject for any other, with the
+// field the refusal names: price, or price_max for an upper amount the rule doesn't take beside a price it does.
+func (f docForms) inMarket(event nostr.Event) (policy.Action, string) {
+	leaf := leafOf(event, []string{"instruments", "drums"}, []string{"lessons"}, []string{"found-items"})
+	price := f.priceOf(event)
+	hasTooManyDecimals := func(amount string) bool {
+		_, decimals, _ := strings.Cut(amount, ".")
+		return len(decimals) > 2
 	}
-	amount, _ := new(big.Rat).SetString(price[0])
+	switch {
+	case !price.isGiven && leaf == "drums":
+		return policy.Reject, "price"
+	case !price.isGiven:
+		return policy.Accept, ""
+	case leaf == "found-items" || !price.isRead || price.parts[1] != "XYZ" && price.parts[1] != "ABC" ||
+		len(price.parts) == 3 && price.parts[2] != "month" || hasTooManyDecimals(price.parts[0]):
+		return policy.Reject, "price"
+	case price.isUpTo && (price.upTo == "" || price.isUpToBelowAmount || hasTooManyDecimals(price.upTo)):
+		return policy.Reject, "price_max"
+	}
 	least, most := big.NewRat(10, 1), big.NewRat(500050, 100)
-	if leaf == "drums" && price[1] == "XYZ" && (amount.Cmp(least) < 0 || amount.Cmp(most) > 0) {
-		return policy.Hold
+	if leaf == "drums" && price.parts[1] == "XYZ" && (price.lowest.Cmp(least) < 0 || price.highest.Cmp(most) > 0) {
+		return policy.Hold, ""
 	}
-	return policy.Accept
+	return policy.Accept, ""
 }
 
 // FuzzCheck runs the package's rules, as the unit tests make them, on any event a relay may hand them, and holds each
 // to its doc, apart from the code (docForms): it has no opinion on an event of another kind, or on a listing the doc
 // takes, refuses or holds any other, always the same, and gives a verdict a client reads as it's meant, naming a rule
-// and a field of its own; and its work allocates no more than the event's size allows. Its seeds hold every event a
+// of its own and the field at fault; and its work allocates no more than the event's size allows. Its seeds hold every event a
 // unit test checks.
 func FuzzCheck(f *testing.F) {
 	forms := newDocForms()
@@ -176,6 +263,8 @@ func FuzzCheck(f *testing.F) {
 			}
 			return policy.Reject
 		}
+		shopAction, shopField := forms.inShop(event)
+		marketAction, marketField := forms.inMarket(event)
 		for _, rule := range []struct {
 			id     string
 			rule   policy.Rule
@@ -185,8 +274,8 @@ func FuzzCheck(f *testing.F) {
 			{"geochain", geoChain(t, true), takes(forms.isOneChain(event, true)), []string{"g"}},
 			{"geochain", geoChain(t, false), takes(forms.isOneChain(event, false)), []string{"g"}},
 			{"mediaurls", mediaURLs(t), takes(forms.hasOwnPhotos(event)), []string{"image", "imeta"}},
-			{"catalogue", shopRule(t), takes(forms.isInShop(event)), []string{"t", "l"}},
-			{"price", priceRule(t), forms.priceInMarket(event), []string{"price"}},
+			{"catalogue", shopRule(t), shopAction, []string{shopField}},
+			{"price", priceRule(t), marketAction, []string{marketField}},
 		} {
 			if event.Kind != listingKind {
 				rule.want = policy.Accept

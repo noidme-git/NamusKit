@@ -176,7 +176,7 @@ func TestPriceRefusesAnUpperAmountTheRuleDoesntTake(t *testing.T) {
 	words := map[string]string{"range": rangeWords, "digits": digitsWords, "decimals": decimalsWords}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			v, has := check(r, test.in)
+			v, has := check(r, seeded(t, test.in))
 			if want := refusal(words[test.want], "price."+test.want, "price_max"); !has || v != want {
 				t.Errorf("got %v (%v), want %v", v, has, want)
 			}
@@ -186,7 +186,7 @@ func TestPriceRefusesAnUpperAmountTheRuleDoesntTake(t *testing.T) {
 
 // The price itself is checked first: a range whose price breaks the rule is refused at price.
 func TestPriceRefusesAPriceBeforeItsUpperAmount(t *testing.T) {
-	v, has := check(priceRule(t), listed(drums, price("12.999", "XYZ"), upTo("1e3")))
+	v, has := check(priceRule(t), seeded(t, listed(drums, price("12.999", "XYZ"), upTo("1e3"))))
 	if want := refusal(decimalsWords, "price.decimals", "price"); !has || v != want {
 		t.Errorf("got %v (%v), want %v", v, has, want)
 	}
