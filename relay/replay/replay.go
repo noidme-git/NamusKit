@@ -8,8 +8,9 @@
 // one it forgets could be taken again until it expires. A server gives it room for every key it takes within the
 // longest life a key has.
 //
-// It works in memory, with no I/O and no clock: the time comes in as a value. Several goroutines may use a Memory at
-// once.
+// It works in memory, with no I/O and no clock: the time comes in as a value. So a server started again remembers
+// nothing it took before it stopped, and could take each of those once more until it expires. Several goroutines may
+// use a Memory at once.
 //
 // Level: molecule.
 package replay
