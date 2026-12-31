@@ -41,13 +41,13 @@
 // It renders a systemd unit for each module the instance runs, but the write policy, which runs in the relay's:
 // <name>-<module>.service, which runs the module's program within the resources the instance gives it, and hardened as
 // a service that only listens on its port and talks to the network. The relay's unit runs strfry. The search relay's
-// runs search-relay with the flags it takes: the instance file; its control socket, /run/<name>-search/control.sock, in
-// the folder systemd makes for the service alone while it runs; the relay's ban list; the relay's longest message, as
-// strfry.conf sets it; -socket-only, as the unit lets it open nothing of the relay's database, so the search relay
-// reads the relay over its socket, where a second dated with more events than a read gives is read short; and the
-// header the search module's front gives each client's address in, which the instance requires of a search module. Each
-// other unit runs one of these packages' commands with -config and its configuration, /opt/relay/<name>/<module>.json,
-// in the command's own format, which the render doesn't write yet.
+// runs search-relay with the flags it takes: the instance file; its control socket, /run/<name>-search/control.sock;
+// the relay's ban list; the relay's longest message, as strfry.conf sets it; -socket-only, as the unit lets it open
+// nothing of the relay's database, so the search relay reads the relay over its socket, where a second dated with more
+// events than a read gives is read short; and the header the search module's front gives each client's address in,
+// which the instance requires of a search module. Each other unit runs one of these packages' commands with -config
+// and its configuration, /opt/relay/<name>/<module>.json, in the command's own format, which the render doesn't write
+// yet.
 //
 // When the relay prunes kinds of event, it renders <name>-prune.service, which has strfry delete, off the network, the
 // events of each prune's kinds older than its age, one prune after another; and <name>-prune.timer, which starts it
@@ -68,8 +68,8 @@
 //   - /etc/relay/<name> is the instance's folder as its operator keeps it: the instance file, as <name>.json, its
 //     profiles and their lists, and the catalogue in force, which the deploy step puts there, so each sits at
 //     /etc/relay/<name>/<its path in the instance>;
-//   - /run/<name>-<module> is the folder systemd makes for a service that serves a control socket, its user's alone,
-//     while the service runs.
+//   - /run/<name>-<module> is the runtime folder of a module that serves a socket, as the search relay, the blob server
+//     and the moderation worker do.
 //
 // Where each module keeps its state is the instance's to say: its data folder. The render takes one of plain names
 // joined by slashes alone (ErrDataFolderNotPlain), as systemd's units and tmpfiles.d's lines read it as written.
@@ -114,12 +114,34 @@
 //     moderation worker appends to it, under a lock it makes beside it, and the write policy, the search relay and the
 //     blob server read it;
 //   - the spool of ticket drafts, in the drafts folder beside them, when the instance runs the moderation worker: the
-//     write policy and the blob server put drafts in, and the worker removes each as it takes it.
+//     write policy and the blob server put drafts in, and the worker removes each as it takes it;
+//   - each runtime folder, where one module makes the sockets it serves: the search relay's and the blob server's take
+//     the moderation worker's orders, which the worker needs no write to their folders to give, and the worker's own
+//     takes those of the operator's staff.
 //
 // A sysusers.d file makes the users and a tmpfiles.d file the folders, with the ban list, empty until the moderation
 // worker bans anything. The deploy step applies them (systemd-sysusers, then systemd-tmpfiles --create) before it
-// starts the units. The instance's name must name those users: a lower-case letter, then lower-case letters, digits,
-// "_" and "-", 20 at most.
+// starts the units, and the host makes the runtime folders again each time it starts. The instance's name must name
+// those users: a lower-case letter, then lower-case letters, digits, "_" and "-", 20 at most.
+//
+// What no unit runs, but calls a socket, runs as the services' user too: the bridge that carries a member of staff's
+// session to the moderation worker (cmd/mod-worker), and a monitor that asks a service how it is.
+//
+// # What the configurations name
+//
+// The configurations the render doesn't write yet name what their units let the commands open, and nothing else:
+//
+//   - blob.json gives each app a store in the module's data folder; as bans, the relay's ban list; as drafts, the
+//     spool; as control, a socket of its own, /run/<name>-blob/<app>.sock; and as relay, when it names one, the relay
+//     by socketOnly, as the unit lets the blob server open nothing of the relay's database, so a second dated with
+//     more events than a read gives is read short there too. With no relay in the instance there's no ban list to
+//     name, and with no moderation worker no spool: bans is then a file its operator makes, empty, in the module's
+//     data folder, and drafts a folder in it, where each draft stays;
+//   - moderation.json gives as instance the instance file, which names the module's data folder; as bans, the relay's
+//     ban list; as drafts, the spool; as store, /opt/relay/<name>/bin/strfry with
+//     --config=/opt/relay/<name>/strfry.conf; as its relay's scan, the same with scan after them; and as control's
+//     socket, /run/<name>-moderation/staff.sock;
+//   - gate.json and push.json name nothing another module keeps, only what's in their own module's data folder.
 //
 // Level: molecule.
 package render

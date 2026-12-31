@@ -101,16 +101,19 @@ func (l layout) instanceFile() string {
 	return l.inInstanceFolder(l.name + ".json")
 }
 
-// runtimeFolder is the name of the folder systemd makes under /run for module's service while it runs, its user's
-// alone, as the unit's RuntimeDirectory: where the service keeps its control socket.
+// runtimeFolder is the folder under /run where module's service makes the sockets it serves, or "" when the instance
+// doesn't run it.
 func (l layout) runtimeFolder(module instance.ModuleKind) string {
-	return l.name + "-" + string(module)
+	if !l.running.has(module) {
+		return ""
+	}
+	return "/run/" + l.name + "-" + string(module)
 }
 
 // controlSocket is the path of the control socket module's service listens on (package control), in its runtime
 // folder.
 func (l layout) controlSocket(module instance.ModuleKind) string {
-	return "/run/" + l.runtimeFolder(module) + "/control.sock"
+	return l.runtimeFolder(module) + "/control.sock"
 }
 
 // inRelaysData is the folder called name in the relay's data folder, or "" when the instance runs no relay.

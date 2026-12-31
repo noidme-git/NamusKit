@@ -17,12 +17,14 @@ const (
 	appends                // adds to the ban list, under the lock it makes beside it (package banfile)
 	puts                   // puts the drafts of tickets in the spool (package spool)
 	takes                  // reads the spool's drafts, and removes each it has taken
+	serves                 // makes a socket there, and answers on it (package control)
+	calls                  // connects to a socket another module serves there, which takes no write to its folder
 )
 
 // writes reports whether a module that uses a folder so writes there.
 func (u use) writes() bool {
 	switch u {
-	case keeps, appends, puts, takes:
+	case keeps, appends, puts, takes, serves:
 		return true
 	}
 	return false
@@ -48,6 +50,11 @@ func (l layout) shared() []folder {
 		{path: l.banFolder(), uses: uses{instance.Policy: reads, instance.Search: reads, instance.Blob: reads,
 			instance.Moderation: appends}},
 		{path: l.drafts(), uses: uses{instance.Policy: puts, instance.Blob: puts, instance.Moderation: takes}},
+		// The moderation worker calls the first two: they take its orders, though its configuration can't name them yet.
+		{path: l.runtimeFolder(instance.Search), uses: uses{instance.Search: serves, instance.Moderation: calls}},
+		{path: l.runtimeFolder(instance.Blob), uses: uses{instance.Blob: serves, instance.Moderation: calls}},
+		// The operator's staff call it, through the worker's bridge, which no unit runs.
+		{path: l.runtimeFolder(instance.Moderation), uses: uses{instance.Moderation: serves}},
 	}
 }
 

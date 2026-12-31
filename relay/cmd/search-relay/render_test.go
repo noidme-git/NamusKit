@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -72,10 +73,10 @@ func moduleOf(t *testing.T, in instance.Instance, kind instance.ModuleKind) inst
 // TestTheRenderedUnitRunsTheCommandAsItsFlagsTakeIt: the unit the render gives the kit's sample instance's search
 // module runs the command with flags its own parser takes, and each meets what the render gives the rest of the
 // instance: the instance file, beside the profiles; the relay's longest message, as strfry.conf sets it; the relay's
-// ban list, which the render makes; a control socket in the unit's own runtime folder; and the header the module's
-// front gives each client's address in. The unit lets the command open nothing of the relay's database, so it reads
-// the relay over its socket. The command listens where the instance's tunnel reaches it, and reads the relay where
-// strfry listens.
+// ban list, which the render makes; a control socket in the service's runtime folder, which tmpfiles.d makes for its
+// user alone and the unit lets it write; and the header the module's front gives each client's address in. The unit
+// lets the command open nothing of the relay's database, so it reads the relay over its socket. The command listens
+// where the instance's tunnel reaches it, and reads the relay where strfry listens.
 func TestTheRenderedUnitRunsTheCommandAsItsFlagsTakeIt(t *testing.T) {
 	in, files := renderedSample(t)
 	unit := files["host/etc/systemd/system/sample-search.service"]
@@ -103,11 +104,19 @@ func TestTheRenderedUnitRunsTheCommandAsItsFlagsTakeIt(t *testing.T) {
 	if want := settingOf(t, strfry, "maxWebsocketPayloadSize ="); strconv.FormatInt(given.maxMessage, 10) != want {
 		t.Errorf("-relay-max-message %d, want strfry's %s", given.maxMessage, want)
 	}
-	if tmpfiles := files["host/etc/tmpfiles.d/sample.conf"]; !strings.Contains(tmpfiles, "\nf "+given.bans+" ") {
+	tmpfiles, user := files["host/etc/tmpfiles.d/sample.conf"], settingOf(t, unit, "User=")
+	if !strings.Contains(tmpfiles, "\nf "+given.bans+" ") {
 		t.Errorf("-bans %s: a file the render doesn't make:\n%s", given.bans, tmpfiles)
 	}
-	if runtime := settingOf(t, unit, "RuntimeDirectory="); filepath.Dir(given.control) != "/run/"+runtime {
-		t.Errorf("-control %s, want it in the unit's runtime folder, /run/%s", given.control, runtime)
+	const runtime = "/run/sample-search"
+	if filepath.Dir(given.control) != runtime {
+		t.Errorf("-control %s, want it in the service's runtime folder, %s", given.control, runtime)
+	}
+	if made := "\nd " + runtime + " 0700 " + user + " " + user + " -\n"; !strings.Contains(tmpfiles, made) {
+		t.Errorf("tmpfiles.d doesn't make %s for %s alone:\n%s", runtime, user, tmpfiles)
+	}
+	if writes := strings.Fields(settingOf(t, unit, "ReadWritePaths=")); !slices.Contains(writes, runtime) {
+		t.Errorf("the unit lets the command write %q, want its runtime folder, %s, among them", writes, runtime)
 	}
 	if given.scan != nil {
 		t.Errorf("-scan %q, want -socket-only: the unit lets the command open nothing of the relay's database", given.scan)

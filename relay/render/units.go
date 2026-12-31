@@ -92,10 +92,6 @@ TasksMax={{.}}
 LimitNOFILE={{.OpenFiles}}
 LimitCORE=0
 ReadWritePaths={{.Writes}}
-{{- with .Runtime}}
-RuntimeDirectory={{.}}
-RuntimeDirectoryMode=0700
-{{- end}}
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict
@@ -132,13 +128,12 @@ SocketBindAllow=tcp:{{.}}
 WantedBy=multi-user.target
 `
 
-// unitValues are the values unitTemplate takes; a limit at zero is one the module leaves to the host, and Runtime,
-// when it isn't empty, names the folder systemd makes under /run for the service alone.
+// unitValues are the values unitTemplate takes; a limit at zero is one the module leaves to the host.
 type unitValues struct {
-	Instance, Title, After, User, ExecStart, Writes, Runtime string
-	Environment                                              []string
-	Command                                                  bool
-	Memory, CPU, Tasks, OpenFiles, Port                      int64
+	Instance, Title, After, User, ExecStart, Writes string
+	Environment                                     []string
+	Command                                         bool
+	Memory, CPU, Tasks, OpenFiles, Port             int64
 }
 
 // defaultOpenFiles is how many files a service may hold open when its module's resources don't say: strfry holds one
@@ -164,7 +159,6 @@ func units(where layout, in instance.Instance, events eventLimits) []File {
 			values.ExecStart = strfryCommand(where) + " relay"
 		case instance.Search:
 			values.ExecStart = searchCommand(where, module, events)
-			values.Runtime = where.runtimeFolder(module.Module)
 		default:
 			values.ExecStart = where.program(run.program) + " -config " + where.commandConfig(module.Module)
 		}
@@ -185,7 +179,7 @@ func units(where layout, in instance.Instance, events eventLimits) []File {
 }
 
 // searchCommand is the command line search's unit runs search-relay with, as its flags take it: the instance file;
-// its control socket, in the unit's runtime folder; the relay's ban list; the relay's longest message, as strfry.conf
+// its control socket, in its runtime folder; the relay's ban list; the relay's longest message, as strfry.conf
 // sets it; -socket-only, as the unit lets it open nothing of the relay's database, so the search relay reads the relay
 // over its socket, where a second dated with more events than a read gives is read short; and the header the search
 // module's front gives each client's address in, which the instance requires of it.

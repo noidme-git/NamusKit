@@ -18,30 +18,33 @@ type opening struct {
 	writes bool
 }
 
-// openings are the folders each service opens on the host of an instance that runs every module and keeps each
-// one's data in the folder data gives for it. They're written out here from the services' commands (relay/cmd) and
+// openings are the folders each service opens on the host of an instance called name that runs every module and keeps
+// each one's data in the folder data gives for it. They're written out here from the services' commands (relay/cmd) and
 // from strfry, not from the render, so the render's own table is held to them:
 //
 //   - strfry writes the relay's database, as the relay's service and as its prune's;
 //   - relay-policy, the plugin strfry runs, keeps its state, reads the ban list, and puts the drafts of the tickets its
 //     rules open in the spool;
-//   - search-relay keeps its index, and reads the ban list;
-//   - blob-server keeps its blobs, reads the ban list, and puts the drafts of the tickets its screen opens in the
-//     spool;
+//   - search-relay keeps its index, reads the ban list, and makes its control socket in its runtime folder;
+//   - blob-server keeps its blobs, reads the ban list, puts the drafts of the tickets its screen opens in the spool,
+//     and makes each app's control socket in its runtime folder;
 //   - mod-worker keeps its cases and their evidence, appends to the ban list, with a lock beside it, removes each draft
-//     from the spool as it takes it, and has strfry delete from the relay's database, by the command its configuration
-//     names as the store's;
+//     from the spool as it takes it, has strfry delete from the relay's database, by the command its configuration
+//     names as the store's, and makes its staff's socket in its runtime folder; it's the moderation that the search
+//     relay's and the blob server's control sockets take orders from, which it gives without writing in their folders;
 //   - the gate and the push relay keep their own state, and open nothing another service keeps.
-func openings(data map[string]string) map[string][]opening {
+func openings(name string, data map[string]string) map[string][]opening {
 	database, bans, drafts := data["relay"]+"/db", data["relay"]+"/bans", data["relay"]+"/drafts"
+	sockets := func(module string) string { return "/run/" + name + "-" + module }
 	return map[string][]opening{
-		"relay":      {{database, true}, {data["policy"], true}, {bans, false}, {drafts, true}},
-		"prune":      {{database, true}},
-		"search":     {{data["search"], true}, {bans, false}},
-		"blob":       {{data["blob"], true}, {bans, false}, {drafts, true}},
-		"moderation": {{data["moderation"], true}, {bans, true}, {drafts, true}, {database, true}},
-		"gate":       {{data["gate"], true}},
-		"push":       {{data["push"], true}},
+		"relay":  {{database, true}, {data["policy"], true}, {bans, false}, {drafts, true}},
+		"prune":  {{database, true}},
+		"search": {{data["search"], true}, {bans, false}, {sockets("search"), true}},
+		"blob":   {{data["blob"], true}, {bans, false}, {drafts, true}, {sockets("blob"), true}},
+		"moderation": {{data["moderation"], true}, {bans, true}, {drafts, true}, {database, true},
+			{sockets("moderation"), true}, {sockets("search"), false}, {sockets("blob"), false}},
+		"gate": {{data["gate"], true}},
+		"push": {{data["push"], true}},
 	}
 }
 
@@ -154,7 +157,7 @@ func TestWhoeverOpensAFolderOwnsItAndWritesItWhenItsCommandDoes(t *testing.T) {
 		t.Run(full.name, func(t *testing.T) {
 			files := rendered(t, parsed(t, full.folder, full.name+".json"), full.folder)
 			owners := ownersOf(t, files, full.name)
-			for service, opens := range openings(full.data) {
+			for service, opens := range openings(full.name, full.data) {
 				unit := sandboxOf(t, files, full.name, service)
 				for _, each := range opens {
 					if owner := owners[each.folder]; owner != unit.user {
