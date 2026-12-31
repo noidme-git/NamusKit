@@ -37,8 +37,8 @@ func fuzzLimits() []int64 {
 }
 
 // FuzzServerRead gives a server's connection any bytes as the frames a client sends, under each of fuzzLimits, and
-// holds it to what Read promises (readAll). Its seeds hold every client's frames the frame and limit tests send; the
-// close and ping tests' frames, which Read takes, aren't among them.
+// holds it to what Read promises (readAll). Its seeds hold every frame a unit test's client sends, its closes, pings
+// and pongs too, as newPeer checks.
 func FuzzServerRead(f *testing.F) {
 	// Beside the unit tables' frames: a message of empty frames, a close with a reason, and a message as long as a
 	// 16-bit length goes, claimed and cut short.
@@ -64,7 +64,7 @@ func FuzzServerRead(f *testing.F) {
 
 // FuzzClientRead gives a client's connection any bytes as the frames a server sends after its answer to the
 // opening handshake, under each of fuzzLimits, and holds it to what Read promises (readAll). Its seeds hold every
-// server's frames a unit table sends.
+// frame a unit test's server sends, as newPeer checks.
 func FuzzClientRead(f *testing.F) {
 	// Beside the unit tables' frames: RFC 6455's unmasked Hello (section 5.7), the same split in two with a ping
 	// between, a close, and a frame claiming 64 MiB that sends 10 bytes.

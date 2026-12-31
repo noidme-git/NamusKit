@@ -32,7 +32,6 @@ func TestAMessageOverTheLimitClosesWith1009BeforeItsPayloadIsRead(t *testing.T) 
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			testkit.CheckSeeds(t, "FuzzServerRead", append(sent(test.before), test.over...))
 			conn, client := accepted(t, options())
 			read := readAsync(conn)
 			client.run(test.before)
@@ -54,7 +53,6 @@ func TestAFrameHoldsWhatArrivesNotWhatItsHeaderClaims(t *testing.T) {
 	opts := options()
 	opts.MaxMessage = 64 << 20
 	claim, sentOfIt := header(true, 0, opBinary, true, 64<<20), masked(filled('a', 10))
-	testkit.CheckSeeds(t, "FuzzServerRead", append(claim, sentOfIt...))
 	conn, client := accepted(t, opts)
 	var got message
 	grown := testkit.Measure(func() {
@@ -91,7 +89,6 @@ func TestAMessageAtTheLimitIsRead(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			testkit.CheckSeeds(t, "FuzzServerRead", sent(test.steps))
 			conn, client := accepted(t, options())
 			read := readAsync(conn)
 			client.run(test.steps)

@@ -82,6 +82,25 @@ type peer struct {
 	reader   *bufio.Reader
 	masks    bool           // whether the frames it sends are masked, as a client's are
 	response *http.Response // the server's answer to the opening handshake, for a peer that is a client
+	sent     []byte         // the bytes of the frames it has sent
+}
+
+// newPeer makes the peer at an end of a pipe, whose other end is the connection under test: a client, which masks its
+// frames, or a server. As the test ends, the seeds of the fuzz test that reads such a peer's frames, FuzzServerRead a
+// client's and FuzzClientRead a server's, must hold all it sent (testkit.CheckSeeds), so those two replay every frame a
+// unit test sends.
+func newPeer(t *testing.T, conn net.Conn, isClient bool) *peer {
+	p := &peer{t: t, conn: conn, reader: bufio.NewReader(conn), masks: isClient}
+	fuzz := "FuzzClientRead"
+	if isClient {
+		fuzz = "FuzzServerRead"
+	}
+	t.Cleanup(func() {
+		if len(p.sent) > 0 {
+			testkit.CheckSeeds(t, fuzz, p.sent)
+		}
+	})
+	return p
 }
 
 // acceptOver runs Accept on one end of a pipe for the request, and returns the connection and the peer at the
@@ -105,7 +124,7 @@ func acceptOver(t *testing.T, request *http.Request, opts ws.Options) (*ws.Conn,
 		}
 		accepted <- result{conn, err}
 	}()
-	p := &peer{t: t, conn: peerEnd, reader: bufio.NewReader(peerEnd), masks: true}
+	p := newPeer(t, peerEnd, true)
 	response, readErr := http.ReadResponse(p.reader, request)
 	got := <-accepted
 	if got.err != nil {
@@ -165,6 +184,7 @@ func masked(payload []byte) []byte {
 // raw writes bytes as they are.
 func (p *peer) raw(b []byte) {
 	p.t.Helper()
+	p.sent = append(p.sent, b...)
 	if _, err := p.conn.Write(b); err != nil {
 		p.t.Fatalf("peer writing: %v", err)
 	}

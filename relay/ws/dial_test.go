@@ -1,7 +1,6 @@
 package ws_test
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/tls"
@@ -15,7 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/ws"
 )
 
@@ -66,7 +64,7 @@ func dialOver(t *testing.T, answer string) dialing {
 		}
 		dialed <- result{conn, err}
 	}()
-	server := &peer{t: t, conn: serverEnd, reader: bufio.NewReader(serverEnd)}
+	server := newPeer(t, serverEnd, false)
 	request, err := http.ReadRequest(server.reader)
 	if err != nil {
 		t.Fatalf("reading the handshake: %v", err)
@@ -151,7 +149,6 @@ func TestTheAnswersCapEndsWithTheAnswer(t *testing.T) {
 		t.Fatalf("Dial: %v", dialed.err)
 	}
 	frame := append(header(true, 0, opBinary, false, 1000), filled(1, 1000)...)
-	testkit.CheckSeeds(t, "FuzzClientRead", frame)
 	read := readAsync(dialed.conn)
 	dialed.server.raw(frame)
 	if got := <-read; got.err != nil || !bytes.Equal(got.data, filled(1, 1000)) {
@@ -165,7 +162,6 @@ func TestAClientFailsOnAMaskedFrame(t *testing.T) {
 		t.Fatalf("Dial: %v", dialed.err)
 	}
 	maskedHello := append(header(true, 0, opText, true, 5), masked([]byte("Hello"))...)
-	testkit.CheckSeeds(t, "FuzzClientRead", maskedHello)
 	read := readAsync(dialed.conn)
 	dialed.server.raw(maskedHello)
 	dialed.server.expectClose(1002)
