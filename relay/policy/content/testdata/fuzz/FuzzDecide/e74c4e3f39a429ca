@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"7afd8e080e69f47959400f693087cc890d1512e52c658327e3b13ae2a8853aaf\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"selling a zorblat, barely used\",\"sig\":\"73b48993b4eb530642e7141893a6e4a3c8a6471525333ce882e9f7357d1276e853c07d83caed0ad2e0ecc841bb6bd7d5da15b64f6aa8f506a139b1452f7964b4\"}")

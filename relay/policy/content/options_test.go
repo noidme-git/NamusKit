@@ -9,11 +9,20 @@ import (
 	"github.com/noidme-git/NamusKit/relay/policy/content"
 	"github.com/noidme-git/NamusKit/relay/policy/profile"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // at is a path under the options of the profile's first rule.
 func at(path string) string {
 	return "$.rules[0].options" + path
+}
+
+// optionFiles are files, and beside them a screen its reader refuses, lists/broken.json.
+func optionFiles() map[string]string {
+	lists := files()
+	lists["lists/broken.json"] = `{"v": 1, "detectors": [{"id": "number", "type": "digits", "class": "contact",
+	  "minrun": 8}]}`
+	return lists
 }
 
 // TestTheOptionsAreRefusedAtTheirPaths: options the rule can't run by are refused, each fault at its path, all at
@@ -99,13 +108,11 @@ func TestTheOptionsAreRefusedAtTheirPaths(t *testing.T) {
 			{Path: at(".on[1].exempt"), Problem: access.BadKey},
 		}},
 	}
-	lists := files()
-	lists["lists/broken.json"] = `{"v": 1, "detectors": [{"id": "number", "type": "digits", "class": "contact",
-	  "minrun": 8}]}`
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzOptions", []byte(test.options))
 			var box inbox
-			_, err := build(lists, box.open, rule(test.options))
+			_, err := build(optionFiles(), box.open, rule(test.options))
 			got, _ := errors.AsType[strict.Errors](err)
 			if !slices.Equal(got, test.want) {
 				t.Errorf("got %v, want %v", err, test.want)

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"2eadaa34fc7f212464a6544dec9d6ae63681cc232a14baed03295c888c0b0e31\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":30402,\"tags\":[[\"d\",\"a\"],[\"title\",\"lamp\"],[\"summary\",\"brass\"],[\"summary\",\"call 1234 5678\"]],\"content\":\"a lamp\",\"sig\":\"6d44f17489a17c4e67ee9271545f6253e5e2c8fee0c88ae108d7c952c41fd5e9ec5d34e3eafc9fb94af483eeebb985d19d0d5ffb1565605f0338b128fd17abb4\"}")

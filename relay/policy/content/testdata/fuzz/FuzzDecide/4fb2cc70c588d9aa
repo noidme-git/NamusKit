@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"8f173c648dada085c88ef01112ee5507cbf7e6900bcbcc4f4dd02697f9ee4d41\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"a glimmet for sale\",\"sig\":\"f2f9a19d1aff1445fb595b29f2c5e75bf49408fbcf989eaa216b56d53a46ccd51b584eb1de852ce2597bdb5972247c4abb749eb8f97f361ddfea9cc499c3e680\"}")

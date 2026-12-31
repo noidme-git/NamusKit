@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"af87ca273de04b8be4228961b1f05bc8b016399ef83065feaea59f417f258416\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"a quibbet and a zorblat\",\"sig\":\"c7fbf39f69de8654ec593de4a88794152a14ba047db91216b3b6c6635aa28a1b6a5f02cc396697979502fb9a3771de019600a803a9417dcd8dc68a3d29645eee\"}")

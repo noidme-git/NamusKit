@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"1bce5a863c6c410435fc7353eb0a97c5cc78e9bd03063cf846c84506a0e84a22\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"zorblats galore\",\"sig\":\"c27962421a9c06efeea3c52982229455ff35a5d4433ae45162eebcdc83923a18e59f16cff86087a9da0ab9f27c72a8d6fb4efba71e2f1dfdc2cfc940ea1a3b93\"}")

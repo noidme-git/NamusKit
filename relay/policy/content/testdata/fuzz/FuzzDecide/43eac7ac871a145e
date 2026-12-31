@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"173b901af81ad752f537c7652d4b139adabbccaf5667f4910e8f30c715eac6bd\",\"pubkey\":\"4ee9c011624836f0264a6af3048ceb0eee2d63f6b4f6ee61bc107612d56bf8cf\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"support for every zorb\",\"sig\":\"6868a4dfbd007d5e507f0cd52d042336df80d2471501842792963dedb4c18ec9b12bdb2024c911cf116e7edfb98ecf2e71f86e0f19be9e8a2873e122c45c29d2\"}")

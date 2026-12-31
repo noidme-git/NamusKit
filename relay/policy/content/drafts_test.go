@@ -20,7 +20,7 @@ func TestAFlagOpensADraftWithTheRuleAndTheFieldAndNoText(t *testing.T) {
 	c := chainOf(t, box.open, rule(standard))
 	const title, text = "a quibbet, boxed, zorb's own", "used twice by flim, kept in the shed"
 	in := alice.Input(listing("bike-1", title, text, []string{"summary", "spare parts too"}), noon)
-	if got := answer(decide(c, &policytest.Facts{}, in)); got != "accept" {
+	if got := answer(decide(c, &policytest.Facts{}, seeded(t, in))); got != "accept" {
 		t.Fatalf("got %q, want it accepted", got)
 	}
 	key := alice.Signer.PublicKey()
@@ -51,7 +51,7 @@ func TestAFlagsDraftIsOneTheSpoolTakesHoweverLongTheListingsIdentifier(t *testin
 	var box inbox
 	c := chainOf(t, box.open, rule(standard))
 	in := alice.Input(listing(strings.Repeat("s", contract.MaxDraftBytes), "a quibbet", "boxed"), noon)
-	if got := answer(decide(c, &policytest.Facts{}, in)); got != "accept" {
+	if got := answer(decide(c, &policytest.Facts{}, seeded(t, in))); got != "accept" {
 		t.Fatalf("got %q, want it accepted", got)
 	}
 	want := []contract.TicketDraft{{
@@ -77,7 +77,7 @@ func TestAFlagOpensOneDraftForEachClassAndField(t *testing.T) {
 	var box inbox
 	c := chainOf(t, box.open, rule(standard))
 	in := alice.Input(listing("lamp-1", "quibbet quibbet", "a quibbet, and a QUIBBET"), noon)
-	decide(c, &policytest.Facts{}, in)
+	decide(c, &policytest.Facts{}, seeded(t, in))
 	var got []string
 	for _, draft := range box.drafts {
 		got = append(got, draft.ReasonID+"@"+draft.Field)
@@ -87,7 +87,7 @@ func TestAFlagOpensOneDraftForEachClassAndField(t *testing.T) {
 	}
 
 	box.drafts = nil
-	decide(c, &policytest.Facts{}, alice.Input(note("a quibbet"), noon))
+	decide(c, &policytest.Facts{}, seeded(t, alice.Input(note("a quibbet"), noon)))
 	want := []contract.Ref{{Type: contract.RefKey, Value: alice.Signer.PublicKey()}}
 	if len(box.drafts) != 1 || !reflect.DeepEqual(box.drafts[0].Refs, want) {
 		t.Errorf("got drafts %+v, want one naming %v", box.drafts, want)
@@ -111,7 +111,7 @@ func TestADraftWaitsForTheChainsAcceptance(t *testing.T) {
 		{"a quibbet and a glimmet", "reject invalid: this text isn't allowed [later.unmapped@content]"},
 		{"a lamp", "accept"},
 	} {
-		if got := answer(decide(c, f, alice.Input(note(test.text), noon))); got != test.want {
+		if got := answer(decide(c, f, seeded(t, alice.Input(note(test.text), noon)))); got != test.want {
 			t.Errorf("%q: got %q, want %q", test.text, got, test.want)
 		}
 	}
@@ -122,7 +122,7 @@ func TestADraftWaitsForTheChainsAcceptance(t *testing.T) {
 	approved := alice.Input(note("a quibbet, approved"), noon)
 	f.Holds = map[string]policytest.Held{approved.Event.ID: {Input: approved,
 		Reasons: []nostr.Reason{policy.HoldFor("new-key").Reason}, Approved: true}}
-	if got := answer(decide(c, f, approved)); got != "accept" {
+	if got := answer(decide(c, f, seeded(t, approved))); got != "accept" {
 		t.Errorf("the approved event: got %q, want it accepted", got)
 	}
 	if len(box.drafts) != 0 {

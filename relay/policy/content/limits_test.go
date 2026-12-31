@@ -30,11 +30,20 @@ func TestFindingsTheRuleDoesntActOnDontCrowdOutThoseItDoes(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			c := chainOf(t, new(inbox).open, rule(standard))
-			if got := answer(decide(c, &policytest.Facts{}, test.by.Input(test.event, noon))); got != test.want {
+			if got := answer(decide(c, &policytest.Facts{}, seeded(t, test.by.Input(test.event, noon)))); got != test.want {
 				t.Errorf("got %q, want %q", got, test.want)
 			}
 		})
 	}
+}
+
+// short is the standard rule under a screen that reads 40 characters of a field and gives two findings, as an entry of
+// a profile, and the list files it reads.
+func short() (entry string, lists map[string]string) {
+	lists = files()
+	lists["lists/short.json"] = strings.Replace(screen, `"lists": {`,
+		`"limits": {"maxLength": 40, "maxFindings": 2}, "lists": {`, 1)
+	return rule(strings.Replace(standard, "@lists/screen.json", "@lists/short.json", 1)), lists
 }
 
 // TestAnEventTheScreenDidntReadWholeIsHeld: under a screen that reads 40 characters of a field and gives two findings,
@@ -44,10 +53,7 @@ func TestFindingsTheRuleDoesntActOnDontCrowdOutThoseItDoes(t *testing.T) {
 // moderator approved is accepted, and opens no draft.
 func TestAnEventTheScreenDidntReadWholeIsHeld(t *testing.T) {
 	const heldUnscreened = "hold restricted: held for review [hold.content.unscreened]"
-	lists := files()
-	lists["lists/short.json"] = strings.Replace(screen, `"lists": {`,
-		`"limits": {"maxLength": 40, "maxFindings": 2}, "lists": {`, 1)
-	short := strings.Replace(standard, "@lists/screen.json", "@lists/short.json", 1)
+	entry, lists := short()
 	tests := []struct {
 		name, text, want string
 		drafts           int
@@ -65,11 +71,11 @@ func TestAnEventTheScreenDidntReadWholeIsHeld(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			var box inbox
-			c, err := build(lists, box.open, rule(short))
+			c, err := build(lists, box.open, entry)
 			if err != nil {
 				t.Fatalf("building the profile: %v", err)
 			}
-			if got := answer(decide(c, &policytest.Facts{}, alice.Input(note(test.text), noon))); got != test.want {
+			if got := answer(decide(c, &policytest.Facts{}, seeded(t, alice.Input(note(test.text), noon)))); got != test.want {
 				t.Errorf("got %q, want %q", got, test.want)
 			}
 			if len(box.drafts) != test.drafts {
@@ -79,14 +85,14 @@ func TestAnEventTheScreenDidntReadWholeIsHeld(t *testing.T) {
 	}
 
 	var box inbox
-	c, err := build(lists, box.open, rule(short))
+	c, err := build(lists, box.open, entry)
 	if err != nil {
 		t.Fatalf("building the profile: %v", err)
 	}
 	approved := alice.Input(note("a quibbet, a quibbet, a quibbet"), noon)
 	f := &policytest.Facts{Holds: map[string]policytest.Held{approved.Event.ID: {Input: approved,
 		Reasons: []nostr.Reason{policy.HoldFor("content.unscreened").Reason}, Approved: true}}}
-	if got := answer(decide(c, f, approved)); got != "accept" {
+	if got := answer(decide(c, f, seeded(t, approved))); got != "accept" {
 		t.Errorf("the approved event: got %q, want it accepted", got)
 	}
 	if len(box.drafts) != 0 {

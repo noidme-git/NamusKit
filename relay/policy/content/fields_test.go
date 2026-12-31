@@ -34,7 +34,7 @@ func TestTheRuleReadsTheFieldsItsOptionsName(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			c := chainOf(t, new(inbox).open, rule(standard))
-			if got := answer(decide(c, &policytest.Facts{}, alice.Input(test.event, noon))); got != test.want {
+			if got := answer(decide(c, &policytest.Facts{}, seeded(t, alice.Input(test.event, noon)))); got != test.want {
 				t.Errorf("got %q, want %q", got, test.want)
 			}
 		})
@@ -61,7 +61,7 @@ func TestJoinedFieldsAreReadAsOneText(t *testing.T) {
 		{draft, "accept"},
 	} {
 		c := chainOf(t, nil, rule(options))
-		if got := answer(decide(c, &policytest.Facts{}, alice.Input(test.event, noon))); got != test.want {
+		if got := answer(decide(c, &policytest.Facts{}, seeded(t, alice.Input(test.event, noon)))); got != test.want {
 			t.Errorf("kind %d: got %q, want %q", test.event.Kind, got, test.want)
 		}
 	}

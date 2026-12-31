@@ -69,7 +69,7 @@ func TestACorpusForEachClass(t *testing.T) {
 			for _, text := range each.found {
 				var box inbox
 				c := chainOf(t, box.open, rule(standard))
-				if got := answer(decide(c, &policytest.Facts{}, alice.Input(note(text), noon))); got != each.want {
+				if got := answer(decide(c, &policytest.Facts{}, seeded(t, alice.Input(note(text), noon)))); got != each.want {
 					t.Errorf("%q: got %q, want %q", text, got, each.want)
 				}
 				if len(box.drafts) != each.drafts {
@@ -79,7 +79,7 @@ func TestACorpusForEachClass(t *testing.T) {
 			for _, text := range each.clean {
 				var box inbox
 				c := chainOf(t, box.open, rule(standard))
-				if got := answer(decide(c, &policytest.Facts{}, alice.Input(note(text), noon))); got != "accept" {
+				if got := answer(decide(c, &policytest.Facts{}, seeded(t, alice.Input(note(text), noon)))); got != "accept" {
 					t.Errorf("%q: got %q, want it accepted", text, got)
 				}
 				if len(box.drafts) != 0 {

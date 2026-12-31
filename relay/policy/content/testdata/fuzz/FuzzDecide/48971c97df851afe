@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"fdade36df15a3a378c99ee72810f2a503dbae031fe4b27064514252a23278aaa\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"z\u200dorblat\",\"sig\":\"bd0f97747bbec3f16d8470628e8ac41ed60d7534c6d2d82cb0d929c712e4e6e1218c0c5dbadf89e5fe32689f29ac416445c7b6e6636211cd23f6f45ef31227a6\"}")

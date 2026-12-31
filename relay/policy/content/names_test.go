@@ -28,6 +28,7 @@ func TestAReservedNameIsRefusedInAProfileFromAKeyThatIsntAnOperators(t *testing.
 		{"a longer word", bob, `{"name": "supporter"}`, "accept"},
 		{"one written with an escape", bob, `{"name": "\u0053upport"}`, "reject " + refusedReserved},
 		{"one given twice, the second reserved", bob, `{"name": "bob", "name": "support"}`, "reject " + refusedReserved},
+		{"one given twice, the first reserved", bob, `{"name": "support", "name": "bob"}`, "reject " + refusedReserved},
 		{"one inside another value", bob, `{"name": {"first": "support"}, "website": ["support"]}`, "accept"},
 		{"a key in another case, as a reader that folds case takes it", bob, `{"Name": "support"}`,
 			"reject " + refusedReserved},
@@ -40,7 +41,7 @@ func TestAReservedNameIsRefusedInAProfileFromAKeyThatIsntAnOperators(t *testing.
 		t.Run(test.name, func(t *testing.T) {
 			c := chainOf(t, new(inbox).open, rule(standard))
 			in := test.by.Input(metadata(test.metadata), noon)
-			if got := answer(decide(c, &policytest.Facts{}, in)); got != test.want {
+			if got := answer(decide(c, &policytest.Facts{}, seeded(t, in))); got != test.want {
 				t.Errorf("got %q, want %q", got, test.want)
 			}
 		})
@@ -89,7 +90,7 @@ func TestMetadataThatIsntOneWholeJSONObjectIsRefused(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			c := chainOf(t, new(inbox).open, rule(standard))
 			in := test.by.Input(metadata(test.metadata), noon)
-			if got := answer(decide(c, &policytest.Facts{}, in)); got != test.want {
+			if got := answer(decide(c, &policytest.Facts{}, seeded(t, in))); got != test.want {
 				t.Errorf("got %q, want %q", got, test.want)
 			}
 		})
@@ -104,7 +105,7 @@ func TestAReservedNameElsewhereIsntRefused(t *testing.T) {
 		note("support for every zorb"),
 	} {
 		c := chainOf(t, new(inbox).open, rule(standard))
-		if got := answer(decide(c, &policytest.Facts{}, bob.Input(event, noon))); got != "accept" {
+		if got := answer(decide(c, &policytest.Facts{}, seeded(t, bob.Input(event, noon)))); got != "accept" {
 			t.Errorf("kind %d: got %q, want it accepted", event.Kind, got)
 		}
 	}

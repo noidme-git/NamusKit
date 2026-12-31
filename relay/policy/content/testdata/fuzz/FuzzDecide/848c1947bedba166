@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"3e907a1a3ca52e65595e547e32f1fd16ab7fb48de79695254630b602003515d8\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"a snorf, call 1234 5678\",\"sig\":\"a62834529516ef2e54391e272e22e767b2f3a522df545b468bae6da25d09cc0a15704d6b208e37da7cd1e7bcc96c9466c4c2fda508520f7c4494cc76830ef98c\"}")

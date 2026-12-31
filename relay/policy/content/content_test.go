@@ -13,6 +13,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/policy/content"
 	"github.com/noidme-git/NamusKit/relay/policy/policytest"
 	"github.com/noidme-git/NamusKit/relay/policy/profile"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // The tests drive the package through its one seam, as a relay does: a profile names the rule, Register makes it,
@@ -142,6 +143,13 @@ func decide(c *chain.Chain, f *policytest.Facts, in policy.Input) chain.Decision
 	return d
 }
 
+// seeded is in, once the seeds of FuzzDecide hold its event: every unit test here decides its events through it.
+func seeded(t *testing.T, in policy.Input) policy.Input {
+	t.Helper()
+	testkit.CheckSeeds(t, "FuzzDecide", in.Raw)
+	return in
+}
+
 // answer is a decision as a relay's log reads it: its action, and its reason unless it accepts.
 func answer(d chain.Decision) string {
 	if d.Action == policy.Accept {
@@ -191,7 +199,7 @@ func TestTheActionTable(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			var box inbox
 			c := chainOf(t, box.open, rule(standard))
-			if got := answer(decide(c, &policytest.Facts{}, alice.Input(test.event, noon))); got != test.want {
+			if got := answer(decide(c, &policytest.Facts{}, seeded(t, alice.Input(test.event, noon)))); got != test.want {
 				t.Errorf("got %q, want %q", got, test.want)
 			}
 			if len(box.drafts) != test.drafts {
@@ -219,7 +227,7 @@ func TestTheFirstRefusalWins(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			var box inbox
 			c := chainOf(t, box.open, rule(standard))
-			if got := answer(decide(c, &policytest.Facts{}, alice.Input(note(test.text), noon))); got != test.want {
+			if got := answer(decide(c, &policytest.Facts{}, seeded(t, alice.Input(note(test.text), noon)))); got != test.want {
 				t.Errorf("got %q, want %q", got, test.want)
 			}
 			if len(box.drafts) != 0 {
@@ -236,7 +244,7 @@ func TestHoldsCollect(t *testing.T) {
 	second := `{"id": "titles", "screen": "@lists/screen.json", "fields": [{"kinds": [1], "content": true}],
 	  "on": [{"classes": ["watched"], "action": "hold"}]}`
 	c := chainOf(t, nil, rule(holdsWatched), rule(second))
-	d := decide(c, &policytest.Facts{}, alice.Input(note("a zorblat and a quibbet"), noon))
+	d := decide(c, &policytest.Facts{}, seeded(t, alice.Input(note("a zorblat and a quibbet"), noon)))
 	want := []string{heldListed, "restricted: held for review [hold.titles.watched]"}
 	if d.Action != policy.Hold || len(d.Holds) != len(want) {
 		t.Fatalf("got %s with holds %v, want a hold with %q", d.Action, d.Holds, want)
@@ -266,7 +274,7 @@ func TestNoAnswerRepeatsTheEventsText(t *testing.T) {
 	for _, test := range tests {
 		var box inbox
 		c := chainOf(t, box.open, rule(standard))
-		got := answer(decide(c, &policytest.Facts{}, alice.Input(note(test.text), noon)))
+		got := answer(decide(c, &policytest.Facts{}, seeded(t, alice.Input(note(test.text), noon))))
 		if got != test.want {
 			t.Errorf("%q: got %q, want %q", test.text, got, test.want)
 		}

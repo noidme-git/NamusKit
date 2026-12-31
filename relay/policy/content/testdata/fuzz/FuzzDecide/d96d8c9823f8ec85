@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"3e74f88ab923d9ba1b7245c447dc31a97326d49a92d507ad7543d212c015811d\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"reach me: 9876 5432, any time\",\"sig\":\"be22f04c5362c4165170955ca77f25ecc69c823d9f6ac77ca36033dbea38360075db13048b58b5af514aeb72b0589f124eaeca603df3c9a79908086507273b3e\"}")

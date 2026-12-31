@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"2b42935f0063009d9f59e69ad6c2cf960b8b58d49ae3fd18be3eb156fd898594\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":30402,\"tags\":[[\"d\",\"a\"],[\"title\",\"lamp\"],[\"summary\",\"call 1234 5678\"]],\"content\":\"a lamp\",\"sig\":\"4396a01152ddf44c8ad5fe97d3c22c4b030d238b8e76b1c0c215c9d51e7e3201a37efc46b280527ad6bb4190213aa27e3c27fb17090d25e34b9386e9ac8f196b\"}")

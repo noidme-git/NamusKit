@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"screen\": \"@lists/screen.json\", \"fields\": [\n\t\t    {\"content\": true}, {\"kinds\": [2]}], \"on\": [{\"classes\": [\"contact\"], \"action\": \"reject\"}]}")

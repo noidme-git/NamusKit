@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"504d719dc70f26e22ff540f93598d3e826a1ea606737d482ad1c4c4dd0ee9932\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":30402,\"tags\":[[\"d\",\"a\"],[\"title\",\"lamp\"],[\"summary\",\"brass\",\"1234 5678\"]],\"content\":\"a lamp\",\"sig\":\"3d7d8d3a8383cb8fd8466d8eb527de370f38b3a0553bbfb4639fd4c391afb209c389628047c191a44ef7b5138754e5e58ab7f63715c07c34f217c7d78d55a07c\"}")

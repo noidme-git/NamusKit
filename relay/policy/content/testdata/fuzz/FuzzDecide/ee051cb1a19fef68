@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"1f919291d752537c91021619ab7ed3437913172d5617bb1335b4f0c908c092db\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"a quibbet, call 1234 5678\",\"sig\":\"694e7a6a522c73eb1f881cd56a4f2fdd0fa765743f1fed728101ff87b2d5bbdc5a408db18d7a4abb40f941417b40da1a3a3001f7e875afadf7f6000e82404e56\"}")
