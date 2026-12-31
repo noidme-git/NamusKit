@@ -33,10 +33,10 @@
 // ssh is the command that opens a session with the worker: the ssh program, by its absolute path, then its
 // arguments, the worker's host among them. The worker's account runs mod-worker's bridge as the forced command of the
 // member's SSH key, so the command names none, and SSH says whose the session is. key is the file that holds the
-// member's signing key, 64 hex digits or an nsec, whose npub the worker's configuration lists under the member; and
-// evidence, the file that holds the evidence key's private half, 64 hex digits, for evidence open, kept off the
-// server. Each is a file only its owner may read (package keyfile), beside the configuration when its path is
-// relative. Neither key is ever sent.
+// member's signing key, 64 hex digits or an nsec, whose npub the worker's configuration lists under the member: a key
+// for that worker alone, as a request names no worker (package staff). evidence is the file that holds the evidence
+// key's private half, 64 hex digits, for evidence open, kept off the server. Each is a file only its owner may read
+// (package keyfile), beside the configuration when its path is relative. Neither key is ever sent.
 //
 // A command opens its session only once its request passes the protocol's rules and is signed: one the protocol
 // refuses, such as a takedown with no reason, it refuses in the protocol's words, and sends nothing.

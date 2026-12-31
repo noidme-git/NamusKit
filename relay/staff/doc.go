@@ -33,7 +33,9 @@
 //
 // A line that isn't such an event is refused with the event's own refusals, NotARequest, NotTheMembers,
 // OutsideWindow, NoTags, TooLong, or nostr's WrongID or BadSignature, each at its path in the event. A request passes
-// again within its window: the desk records it each time, and a case already decided refuses a second decision.
+// again within its window: the desk records it each time, and a case already decided refuses a second decision. And it
+// names no worker, so one who is on the staff of two has a key for each: what they sign for one is then NotTheMembers
+// at the other.
 //
 // What each op does is the desk's (see Desk), and what each takes:
 //
