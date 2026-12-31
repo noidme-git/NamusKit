@@ -87,9 +87,11 @@ type listingReasonExpect struct {
 }
 
 // kitParts are the parts of a listing the kit reads a relay's refusal as about, by the field the refusal names, as
-// the kit's listing-reasons area gives them: a refusal that names a field is of an invalid listing, with a problem in
-// each part that field carries, and in none for a field no person fills in. It fails the test when two of the area's
-// cases read one field two ways.
+// the kit's listing-reasons area gives them: an invalid answer that names a field is of an invalid listing, with a
+// problem in each part that field carries, and in none for a field no person fills in. Every other case of the area
+// is checked against what the relay means by its answer (relayMeaning), so each of the area's cases counts. It fails
+// the test when the kit reads an answer as the relay doesn't mean it, and when two of the area's cases read one field
+// two ways.
 func kitParts(t *testing.T) map[string][]string {
 	t.Helper()
 	parts := map[string][]string{}
@@ -98,7 +100,16 @@ func kitParts(t *testing.T) map[string][]string {
 		var expect listingReasonExpect
 		c.Decode(t, &input, &expect)
 		reason, err := nostr.ParseReason(input.Message)
-		if err != nil || reason.Field == "" || expect.Error != "invalid" {
+		if err != nil || reason.Code != nostr.CodeInvalid || reason.Field == "" {
+			if meaning, reads := relayMeaning(reason, err); !reads(expect) {
+				t.Errorf("the kit's area reads %q, %q, as %+v; the relay means %s", c.Name, input.Message, expect,
+					meaning)
+			}
+			continue
+		}
+		if expect.State != "" || expect.Error != "invalid" || expect.RetryAfter != 0 {
+			t.Errorf("the kit's area reads %q, %q, as %+v; the relay means an invalid listing, with a problem at @%s",
+				c.Name, input.Message, expect, reason.Field)
 			continue
 		}
 		read := append([]string{}, expect.Fields...)
@@ -110,13 +121,62 @@ func kitParts(t *testing.T) map[string][]string {
 	return parts
 }
 
+// relayMeaning is what the relay means by an answer to a listing that names no field at fault, by its code as NIP-01
+// and package nostr give each, and by its rule, in the terms of the kit's listing-reasons area: its words, and
+// whether a case's expect reads the answer so.
+//
+//   - text that isn't a reason, which no relay that follows NIP-01 writes: an error, with no part at fault and no wait;
+//   - duplicate: the relay has the event, so the listing is live;
+//   - a hold, as policy.HoldFor writes one, and the template's hold rule sends: the listing is in review;
+//   - a refusal by the quota rule, whatever its code: a limit on the sender's listings is reached;
+//   - rate-limited: a wait, of the reason's retry in whole seconds, or none;
+//   - auth-required: a login first;
+//   - error: a relay that failed, which refused nothing;
+//   - any other refusal: the listing isn't taken, with no part at fault and no wait: not allowed, or invalid. A
+//     mute is one: NIP-01 gives it with OK false, for an ephemeral event no one was listening to.
+func relayMeaning(reason nostr.Reason, err error) (string, func(listingReasonExpect) bool) {
+	none := func(e listingReasonExpect) bool { return len(e.Fields) == 0 && len(e.Codes) == 0 && e.RetryAfter == 0 }
+	state := func(state string) func(listingReasonExpect) bool {
+		return func(e listingReasonExpect) bool { return e.State == state && e.Error == "" && none(e) }
+	}
+	failure := func(errors ...string) func(listingReasonExpect) bool {
+		return func(e listingReasonExpect) bool { return e.State == "" && slices.Contains(errors, e.Error) && none(e) }
+	}
+	switch {
+	case err != nil:
+		return "no reason: an error, with no part at fault and no wait", func(e listingReasonExpect) bool {
+			return e.State == "" && e.Error != "" && none(e)
+		}
+	case reason.Code == nostr.CodeDuplicate:
+		return "an event it has: live", state("live")
+	case policy.Verdict{Action: policy.Hold, Reason: reason}.Validate() == nil:
+		return "a hold for review: inReview", state("inReview")
+	case reason.Rule == "quota" || strings.HasPrefix(reason.Rule, "quota."):
+		return "a quota's limit: limitReached", failure("limitReached")
+	case reason.Code == nostr.CodeRateLimited:
+		wait := int(reason.Retry / time.Second)
+		return fmt.Sprintf("a wait of %d seconds: rateLimited", wait), func(e listingReasonExpect) bool {
+			return e.State == "" && e.Error == "rateLimited" && len(e.Fields) == 0 && len(e.Codes) == 0 &&
+				e.RetryAfter == wait
+		}
+	case reason.Code == nostr.CodeCredentialRequired:
+		return "a login first: unauthorized", failure("unauthorized")
+	case reason.Code == nostr.CodeError:
+		return "a relay that failed: networkUnavailable", failure("networkUnavailable")
+	default:
+		return "a listing it doesn't take, with no part at fault: notAllowed, or invalid", failure("notAllowed",
+			"invalid")
+	}
+}
+
 // Each refusal of a listing by the public-listings template names a field the kit reads as the part of the listing
 // the refusal is about, as the kit's listing-reasons area reads fields: the title, for a title missing, too long or
 // with a phone number in it; the details, for a description or a summary too long or with contact details in it; the
-// locality, for a place's name too long or with them, or its cells; and the photos, the category and the price, for
-// the rules that read them. A key that isn't one and a missing expiry name fields the kit reads as no part, since
-// the kit fills them in itself. Each listing comes from a new key at listingsNow, and is refused by the rule its row
-// names. The kit has written the area, so a run without it fails.
+// locality, for a place's name too long or with them, or its cells; the price, for a price, a range's upper amount or
+// a label of its bands the rules don't take; and the photos and the category, for the rules that read them. A key
+// that isn't one and a missing expiry name fields the kit reads as no part, since the kit fills them in itself, as
+// does a required attribute's missing spec, which the kit reads as no part yet. Each listing comes from a new key at
+// listingsNow, and is refused by the rule its row names. The kit has written the area, so a run without it fails.
 func TestListingReasonsVectors(t *testing.T) {
 	parts := kitParts(t)
 	const details = "A sharp hand saw."
@@ -168,6 +228,15 @@ func TestListingReasonsVectors(t *testing.T) {
 			[]string{"price", "100", "XAU"}), details), "price", "price"},
 		{"a price, in a category that takes none", listingOf(replaced(sawTags("key-1"), "t", []string{"t", "found"}),
 			"A key ring, found by the park."), "price", "price"},
+		{"a malformed price", listingOf(replaced(sawTags("saw-1"), "price", []string{"price", "1e3", "XTS"}), details),
+			"price", "price"},
+		{"a range's upper amount below its price", listingOf(append(sawTags("saw-1"), []string{"price_max", "50"}),
+			details), "price", "price"},
+		{"a band its price doesn't reach", listingOf(append(sawTags("saw-1"), []string{"L", "shop"},
+			[]string{"l", "price:XTS:500", "shop"}), details), "catalogue", "price"},
+		{"a band's label outside the catalogue's namespace", listingOf(append(sawTags("saw-1"), []string{"L", "other"},
+			[]string{"l", "price:XTS:100", "other"}), details), "catalogue", "price"},
+		{"no spec of a required attribute", listingOf(replaced(sawTags("saw-1"), "spec"), details), "catalogue", ""},
 		{"a key longer than 57", listingOf(sawTags(strings.Repeat("s", 58)), details), "tags", ""},
 		{"no expiration", listingOf(replaced(sawTags("saw-1"), "expiration"), details), "expiry", ""},
 	}
