@@ -53,9 +53,9 @@ type watchAPI struct {
 	origin string
 	// bodyBytes is the most bytes a request's body holds.
 	bodyBytes int64
-	// spent remembers the IDs of the credentials taken, each until its date leaves the window, so a request copied on
-	// its way can't be sent again while its credential would pass: a delete again can't remove the watch its owner put
-	// back, nor a put again bring back the watch its owner deleted.
+	// spent remembers the IDs of the credentials taken, each until it stops passing (httpauth.Window.Ends), so a
+	// request copied on its way can't be sent again while its credential would pass: a delete again can't remove the
+	// watch its owner put back, nor a put again bring back the watch its owner deleted.
 	spent *replay.Memory[string]
 	// events is told of each watch the store lets go at a device's request.
 	events watchEvents
@@ -140,7 +140,7 @@ func (a *watchAPI) verify(r *http.Request, body []byte, window httpauth.Window, 
 	if err != nil {
 		return "", err
 	}
-	if !a.spent.Take(event.ID, time.Unix(event.CreatedAt, 0).Add(window.Before), now) {
+	if !a.spent.Take(event.ID, window.Ends(event), now) {
 		return "", errTakenBefore
 	}
 	return event.PubKey, nil

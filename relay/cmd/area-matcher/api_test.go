@@ -111,6 +111,14 @@ func (f *apiFixture) signed(t *testing.T, signer nostrtest.Signer, method, targe
 	return r
 }
 
+// send sends a request for the watch saved-1, by method with body, whose credential is header: one copied on its way
+// when header was sent before.
+func (f *apiFixture) send(method, header, body string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, "/watch/v1/saved-1", strings.NewReader(body))
+	r.Header.Set("Authorization", header)
+	return f.do(r)
+}
+
 // do sends r to the API, and gives its answer.
 func (f *apiFixture) do(r *http.Request) *httptest.ResponseRecorder {
 	answer := httptest.NewRecorder()
@@ -184,27 +192,48 @@ func TestAnotherKeyReachesOnlyItsOwnWatches(t *testing.T) {
 func TestACredentialIsTakenOnce(t *testing.T) {
 	f := newAPIFixture(t, watchstore.DefaultLimits(), nil)
 	put := credential(t, alice(), http.MethodPut, testOrigin+"/watch/v1/saved-1", watchBody, f.clock.Now())
-	send := func(method, header, body string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(method, "/watch/v1/saved-1", strings.NewReader(body))
-		r.Header.Set("Authorization", header)
-		return f.do(r)
-	}
-	wantStatus(t, "the put", send(http.MethodPut, put, watchBody), http.StatusNoContent)
+	wantStatus(t, "the put", f.send(http.MethodPut, put, watchBody), http.StatusNoContent)
 	f.clock.Advance(time.Second)
 	remove := credential(t, alice(), http.MethodDelete, testOrigin+"/watch/v1/saved-1", "", f.clock.Now())
-	wantStatus(t, "the delete", send(http.MethodDelete, remove, ""), http.StatusNoContent)
+	wantStatus(t, "the delete", f.send(http.MethodDelete, remove, ""), http.StatusNoContent)
 
 	f.clock.Advance(time.Second)
-	answer := send(http.MethodPut, put, watchBody)
-	wantStatus(t, "the put copied", answer, http.StatusUnauthorized)
+	wantStatus(t, "the put copied", f.send(http.MethodPut, put, watchBody), http.StatusUnauthorized)
 	if _, _, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: "saved-1"}); found {
 		t.Fatal("a put copied brought back the watch its owner deleted")
 	}
 	wantStatus(t, "the put again", f.do(f.signed(t, alice(), http.MethodPut, "/watch/v1/saved-1", watchBody)),
 		http.StatusNoContent)
-	wantStatus(t, "the delete copied", send(http.MethodDelete, remove, ""), http.StatusUnauthorized)
+	wantStatus(t, "the delete copied", f.send(http.MethodDelete, remove, ""), http.StatusUnauthorized)
 	if _, _, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: "saved-1"}); !found {
 		t.Fatal("a delete copied removed the watch its owner put back")
+	}
+}
+
+// TestACredentialCopiedIsRefusedToTheLast: a credential is taken once for as long as it passes, its last instant
+// included, so a request copied and kept until then is refused too; an instant later its date is outside the window.
+func TestACredentialCopiedIsRefusedToTheLast(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		after time.Duration
+	}{
+		{"an instant before its last", time.Minute - 1},
+		{"its last instant", time.Minute},
+		{"an instant after its last", time.Minute + 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newAPIFixture(t, watchstore.DefaultLimits(), nil)
+			put := credential(t, alice(), http.MethodPut, testOrigin+"/watch/v1/saved-1", watchBody, f.clock.Now())
+			wantStatus(t, "the put", f.send(http.MethodPut, put, watchBody), http.StatusNoContent)
+			wantStatus(t, "the delete", f.do(f.signed(t, alice(), http.MethodDelete, "/watch/v1/saved-1", "")),
+				http.StatusNoContent)
+
+			f.clock.Advance(tc.after)
+			wantStatus(t, "the put copied", f.send(http.MethodPut, put, watchBody), http.StatusUnauthorized)
+			if _, _, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: "saved-1"}); found {
+				t.Error("a put copied brought back the watch its owner deleted")
+			}
+		})
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -209,6 +210,36 @@ func TestVerifyRefuses(t *testing.T) {
 			}
 			if event.ID != "" {
 				t.Errorf("Verify returned an event with its refusal")
+			}
+		})
+	}
+}
+
+// TestACredentialPassesUntilItsWindowEnds: Ends is the first instant a credential no longer passes, whenever in the
+// window it was made and however long the window is, so a server that remembers one until then refuses each copy of it
+// that Verify would pass.
+func TestACredentialPassesUntilItsWindowEnds(t *testing.T) {
+	alice := nostrtest.NewSigner("alice")
+	put := httpauth.Request{Method: "PUT", URL: sampleURL, Body: sampleBody}
+	for _, test := range []struct {
+		name   string
+		made   int64
+		window httpauth.Window
+	}{
+		{"made at the time of the check", checkedAt, window},
+		{"made at the window's start", checkedAt - 60, window},
+		{"made at the window's end", checkedAt + 10, window},
+		{"a window of no time before the check", checkedAt, httpauth.Window{}},
+		{"the longest window", checkedAt, httpauth.Window{Before: math.MaxInt64}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			event := credential(t, alice, func(e *nostr.Event) { e.CreatedAt = test.made })
+			ends := test.window.Ends(event)
+			if _, err := httpauth.Verify(header(t, event), put, test.window, ends.Add(-1)); err != nil {
+				t.Errorf("Verify, an instant before the credential's window ends: %v", err)
+			}
+			if _, err := httpauth.Verify(header(t, event), put, test.window, ends); err != httpauth.OutsideWindow {
+				t.Errorf("Verify as the credential's window ends: %v, want OutsideWindow", err)
 			}
 		})
 	}
