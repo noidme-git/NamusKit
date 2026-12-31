@@ -16,6 +16,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/removals"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/watch"
@@ -192,7 +193,7 @@ func (f *intakeFixture) followListings(t *testing.T, live, stored follow.Source,
 			once.Do(func() { settled <- s })
 		}
 	}}
-	follower, err := newFollower(live, stored, []nostr.Kind{30402}, points, f.store, o)
+	follower, err := newFollower(relaylink.Link{Live: live, Stored: stored}, []nostr.Kind{30402}, points, f.store, o)
 	if err != nil {
 		t.Fatal(err)
 	}

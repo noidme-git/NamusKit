@@ -85,6 +85,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/control"
 	"github.com/noidme-git/NamusKit/relay/counts"
 	"github.com/noidme-git/NamusKit/relay/follow"
+	"github.com/noidme-git/NamusKit/relay/httpserver"
 	"github.com/noidme-git/NamusKit/relay/instance"
 	"github.com/noidme-git/NamusKit/relay/pushclient"
 	"github.com/noidme-git/NamusKit/relay/reload"
@@ -99,6 +100,9 @@ const watchesJournal = "watches"
 
 // expireEvery is how often the matcher drops the watches that have ended.
 const expireEvery = time.Minute
+
+// shutdownWait is how long the matcher lets the requests it's answering finish once it's told to stop.
+const shutdownWait = 30 * time.Second
 
 // The outcomes the matcher counts beside the API's.
 const (
@@ -186,7 +190,7 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 		return err
 	}
 	count := func(name string) { tally.Add(name, 1) }
-	live, stored, err := c.Relay.sources(clock)
+	relay, err := c.Relay.Open(clock)
 	if err != nil {
 		return fmt.Errorf("the relay: %w", err)
 	}
@@ -195,7 +199,7 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 		return err
 	}
 	defer closeLogged(points.Close, "the resume journal", log)
-	follower, err := newFollower(live, stored, c.Kinds, points, store, follow.Options{Clock: clock, Log: log})
+	follower, err := newFollower(relay, c.Kinds, points, store, follow.Options{Clock: clock, Log: log})
 	if err != nil {
 		return err
 	}
@@ -250,7 +254,9 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 		})
 	})
 	log("serving")
-	if err := serve(ctx, listener, api, c.Limits, func() { count(countHTTPErrors) }); err != nil {
+	if err := httpserver.Serve(ctx, listener, api, httpserver.Options{Limits: c.Limits.Limits,
+		BodyBytes: int64(c.Limits.BodyBytes), ShutdownWait: shutdownWait,
+		Errors: func() { count(countHTTPErrors) }}); err != nil {
 		return fmt.Errorf("the server failed: %w", err)
 	}
 	select {

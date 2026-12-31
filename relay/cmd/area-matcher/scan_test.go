@@ -17,6 +17,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/follow/followtest"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/relaylink"
 )
 
 // fakeScanFlag, as the test binary's first argument, has the binary act as a relay's scan (TestMain): it prints the
@@ -117,10 +118,10 @@ func listingsInOneSecond(t *testing.T, count int) ([]nostr.Event, string) {
 // as the matcher makes it, until its backfill ends and it goes live, and gives the listings it matched, each once,
 // with what the follower logged. A follower whose read fails before it goes live is stopped as it waits to read
 // again, and fails the test.
-func backfilledMatches(t *testing.T, relay relayConfig, live follow.Source) (map[string]bool, []string) {
+func backfilledMatches(t *testing.T, relay relaylink.Config, live follow.Source) (map[string]bool, []string) {
 	t.Helper()
 	f := newIntakeFixture(t)
-	_, stored, err := relay.sources(f.clock)
+	link, err := relay.Open(f.clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,14 +129,15 @@ func backfilledMatches(t *testing.T, relay relayConfig, live follow.Source) (map
 	defer cancel()
 	var states []follow.State
 	var lines []string
-	follower, err := newFollower(live, stored, []nostr.Kind{30402}, nil, f.store, follow.Options{Clock: f.clock,
-		OnState: func(s follow.State) {
-			states = append(states, s)
-			if s == follow.Live || s == follow.Reconnecting {
-				cancel()
-			}
-		},
-		Log: func(line string) { lines = append(lines, line) }})
+	follower, err := newFollower(relaylink.Link{Live: live, Stored: link.Stored}, []nostr.Kind{30402}, nil, f.store,
+		follow.Options{Clock: f.clock,
+			OnState: func(s follow.State) {
+				states = append(states, s)
+				if s == follow.Live || s == follow.Reconnecting {
+					cancel()
+				}
+			},
+			Log: func(line string) { lines = append(lines, line) }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +171,7 @@ func TestACrowdedSecondIsReadInFull(t *testing.T) {
 		return cappedRelay{Source: relay, most: follow.DefaultPage}
 	}
 	// The socket's host is a name, which a ws:// read refuses before it dials: the live reads come from relayFor.
-	scanned := relayConfig{URL: "ws://relay.example.org/", MaxMessage: 1 << 16,
+	scanned := relaylink.Config{URL: "ws://relay.example.org/", MaxMessage: 1 << 16,
 		Scan: []string{binary, fakeScanFlag + path}}
 	matched, _ := backfilledMatches(t, scanned, relayFor())
 	if len(matched) != len(events) {
@@ -177,7 +179,7 @@ func TestACrowdedSecondIsReadInFull(t *testing.T) {
 			len(matched), len(events))
 	}
 
-	socketOnly := relayConfig{URL: "ws://relay.example.org/", MaxMessage: 1 << 16, SocketOnly: true}
+	socketOnly := relaylink.Config{URL: "ws://relay.example.org/", MaxMessage: 1 << 16, SocketOnly: true}
 	matched, lines := backfilledMatches(t, socketOnly, relayFor())
 	if len(matched) != follow.DefaultPage {
 		t.Errorf("over the socket alone, the matcher matched %d listings of the crowded second, want the cap's %d",

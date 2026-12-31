@@ -8,6 +8,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/removals"
 	"github.com/noidme-git/NamusKit/relay/watch"
 	"github.com/noidme-git/NamusKit/relay/watchstore"
@@ -92,18 +93,18 @@ func openResume(dir string, log func(line string)) (*journal.Journal[follow.Resu
 }
 
 // newFollower makes the follower of the listings of kinds, and of the requests to delete events (NIP-09), which
-// remove them, with options o, of which it keeps the caller's clock, log and states told: it reads those the relay
-// holds from stored, the relay's scan, or from live when stored is nil; then those that arrive, from live; and
-// carries on, once started again, from the resume point it keeps in points. Its log names no listing.
+// remove them, on relay, with options o, of which it keeps the caller's clock, log and states told: it reads those the
+// relay holds from its stored source, its scan, or from its socket when it has none; then those that arrive, from its
+// socket; and carries on, once started again, from the resume point it keeps in points. Its log names no listing.
 //
 // Started again, it reads from its resume point less a margin: the follower's own (follow.DefaultMargin), for the
 // events the relay lets be dated behind their arrival, and the longest quiet period of the watches kept, with the
 // time an alert due can wait for the alerter (dueEvery). So it reads again every listing an alert waited for as the
 // matcher stopped, which arrived within that quiet period, for the watch's throttle to count it again.
-func newFollower(live, stored follow.Source, kinds []nostr.Kind, points *journal.Journal[follow.ResumePoint],
+func newFollower(relay relaylink.Link, kinds []nostr.Kind, points *journal.Journal[follow.ResumePoint],
 	watches *watchstore.Store, o follow.Options) (*follow.Follower, error) {
 	read := append(slices.Clone(kinds), removals.DeletionKind)
-	o.Stored, o.Resume = stored, points
+	o.Resume = points
 	o.Margin = follow.DefaultMargin + watches.LongestQuietPeriod() + dueEvery
-	return follow.New(live, nostr.Filter{Kinds: read}, o)
+	return relay.Follower(nostr.Filter{Kinds: read}, o)
 }

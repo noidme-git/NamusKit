@@ -9,8 +9,9 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
-	"github.com/noidme-git/NamusKit/relay/follow"
+	"github.com/noidme-git/NamusKit/relay/httpserver"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/strict"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/watchstore"
@@ -47,12 +48,12 @@ func TestReadConfigKeepsTheDefaults(t *testing.T) {
 	want := matcherConfig{V: 1, Listen: "[::1]:8091", Origin: "https://relay.example.org",
 		Profile: filepath.Join(dir, "profile.json"), State: "/var/lib/area-matcher",
 		Control: "/run/area-matcher/control.sock", Kinds: []nostr.Kind{30402},
-		Relay: relayConfig{URL: "ws://[::1]:7777/", MaxMessage: 131072,
+		Relay: relaylink.Config{URL: "ws://[::1]:7777/", MaxMessage: 131072,
 			Scan: []string{"/usr/local/bin/relay", "--config=/etc/relay/relay.conf", "scan"}},
 		Store: storeConfig{MaxPerOwner: defaults.MaxPerOwner, MaxWatches: defaults.MaxWatches},
-		Limits: serverLimits{ReadHeader: config.Duration(10 * time.Second), Read: config.Duration(30 * time.Second),
-			Write: config.Duration(30 * time.Second), Idle: config.Duration(2 * time.Minute), HeaderBytes: 16384,
-			BodyBytes: 65536, MaxRemembered: 10_000}}
+		Limits: serverLimits{Limits: httpserver.Limits{ReadHeader: config.Duration(10 * time.Second),
+			Read: config.Duration(30 * time.Second), Write: config.Duration(30 * time.Second),
+			Idle: config.Duration(2 * time.Minute), HeaderBytes: 16384}, BodyBytes: 65536, MaxRemembered: 10_000}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the minimal configuration reads as\n%+v\nwant\n%+v", got, want)
 	}
@@ -74,11 +75,11 @@ func TestReadConfigTakesEachValue(t *testing.T) {
 	want := matcherConfig{V: 1, Listen: ":8091", Origin: "https://watch.example.org:8443",
 		Profile: "/etc/area-matcher/profile.json", State: "/srv/area-matcher",
 		Control: "/srv/area-matcher/control/socket", Kinds: []nostr.Kind{30402, 30403},
-		Relay: relayConfig{URL: "ws://[::1]:7777/", MaxMessage: 131072, SocketOnly: true},
+		Relay: relaylink.Config{URL: "ws://[::1]:7777/", MaxMessage: 131072, SocketOnly: true},
 		Store: storeConfig{MaxPerOwner: 4, MaxWatches: 50},
-		Limits: serverLimits{ReadHeader: config.Duration(5 * time.Second), Read: config.Duration(20 * time.Second),
-			Write: config.Duration(15 * time.Second), Idle: config.Duration(time.Minute), HeaderBytes: 8192,
-			BodyBytes: 32768, MaxRemembered: 500}}
+		Limits: serverLimits{Limits: httpserver.Limits{ReadHeader: config.Duration(5 * time.Second),
+			Read: config.Duration(20 * time.Second), Write: config.Duration(15 * time.Second),
+			Idle: config.Duration(time.Minute), HeaderBytes: 8192}, BodyBytes: 32768, MaxRemembered: 500}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the configuration reads as\n%+v\nwant\n%+v", got, want)
 	}
@@ -115,7 +116,7 @@ func TestReadConfigIsRefused(t *testing.T) {
 			`"state": "/var/lib/area-matcher", "limits": {"bodyBytes": 0},`, "$.limits.bodyBytes", notAboveZero},
 		{"no wait for a header", `"state": "/var/lib/area-matcher",`,
 			`"state": "/var/lib/area-matcher", "limits": {"readHeader": "0s"},`, "$.limits.readHeader",
-			notAboveZero},
+			httpserver.Unbounded},
 		{"a key where a value goes", `"listen": "[::1]:8091"`, `"listen": "` + strings.Repeat("ab", 32) + `"`,
 			"$.listen", config.InlineKey},
 	}
@@ -152,13 +153,13 @@ func TestReadConfigChecksTheRelay(t *testing.T) {
 		path    string
 		problem strict.Problem
 	}{
-		{"neither a scan nor socketOnly", reachedRelay, "$.relay.scan", noScan},
+		{"neither a scan nor socketOnly", reachedRelay, "$.relay.scan", relaylink.NoScan},
 		{"a scan and socketOnly", reachedRelay + ", " + relayScan + `, "socketOnly": true`, "$.relay.socketOnly",
-			scanAndSocketOnly},
+			relaylink.ScanAndSocketOnly},
 		{"a scan's binary on a relative path", reachedRelay + `, "scan": ["relay", "scan"]`, "$.relay.scan[0]",
-			scanNotAbsolute},
-		{"no url", `"maxMessage": 131072, ` + relayScan, "$.relay.url", noRelayURL},
-		{"no message limit", `"url": "ws://[::1]:7777/", ` + relayScan, "$.relay.maxMessage", noMaxMessage},
+			relaylink.ScanNotAbsolute},
+		{"no url", `"maxMessage": 131072, ` + relayScan, "$.relay.url", relaylink.NoURL},
+		{"no message limit", `"url": "ws://[::1]:7777/", ` + relayScan, "$.relay.maxMessage", relaylink.NoMaxMessage},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -168,31 +169,5 @@ func TestReadConfigChecksTheRelay(t *testing.T) {
 				t.Fatalf("readConfig = %v, want %q at %s", err, tc.problem, tc.path)
 			}
 		})
-	}
-}
-
-// TestTheRelaysStoredListingsAreReadThroughItsScan: the relay's sources are its socket for the listings that
-// arrive, and its scan for those it stores, the follower's Options.Stored; only a relay the configuration says has
-// no scan has no stored source of its own, so its follower reads those over the socket too.
-func TestTheRelaysStoredListingsAreReadThroughItsScan(t *testing.T) {
-	scanned := relayConfig{URL: "ws://[::1]:7777/", MaxMessage: 131072, Scan: []string{"/usr/local/bin/relay", "scan"}}
-	live, stored, err := scanned.sources(testkit.NewManualClock(time.Unix(1_800_000_000, 0)))
-	if err != nil {
-		t.Fatalf("sources: %v", err)
-	}
-	if _, isSocket := live.(*follow.SocketSource); !isSocket {
-		t.Errorf("the live source is a %T, want the relay's socket", live)
-	}
-	if _, isScan := stored.(*follow.ScanSource); !isScan {
-		t.Errorf("the stored source is a %T, want the relay's scan", stored)
-	}
-
-	socketOnly := relayConfig{URL: "ws://[::1]:7777/", MaxMessage: 131072, SocketOnly: true}
-	live, stored, err = socketOnly.sources(testkit.NewManualClock(time.Unix(1_800_000_000, 0)))
-	if err != nil {
-		t.Fatalf("sources: %v", err)
-	}
-	if _, isSocket := live.(*follow.SocketSource); !isSocket || stored != nil {
-		t.Errorf("a relay with no scan has the sources %T and %T, want its socket alone", live, stored)
 	}
 }
