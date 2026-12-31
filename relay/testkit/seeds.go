@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -38,9 +39,9 @@ const notOneSeed seedFault = "not one []byte value, as go test -fuzz writes one"
 // its seed is written. A file of the corpus that isn't one []byte value fails t too.
 //
 // With SeedsWrite set to 1, it writes each input the corpus doesn't hold instead, in a file named for the first 16 hex
-// digits of its contents' SHA-256, as go test -fuzz names one. A run of five dashes and the 1 of "nsec1" are written
-// as hex escapes, so no seed holds a private key block or a Nostr secret key as text a scanner finds, as no file of
-// the tree may, and each reads back as the bytes it was.
+// digits of its contents' SHA-256, as go test -fuzz names one. A run of five dashes, the 1 of "nsec1" and the last dot
+// of an IPv4 address are written as hex escapes, so no seed holds a private key block, a Nostr secret key or an address
+// as text a scanner finds, as no file of the tree may, and each reads back as the bytes it was.
 func CheckSeeds(t testing.TB, fuzz string, inputs ...[]byte) {
 	t.Helper()
 	folder := filepath.Join("testdata", "fuzz", fuzz)
@@ -118,11 +119,12 @@ func writeSeed(folder string, input []byte) error {
 	return os.WriteFile(filepath.Join(folder, hex.EncodeToString(sum[:8])), []byte(contents), 0o644)
 }
 
-// seedLiteral is input as a Go string literal, as strconv.Quote writes it, but with each run of five dashes, and the
-// 1 of each "nsec1" in any case, written as hex escapes. Neither is ever part of an escape strconv.Quote writes, so
-// the literal reads back as input.
+// seedLiteral is input as a Go string literal, as strconv.Quote writes it, but with each run of five dashes, the 1 of
+// each "nsec1" in any case, and the last dot of each four dotted numbers written as hex escapes. None is ever part of
+// an escape strconv.Quote writes, so the literal reads back as input.
 func seedLiteral(input []byte) string {
 	literal := strings.ReplaceAll(strconv.Quote(string(input)), "-----", strings.Repeat(`\x2d`, 5))
+	literal = regexp.MustCompile(`([0-9]+\.[0-9]+\.[0-9]+)\.([0-9])`).ReplaceAllString(literal, `$1\x2e$2`)
 	var written strings.Builder
 	for {
 		at := indexASCIIFold(literal, "nsec1")

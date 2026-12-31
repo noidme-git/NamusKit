@@ -117,6 +117,28 @@ func TestCheckSeedsWritesTheSeedsTheCorpusLacksWhenAsked(t *testing.T) {
 	}
 }
 
+// TestASeedNeverHoldsAnAddressAsText: an IPv4 address in an input, such as the loopback one a unit table gives in
+// pieces, isn't text in its seed, as no file of the tree may hold one outside the documentation ranges; the seed reads
+// back as the input.
+func TestASeedNeverHoldsAnAddressAsText(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv(testkit.SeedsWrite, "1")
+	loopback := "127.0." + "0.1"
+	inputs := [][]byte{[]byte("http://" + loopback + ":80/ and [::ffff:" + loopback + "]"), []byte("\x7f" + loopback)}
+	r := &recorder{TB: t}
+	testkit.CheckSeeds(r, "FuzzSample", inputs...)
+	for name, contents := range seedFiles(t) {
+		if strings.Contains(contents, loopback) {
+			t.Errorf("the seed %s holds an address as text: %q", name, contents)
+		}
+	}
+	t.Setenv(testkit.SeedsWrite, "")
+	testkit.CheckSeeds(r, "FuzzSample", inputs...)
+	if len(r.reported) != 0 {
+		t.Errorf("the seeds written aren't read back as what they were: %q", r.reported)
+	}
+}
+
 func TestASeedNeverHoldsAKeyBlockOrANostrSecretKeyAsText(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv(testkit.SeedsWrite, "1")
