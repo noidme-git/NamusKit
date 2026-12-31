@@ -120,6 +120,12 @@ func TestThePublicListingsTemplate(t *testing.T) {
 			"invalid: contact details aren't allowed [content.contact@content]"},
 		{"one with eight digits of one", listingOf(sawTags("saw-1"), "Call 9876 5432 after six."),
 			"invalid: contact details aren't allowed [content.contact@content]"},
+		// The eight-digit run is a default to review, as the template's notes say: it reads a date or a list of sizes
+		// as a phone number too, until a relay narrows it in its own screen.
+		{"one with a date, which the default run reads as a phone number", listingOf(sawTags("saw-1"),
+			"Bought on 2024-11-03, used twice."), "invalid: contact details aren't allowed [content.contact@content]"},
+		{"one with a list of sizes, which it reads as one too", listingOf(sawTags("saw-1"),
+			"Sizes 32 34 36 38 in stock."), "invalid: contact details aren't allowed [content.contact@content]"},
 		{"one whose phone number comes after 20,000 letters", listingOf(sawTags("saw-1"),
 			strings.Repeat("s", 20_000)+" Call 98765 43210 after six."),
 			"invalid: contact details aren't allowed [content.contact@content]"},

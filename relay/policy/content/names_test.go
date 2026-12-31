@@ -79,6 +79,7 @@ func TestMetadataThatIsntOneWholeJSONObjectIsRefused(t *testing.T) {
 		{"text after it", bob, `{"name": "bob"} support`, "reject " + refusedMetadata},
 		{"metadata that stops being JSON after the name", bob, `{"name": "support", "about": `,
 			"reject " + refusedMetadata},
+		{"metadata cut after a value, its object never closed", bob, `{"name": "bob"`, "reject " + refusedMetadata},
 		{"metadata that isn't an object", bob, `"support"`, "reject " + refusedMetadata},
 		{"metadata that isn't JSON", bob, `name: support`, "reject " + refusedMetadata},
 		{"no metadata at all", bob, ``, "reject " + refusedMetadata},
