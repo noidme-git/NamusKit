@@ -9,6 +9,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 func TestParseClientMessageReadsWhatAClientSends(t *testing.T) {
@@ -37,6 +38,7 @@ func TestParseClientMessageReadsWhatAClientSends(t *testing.T) {
 		{`["NEG-OPEN","feed",{},"6100"]`, nostr.ClientMessage{Type: "NEG-OPEN"}},
 	}
 	for _, test := range tests {
+		testkit.CheckSeeds(t, "FuzzParseClientMessage", []byte(test.raw))
 		got, err := nostr.ParseClientMessage([]byte(test.raw))
 		if err != nil {
 			t.Errorf("%s: %v", test.raw, err)
@@ -99,6 +101,7 @@ func TestParseClientMessageIsStrictAndGivesWhatItReadBeforeTheFault(t *testing.T
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseClientMessage", []byte(test.raw))
 			got, err := nostr.ParseClientMessage([]byte(test.raw))
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) || !slices.Equal(refusals, test.want) {

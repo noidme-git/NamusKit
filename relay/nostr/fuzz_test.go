@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/strict"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
@@ -245,6 +247,116 @@ func relayMessageValues(message nostr.RelayMessage) []any {
 		return []any{message.Type, message.EventID, message.Accepted, message.Text}
 	case nostr.MessageChallenge:
 		return []any{message.Type, message.Challenge}
+	}
+	return []any{message.Type}
+}
+
+// FuzzParseClientMessage reads any document as a message a client sends and holds ParseClientMessage to what it
+// promises: it takes exactly the messages its doc says it does (isClientMessage); a refusal within strict's bounds,
+// with no filter and no event, and a subscription only when it's the document's own second value, of a label that has
+// one (checkNamed); and a message it takes, which encoding/json writes back, as the values of its label, as a message
+// ParseClientMessage reads as the same one. Its seeds hold every message a unit table reads or refuses.
+func FuzzParseClientMessage(f *testing.F) {
+	// Beside the unit tables' messages: a subscription of 64 bytes, and one of 64 bytes that JSON writes as more.
+	testkit.CheckSeeds(f, f.Name(),
+		[]byte(`["CLOSE","`+strings.Repeat("s", 64)+`"]`),
+		[]byte(`["REQ","`+strings.Repeat(`\u0001`, 64)+`",{}]`),
+	)
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		message, err := nostr.ParseClientMessage(raw)
+		testkit.CheckRefusal(t, err)
+		if takes := isClientMessage(raw); takes != (err == nil) {
+			t.Fatalf("read %.200q as %+v, %v; its doc takes it: %v", raw, message, err, takes)
+		}
+		if err != nil {
+			if message.Filters != nil || !reflect.DeepEqual(message.Event, nostr.Event{}) {
+				t.Errorf("refused with %v, giving %+v", err, message)
+			}
+			checkNamed(t, raw, message)
+			return
+		}
+		written, err := json.Marshal(clientMessageValues(message))
+		if err != nil {
+			t.Fatalf("writing %+v: %v", message, err)
+		}
+		if again, err := nostr.ParseClientMessage(written); err != nil || !reflect.DeepEqual(again, message) {
+			t.Errorf("read %+v; written as %s, it reads back as %+v, %v", message, written, again, err)
+		}
+	})
+}
+
+// isClientMessage reports whether raw is a message as ParseClientMessage's doc says one is, by the readers its parts
+// have, each fuzzed alone: an array strict takes, of a label's text and then its values, a subscription of 1 to 64
+// bytes and one or more filters ParseFilter takes for a REQ or a COUNT, a subscription alone for a CLOSE, an event
+// ParseEvent takes for an EVENT, and any for another label.
+func isClientMessage(raw []byte) bool {
+	var values []json.RawMessage
+	if strict.Decode(raw, &values) != nil || len(values) == 0 || values[0][0] != '"' {
+		return false
+	}
+	var label string
+	_ = json.Unmarshal(values[0], &label)
+	isNamed := func() bool {
+		var subscription string
+		return len(values) > 1 && values[1][0] == '"' && json.Unmarshal(values[1], &subscription) == nil &&
+			len(subscription) > 0 && len(subscription) <= 64
+	}
+	switch nostr.MessageType(label) {
+	case nostr.MessageRequest, nostr.MessageCount:
+		return isNamed() && len(values) > 2 && !slices.ContainsFunc(values[2:], func(filter json.RawMessage) bool {
+			_, err := nostr.ParseFilter(filter)
+			return err != nil
+		})
+	case nostr.MessageClose:
+		return isNamed() && len(values) == 2
+	case nostr.MessageEvent:
+		if len(values) != 2 {
+			return false
+		}
+		_, err := nostr.ParseEvent(values[1])
+		return err == nil
+	}
+	return true
+}
+
+// checkNamed checks what a refused message still names, by encoding/json's reading of raw: its label is the first
+// value's text, or none; and its subscription is the second's, from 1 to 64 bytes, of a REQ, a COUNT or a CLOSE, or
+// none. A relay answers the subscription it names with a CLOSED, so it never names another.
+func checkNamed(t *testing.T, raw []byte, message nostr.ClientMessage) {
+	t.Helper()
+	var values []any
+	_ = json.Unmarshal(raw, &values) // no values of what isn't one JSON array
+	text := func(at int) string {
+		if at >= len(values) {
+			return ""
+		}
+		value, _ := values[at].(string)
+		return value
+	}
+	hasOne := message.Type == nostr.MessageRequest || message.Type == nostr.MessageCount ||
+		message.Type == nostr.MessageClose
+	switch {
+	case message.Type != "" && string(message.Type) != text(0):
+		t.Errorf("read the label %q of %.200q", message.Type, raw)
+	case message.Subscription != "" && (!hasOne || message.Subscription != text(1) || len(message.Subscription) > 64):
+		t.Errorf("read the subscription %q of %.200q", message.Subscription, raw)
+	}
+}
+
+// clientMessageValues are a message's values, as its label gives them: its label alone for a label
+// ParseClientMessage doesn't read past.
+func clientMessageValues(message nostr.ClientMessage) []any {
+	switch message.Type {
+	case nostr.MessageRequest, nostr.MessageCount:
+		values := []any{message.Type, message.Subscription}
+		for _, filter := range message.Filters {
+			values = append(values, filter)
+		}
+		return values
+	case nostr.MessageClose:
+		return []any{message.Type, message.Subscription}
+	case nostr.MessageEvent:
+		return []any{message.Type, message.Event}
 	}
 	return []any{message.Type}
 }
