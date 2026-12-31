@@ -29,6 +29,24 @@ struct OffscreenDrawingTests {
         #expect(pixels.count(of: Self.blue, inColumns: 0..<pixels.width) > 0)
     }
 
+    /// A loop that kept every view it drew, thousands for the website's gallery, was stopped by SwiftUI partway, with
+    /// no room for the next one.
+    @Test("A drawing lets go of its view before it returns, so a loop of drawings holds one view at a time")
+    func letsGoOfItsView() {
+        weak var kept: Kept?
+        func view() -> some View {
+            let object = Kept()
+            kept = object
+            return Keeping(object: object)
+        }
+        #expect(OffscreenDrawing.image(of: view(), scale: 1) != nil)
+        #expect(kept == nil, "drawn")
+        #if os(macOS)
+        #expect(OffscreenDrawing.settledImage(of: view(), scale: 1) != nil)
+        #expect(kept == nil, "drawn once settled in a window")
+        #endif
+    }
+
     @Test("Where the view draws nothing the drawing is clear, and its first row is the view's top")
     func clearWhereNothingIsDrawn() throws {
         let view = VStack(spacing: 0) {
@@ -200,6 +218,18 @@ private struct FadesAsItAppears: View {
                     isGone = true
                 }
             }
+    }
+}
+
+/// An object that lasts as long as the view that holds it.
+private final class Kept {}
+
+/// A view that holds an object, to see how long the view is kept.
+private struct Keeping: View {
+    let object: Kept
+
+    var body: some View {
+        Color(ComponentDirection.red).frame(width: 10, height: 10)
     }
 }
 
