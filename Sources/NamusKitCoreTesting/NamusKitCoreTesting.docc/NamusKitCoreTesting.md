@@ -18,7 +18,7 @@ building the kits above.
   it asked for. Both stand for a ``ManualClock/date`` too, for the `now` closures that date entries and records.
 - **Stores that fail.** ``FaultInjectingSecretStore`` and ``FaultInjectingFileStore`` keep data in another store and
   fail the operations a test picks, with the error it picks, as a keychain or disk does while the device is locked or
-  full. They count every call.
+  full. They count every call once it returns, so a test that waits for a count finds what those calls saved.
 - **Sample data.** ``SeededRandomNumberGenerator`` repeats its numbers and bytes for a seed, and ``SampleText`` holds
   text that breaks code assuming one byte per character, left to right.
 - **Waiting.** ``eventually(isolation:_:)`` waits until a condition holds, letting other tasks run, with no bound but

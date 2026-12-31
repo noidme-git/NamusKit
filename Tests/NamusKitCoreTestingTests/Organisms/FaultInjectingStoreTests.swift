@@ -3,7 +3,7 @@ import NamusKitCore
 import NamusKitCoreTesting
 import Testing
 
-@Suite struct FaultInjectingSecretStoreTests {
+@Suite(.timeLimit(.minutes(1))) struct FaultInjectingSecretStoreTests {
     @Test func withoutAFailureItKeepsSecretsInTheStoreUnderneath() throws {
         let base = InMemorySecretStore()
         let secrets = FaultInjectingSecretStore(base)
@@ -62,9 +62,24 @@ import Testing
         #expect(secrets.callCount(of: .save) == 1)
         #expect(secrets.callCount(of: .remove) == 0)
     }
+
+    @Test func aCallUnderWayIsCountedOnlyOnceItReturns() async throws {
+        let held = HeldStore()
+        let secrets = FaultInjectingSecretStore(held)
+        let saving = Task { try secrets.save(Data([1]), to: "token") }
+        await held.waitUntilHeld()
+        // The save is under way, and the store underneath holds nothing yet.
+        #expect(secrets.callCount(of: .save) == 0)
+        #expect(try secrets.load("token") == nil)
+
+        held.release()
+        try await saving.value
+        #expect(secrets.callCount(of: .save) == 1)
+        #expect(try secrets.load("token") == Data([1]))
+    }
 }
 
-@Suite struct FaultInjectingFileStoreTests {
+@Suite(.timeLimit(.minutes(1))) struct FaultInjectingFileStoreTests {
     @Test func withoutAFailureItKeepsFilesInTheStoreUnderneath() throws {
         let base = InMemoryFileStore()
         let files = FaultInjectingFileStore(base)
@@ -121,10 +136,28 @@ import Testing
         _ = try? files.contentsOfDirectory(at: "")
         _ = try? files.contentsOfDirectory(at: "")
         try files.removeAll()
+        // Failed by the store underneath, whose path rules refuse it, rather than by the test.
+        #expect(throws: CoreError.invalidPath("../escape")) { try files.save(Data(), to: "../escape") }
 
         #expect(files.callCount(of: .contentsOfDirectory) == 2)
         #expect(files.callCount(of: .removeAll) == 1)
+        #expect(files.callCount(of: .save) == 1)
         #expect(files.callCount(of: .load) == 0)
+    }
+
+    @Test func aCallUnderWayIsCountedOnlyOnceItReturns() async throws {
+        let held = HeldStore()
+        let files = FaultInjectingFileStore(held)
+        let saving = Task { try files.save(Data("a".utf8), to: "notes/a.txt") }
+        await held.waitUntilHeld()
+        // The save is under way, and the store underneath holds nothing yet.
+        #expect(files.callCount(of: .save) == 0)
+        #expect(try files.load("notes/a.txt") == nil)
+
+        held.release()
+        try await saving.value
+        #expect(files.callCount(of: .save) == 1)
+        #expect(try files.load("notes/a.txt") == Data("a".utf8))
     }
 
     /// Calls `operation` on `files` with a valid path.

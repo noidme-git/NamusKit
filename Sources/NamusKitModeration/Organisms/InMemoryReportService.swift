@@ -105,7 +105,9 @@ public actor InMemoryReportService: ReportService {
         errors[kind] = error
     }
 
-    /// How many calls of `kind` it was asked, failed ones too, and held ones as they arrive.
+    /// How many calls of `kind` it was asked, failed ones too. Each is counted as it arrives, a held one included, so a
+    /// count says a call came in, not that its caller has the answer yet: a test that checks what the caller does with
+    /// the answer waits for that instead.
     public func callCount(of kind: Call) -> Int {
         callCounts[kind, default: 0]
     }

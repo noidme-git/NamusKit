@@ -12,7 +12,8 @@ import NamusKitCore
 /// ```
 ///
 /// A failed operation changes nothing in the store underneath, as a failed keychain call changes nothing. Every call
-/// is counted, failed ones too, so a test can check how often the code under test went to the store.
+/// is counted once it returns, failed ones too, so a test can check how often the code under test went to the store,
+/// and once it sees a count, find what those calls saved.
 public final class FaultInjectingSecretStore: SecretStore {
     /// An operation on the store.
     public enum Operation: Sendable, Hashable, CaseIterable {
@@ -49,7 +50,8 @@ public final class FaultInjectingSecretStore: SecretStore {
         faults.removeAll()
     }
 
-    /// How many times `operation` was called, failed calls included.
+    /// How many calls to `operation` have returned, failed calls included. A call still under way isn't counted until
+    /// it returns, so once a test sees a count, what those calls changed is in the store underneath.
     ///
     /// - Parameter operation: The operation to count.
     public func callCount(of operation: Operation) -> Int {
@@ -60,23 +62,20 @@ public final class FaultInjectingSecretStore: SecretStore {
     ///
     /// - Throws: The error set for ``Operation/load``, or what the store underneath throws.
     public func load(_ key: String) throws -> Data? {
-        try faults.check(.load)
-        return try base.load(key)
+        try faults.perform(.load) { try base.load(key) }
     }
 
     /// Saves `data` under `key`, replacing what was there.
     ///
     /// - Throws: The error set for ``Operation/save``, or what the store underneath throws.
     public func save(_ data: Data, to key: String) throws {
-        try faults.check(.save)
-        try base.save(data, to: key)
+        try faults.perform(.save) { try base.save(data, to: key) }
     }
 
     /// Removes the secret saved under `key`. Does nothing when there's none.
     ///
     /// - Throws: The error set for ``Operation/remove``, or what the store underneath throws.
     public func remove(_ key: String) throws {
-        try faults.check(.remove)
-        try base.remove(key)
+        try faults.perform(.remove) { try base.remove(key) }
     }
 }

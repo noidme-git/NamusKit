@@ -1,6 +1,6 @@
 import Synchronization
 
-/// The failures a test has set for a store's operations, and how often each operation was called.
+/// The failures a test has set for a store's operations, and how many calls to each operation have returned.
 final class Faults<Operation: Hashable & Sendable>: Sendable {
     private struct State {
         var failures: [Operation: any Error] = [:]
@@ -23,19 +23,21 @@ final class Faults<Operation: Hashable & Sendable>: Sendable {
         state.withLock { $0.failures.removeAll() }
     }
 
-    /// How many times `operation` was called.
+    /// How many calls to `operation` have returned, failed ones included.
     func callCount(of operation: Operation) -> Int {
         state.withLock { $0.callCounts[operation, default: 0] }
     }
 
-    /// Counts a call to `operation`, and throws the error set for it, if any.
-    func check(_ operation: Operation) throws {
-        let failure = state.withLock { state in
-            state.callCounts[operation, default: 0] += 1
-            return state.failures[operation]
+    /// Makes a call to `operation`: throws the error set for it, if any, and otherwise runs `call`, which goes to the
+    /// store underneath. The call is counted once it returns, failed or not, so a count read from another task never
+    /// takes in a call still under way, whose change may not be in the store yet.
+    func perform<Result>(_ operation: Operation, _ call: () throws -> Result) throws -> Result {
+        defer {
+            state.withLock { $0.callCounts[operation, default: 0] += 1 }
         }
-        if let failure {
+        if let failure = state.withLock({ $0.failures[operation] }) {
             throw failure
         }
+        return try call()
     }
 }
