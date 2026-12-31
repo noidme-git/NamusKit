@@ -78,7 +78,14 @@ const (
 // and gives the instance file's path.
 func instanceFile(t *testing.T, text string) string {
 	t.Helper()
-	folder := testkit.TempDir(t, map[string]string{"mini.json": text, "profiles/policy.json": policyProfile})
+	return instanceWith(t, text, policyProfile)
+}
+
+// instanceWith writes an instance file holding text, and beside it the policy's profile, holding profile, in a folder
+// of their own, and gives the instance file's path.
+func instanceWith(t *testing.T, text, profile string) string {
+	t.Helper()
+	folder := testkit.TempDir(t, map[string]string{"mini.json": text, "profiles/policy.json": profile})
 	return filepath.Join(folder, "mini.json")
 }
 
