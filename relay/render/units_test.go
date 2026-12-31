@@ -3,6 +3,7 @@ package render_test
 import (
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -157,5 +158,24 @@ func TestRenderRefusesANameThatNamesNoUser(t *testing.T) {
 				t.Errorf("Render: %v", err)
 			}
 		})
+	}
+}
+
+// TestASearchUnitGivesItsHeaderAsOneWordSystemdReadsAsWritten: a header's name may hold marks systemd reads in a
+// command line, "%" as a specifier and "$" as a variable, and "'" as a quote, so the search relay's unit writes it in
+// double quotes, with "%" and "$" written twice, and systemd gives the command the name as the instance writes it.
+func TestASearchUnitGivesItsHeaderAsOneWordSystemdReadsAsWritten(t *testing.T) {
+	tests := []struct{ header, word string }{
+		{"x-client-address", " -client-address-header x-client-address\n"},
+		{"x-%h'$a", ` -client-address-header "x-%%h'$$a"` + "\n"},
+	}
+	for _, test := range tests {
+		folder := miniFolder(relayOnly+`,{"module":"search","data":"/var/lib/mini/search","port":7779,`+
+			`"profile":"search.json","clientAddressHeader":`+strconv.Quote(test.header)+`}`, nil)
+		files := rendered(t, parsed(t, folder, "mini.json"), folder)
+		unit := string(files["host/etc/systemd/system/mini-search.service"].Data)
+		if !strings.Contains(unit, test.word) {
+			t.Errorf("the unit of a search relay whose header is %q holds no %q:\n%s", test.header, test.word, unit)
+		}
 	}
 }

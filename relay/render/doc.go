@@ -11,10 +11,11 @@
 // quota's cap that binds listings in a category, doesn't build, so relay-policy can't start and strfry refuses every
 // event a client sends.
 //
-// Each module listens on its port on the host's IPv6 loopback alone, where the tunnel's routes reach it. strfry.conf
-// binds the relay there. Each command's configuration must bind the command there too, on [::1]:<port>: the render
-// doesn't write those configurations yet, so that's a contract they keep, as they keep the path each unit's -config
-// names. A unit lets its command bind its own port alone, but on any address.
+// Each module listens on its port on the host's IPv6 loopback alone (instance.Loopback), where the tunnel's routes
+// reach it. strfry.conf binds the relay there, and the search relay listens there and reads its relay there. Each
+// other command's configuration must bind the command there too, on [::1]:<port>: the render doesn't write those
+// configurations yet, so that's a contract they keep, as they keep the path each unit's -config names. A unit lets its
+// command bind its own port alone, but on any address.
 //
 // So every client reaches the relay from the host's loopback, through its front: the gate, or the tunnel where the
 // relay has a route. strfry gives its write policy each event's client address, by which the policy counts a
@@ -35,11 +36,16 @@
 // the render writes none, and leaves strfry's text empty.
 //
 // It renders a systemd unit for each module the instance runs, but the write policy, which runs in the relay's:
-// <name>-<module>.service, which runs the module's program as the module's own user, <name>-<module>, with write
-// access to its data folder alone, within the resources the instance gives it, and hardened as a service that only
-// listens on its port and talks to the network. The relay's unit runs strfry; each other's runs one of these packages'
-// commands with -config and its configuration, /opt/relay/<name>/<module>.json, in the command's own format, which
-// the render doesn't write yet. A sysusers.d file makes the users and a tmpfiles.d file their data folders, which the
+// <name>-<module>.service, which runs the module's program as the module's own user, <name>-<module>, with write access
+// to its data folder alone, within the resources the instance gives it, and hardened as a service that only listens on
+// its port and talks to the network. The relay's unit runs strfry. The search relay's runs search-relay with the flags
+// it takes: the instance file; its control socket, /run/<name>-search/control.sock, in the folder systemd makes for the
+// service alone while it runs; the relay's ban list; the relay's longest message, as strfry.conf sets it; -socket-only,
+// as the relay's database is the relay's user's alone, so the search relay reads the relay over its socket, where a
+// second dated with more events than a read gives is read short; and the header the search module's front gives each
+// client's address in, which the instance requires of a search module. Each other unit runs one of these packages'
+// commands with -config and its configuration, /opt/relay/<name>/<module>.json, in the command's own format, which the
+// render doesn't write yet. A sysusers.d file makes the users and a tmpfiles.d file their data folders, which the
 // deploy step applies (systemd-sysusers, then systemd-tmpfiles --create) before it starts the units. The instance's
 // name must name those users: a lower-case letter, then lower-case letters, digits, "_" and "-", 20 at most.
 //
@@ -59,12 +65,17 @@
 //   - /opt/relay/<name> holds the files the render writes for the programs, such as strfry.conf, and the commands'
 //     configurations;
 //   - /etc/systemd/system, /etc/sysusers.d and /etc/tmpfiles.d hold the units, the users and the data folders;
-//   - /etc/relay/<name> is the instance's folder as its operator keeps it: the instance file, its profiles and their
-//     lists, which the deploy step puts there, so a profile sits at /etc/relay/<name>/<its path in the instance>.
+//   - /etc/relay/<name> is the instance's folder as its operator keeps it: the instance file, as <name>.json, its
+//     profiles and their lists, which the deploy step puts there, so a profile sits at /etc/relay/<name>/<its path in
+//     the instance>;
+//   - /run/<name>-<module> is the folder systemd makes for a service that serves a control socket, its user's alone,
+//     while the service runs.
 //
 // Where each module keeps its state is the instance's to say: its data folder, which the render makes for the
 // module's user alone (the write policy's for the relay's user, as strfry runs it) and lets the module's service
-// write; the relay keeps its database in its db folder. The render takes a data folder of plain names joined by
+// write; the relay keeps its database in its db folder, and its ban list, bans.jsonl, beside it, which the render
+// makes empty for the relay's user, for the moderation worker to append to and the relay's write policy and search
+// relay to read. The render takes a data folder of plain names joined by
 // slashes alone (ErrDataFolderNotPlain), as systemd's units and tmpfiles.d's lines read it as written.
 //
 // The relay keeps no less than its profiles publish, and refuses nothing its write policy takes. So its caps on a read

@@ -25,13 +25,13 @@
 // health says it's ready while it follows its relay live, once it has read every listing, and names its follower's
 // state: stopped, before it starts, backfilling, live or reconnecting.
 //
-// It listens on the module's port on the host's IPv4 loopback address, which nothing but the host reaches, and
-// answers at the module's route's path, or at / when the module has no route; any other path is answered 404. A GET
-// that asks for application/nostr+json gets its NIP-11 document, with the CORS headers NIP-11 asks for: NIPs 1, 11,
-// 45 and 50, the limits it keeps, how it ranks, and the name, description and contact the module's nip11 gives. Any
-// other request there is a WebSocket handshake (package ws). A connection reads messages up to the profile's
-// maxMessage, and is answered a message at a time, in the order they come; the relay pings it every 30 seconds, and
-// drops it when a pong doesn't come within 20.
+// It listens on the module's port on the host's loopback, where an instance's modules listen (instance.Loopback), which
+// nothing but the host reaches, and answers at the module's route's path, or at / when the module has no route; any
+// other path is answered 404. A GET that asks for application/nostr+json gets its NIP-11 document, with the CORS
+// headers NIP-11 asks for: NIPs 1, 11, 45 and 50, the limits it keeps, how it ranks, and the name, description and
+// contact the module's nip11 gives. Any other request there is a WebSocket handshake (package ws). A connection reads
+// messages up to the profile's maxMessage, and is answered a message at a time, in the order they come; the relay pings
+// it every 30 seconds, and drops it when a pong doesn't come within 20.
 //
 // Each connection spends the read budget its profile gives (package budget): the connections each network and site
 // may hold at once, the filters and values one read may ask for, and how often each network and site may read, a REQ

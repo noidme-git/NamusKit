@@ -10,7 +10,6 @@ import (
 	"io"
 	"math"
 	"net"
-	"net/netip"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -253,10 +252,10 @@ func (given setup) sources(url string, clock follow.Clock) (live, stored follow.
 	return socket, scan, nil
 }
 
-// loopback is the address of port on the host's IPv4 loopback address, which nothing but the host reaches: where the
-// search relay listens, and where its relay does. An instance's port is one TCP has.
+// loopback is the address of port where an instance's modules listen, the host's loopback (instance.Loopback),
+// which nothing but the host reaches: where the search relay listens, and where its relay does.
 func loopback(port int) string {
-	return netip.AddrPortFrom(netip.AddrFrom4([4]byte{127, 0, 0, 1}), uint16(port)).String()
+	return instance.Loopback(port).String()
 }
 
 // openStore reads the instance file at path, and the profile of its search relay, beside it, which h's hangups and

@@ -111,7 +111,8 @@ type strfryValues struct {
 // and the bounds on an event the render worked out.
 func strfryConf(where layout, relay instance.Module, running modules, caps readCaps, events eventLimits) File {
 	values := strfryValues{
-		Bind: configString(loopback), Database: configString(database(relay) + "/"), Port: relay.Port,
+		Bind: configString(instance.Loopback(relay.Port).Addr().String()), Database: configString(database(relay) + "/"),
+		Port:                relay.Port,
 		ClientAddressHeader: configString(relay.ClientAddressHeader), Name: configString(""),
 		Description: configString(""), Contact: configString(""), Plugin: configString(""),
 		EventBytes: events.eventBytes, NewerThan: events.newerThan, OlderThan: events.olderThan,

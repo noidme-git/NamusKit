@@ -70,14 +70,34 @@ func (l layout) commandConfig(module instance.ModuleKind) string {
 	return l.release() + "/" + string(module) + ".json"
 }
 
+// instanceFile is the path of the instance file, in the instance's folder beside its profiles, named for the
+// instance: the file a command that runs an instance's module is given.
+func (l layout) instanceFile() string {
+	return l.profile(l.name + ".json")
+}
+
+// runtimeFolder is the name of the folder systemd makes under /run for module's service while it runs, its user's
+// alone, as the unit's RuntimeDirectory: where the service keeps its control socket.
+func (l layout) runtimeFolder(module instance.ModuleKind) string {
+	return l.user(module)
+}
+
+// controlSocket is the path of the control socket module's service listens on (package control), in its runtime
+// folder.
+func (l layout) controlSocket(module instance.ModuleKind) string {
+	return "/run/" + l.runtimeFolder(module) + "/control.sock"
+}
+
 // database is the folder the relay keeps its database in, in the data folder the instance names for it.
 func database(relay instance.Module) string {
 	return relay.Data + "/db"
 }
 
-// loopback is the address each module listens on: the host's IPv6 loopback, so only the host reaches a module, the
-// gate and the tunnel through it.
-const loopback = "::1"
+// bans is the relay's ban list (package banfile), in the relay's data folder: the moderation worker appends to it,
+// and the relay's write policy and its search relay read it.
+func bans(relay instance.Module) string {
+	return relay.Data + "/bans.jsonl"
+}
 
 // onHost is where a file at path on the host goes under the folder a render is written to.
 func onHost(path string) string {

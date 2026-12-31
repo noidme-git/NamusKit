@@ -12,7 +12,7 @@ Type=simple
 User=sample-search
 Group=sample-search
 Environment=GOTRACEBACK=none
-ExecStart=/opt/relay/sample/bin/search-relay -config /opt/relay/sample/search.json
+ExecStart=/opt/relay/sample/bin/search-relay -instance /etc/relay/sample/sample.json -control /run/sample-search/control.sock -bans /var/lib/sample/relay/bans.jsonl -relay-max-message 131072 -socket-only -client-address-header x-client-address
 Restart=always
 RestartSec=3
 TimeoutStopSec=20
@@ -21,6 +21,8 @@ MemorySwapMax=0
 LimitNOFILE=65536
 LimitCORE=0
 ReadWritePaths=/var/lib/sample/search
+RuntimeDirectory=sample-search
+RuntimeDirectoryMode=0700
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict

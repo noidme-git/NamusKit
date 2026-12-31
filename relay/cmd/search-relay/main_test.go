@@ -136,13 +136,19 @@ func information(t *testing.T, address string) []byte {
 // follow, until the test ends, and gives its port.
 func serveSocket(t *testing.T, relay rawRelay) int {
 	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := ws.Accept(w, r, ws.Options{MaxMessage: 1 << 20, Clock: testkit.NewManualClock(start)})
 		if err != nil {
 			return
 		}
 		relay.serve(conn)
 	}))
+	listener, err := net.Listen("tcp", loopback(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.Listener = listener
+	server.Start()
 	t.Cleanup(server.Close)
 	return server.Listener.Addr().(*net.TCPAddr).Port
 }

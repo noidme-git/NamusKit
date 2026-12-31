@@ -41,6 +41,10 @@ func (e Error) Error() string {
 // plugin.
 const ErrPolicyWithoutRelay Error = "render: the instance runs a write policy and no relay to run it"
 
+// ErrSearchWithoutRelay is an instance that runs a search relay and no relay for it to follow: the search relay
+// serves what its relay holds, and reads the relay's ban list.
+const ErrSearchWithoutRelay Error = "render: the instance runs a search relay and no relay for it to follow"
+
 // ErrDataFolderNotPlain is a module's data folder that isn't plain names joined by slashes under the root, each as
 // config.IsName takes one. The render writes a data folder in systemd's units and tmpfiles.d's lines, which read a
 // space as a path's end and "%" as a specifier of their own, so a folder holding either would name another folder.
@@ -50,18 +54,22 @@ const ErrDataFolderNotPlain Error = "render: a data folder that isn't plain name
 // Render renders the files that run in on its host, reading the profiles it names from folder, the folder of in's
 // file, by their paths in in. It gives them sorted by path, and gives the same files, byte for byte, each time it
 // renders an instance from the same profiles, whatever order the instance lists its sets in. Each module keeps its
-// state in the data folder the instance names for it. It refuses an instance that runs a write policy and no relay;
-// one whose name can't name its services' users (ErrNameNotAUser); a data folder that systemd's files would read as
-// another (ErrDataFolderNotPlain); and a profile it can't read: one folder doesn't hold, or one its package refuses,
-// with that package's error, naming the profile's path in the instance.
+// state in the data folder the instance names for it. It refuses an instance that runs a write policy or a search
+// relay and no relay (ErrPolicyWithoutRelay, ErrSearchWithoutRelay); one whose name can't name its services' users
+// (ErrNameNotAUser); a data folder that systemd's files would read as another (ErrDataFolderNotPlain); and a profile
+// it can't read: one folder doesn't hold, or one its package refuses, with that package's error, naming the
+// profile's path in the instance.
 func Render(in instance.Instance, folder fs.FS) ([]File, error) {
 	if err := checkDataFolders(in); err != nil {
 		return nil, err
 	}
 	in = inOrder(in)
 	running := modulesOf(in)
-	if running.has(instance.Policy) && !running.has(instance.Relay) {
+	switch {
+	case running.has(instance.Policy) && !running.has(instance.Relay):
 		return nil, ErrPolicyWithoutRelay
+	case running.has(instance.Search) && !running.has(instance.Relay):
+		return nil, ErrSearchWithoutRelay
 	}
 	if err := checkUserNames(in.Name); err != nil {
 		return nil, err
@@ -71,10 +79,10 @@ func Render(in instance.Instance, folder fs.FS) ([]File, error) {
 	if err != nil {
 		return nil, err
 	}
-	files := units(where, in, running)
+	caps, events := readCapsOf(read.budget), eventLimitsOf(read.policy)
+	files := units(where, in, running, events)
 	files = append(files, users(where, in), dataFolders(where, in))
 	if relay, runs := running[instance.Relay]; runs {
-		caps, events := readCapsOf(read.budget), eventLimitsOf(read.policy)
 		files = append(files, strfryConf(where, relay, running, caps, events))
 		files = append(files, prunes(where, relay)...)
 		if relay.NIP11 != nil {

@@ -28,6 +28,9 @@ func TestRenderRefuses(t *testing.T) {
 		{name: "a policy with no relay to run it",
 			modules:  `{"module":"policy","data":"/var/lib/mini/policy","profile":"policy.json"}`,
 			profiles: map[string]string{"policy.json": policyOf(acceptOneAndSeven)}, is: render.ErrPolicyWithoutRelay},
+		{name: "a search relay with no relay to follow",
+			modules: `{"module":"search","data":"/var/lib/mini/search","port":7779,"profile":"search.json",` +
+				`"clientAddressHeader":"x-client-address"}`, is: render.ErrSearchWithoutRelay},
 		{name: "a data folder with a space, which systemd and tmpfiles.d read as the end of a path",
 			modules: `{"module":"relay","data":"/var/lib/mini/a relay","port":7777}`, is: render.ErrDataFolderNotPlain,
 			names: "$.modules[0].data"},

@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"encoding/json"
 	"slices"
-	"strconv"
 
 	"github.com/noidme-git/NamusKit/relay/instance"
 )
@@ -38,7 +37,7 @@ type tunnelRoute struct {
 	Path string `json:"path"`
 	// Module names the module.
 	Module string `json:"module"`
-	// Origin is where the tunnel reaches the module: over HTTP, on its port on the host's IPv6 loopback.
+	// Origin is where the tunnel reaches the module: over HTTP, on its port on the host's loopback (instance.Loopback).
 	Origin string `json:"origin"`
 }
 
@@ -51,7 +50,7 @@ func tunnelRoutes(in instance.Instance) (File, bool) {
 			continue
 		}
 		file.Routes = append(file.Routes, tunnelRoute{Hostname: module.Route.Hostname, Path: module.Route.Path,
-			Module: string(module.Module), Origin: "http://[" + loopback + "]:" + strconv.Itoa(module.Port)})
+			Module: string(module.Module), Origin: "http://" + instance.Loopback(module.Port).String()})
 	}
 	if len(file.Routes) == 0 {
 		return File{}, false
