@@ -17,9 +17,7 @@ import Synchronization
 /// last, as the system's first location is the one it kept. No location goes out while the person doesn't allow
 /// updates, and only regions being watched report. Each watched region keeps the side reported last, as the system
 /// does, and watching a region again starts it over. Reports held for a launch (`reportsAtLaunch`) go out at the first
-/// use of the source's regions, as the system's do, to the region streams open then. What it reports goes to the
-/// streams one change at a time, in the order the changes are made, and outside the lock that holds its state, so a
-/// reader can stop while a report is on its way to it.
+/// use of the source's regions, as the system's do, to the region streams open then.
 public final class ScriptedLocationSource: LocationSource {
     private struct State {
         var authorization: LocationAuthorization
@@ -34,30 +32,11 @@ public final class ScriptedLocationSource: LocationSource {
         var locationWatchers: [UInt64: Feed<LocationUpdate>] = [:]
         var regionWatchers: [UInt64: Feed<RegionUpdate>] = [:]
         var countWaiters: [UInt64: CountWaiter] = [:]
-        /// What the change being made hands the streams, in order: `change(_:)` hands it over after the lock.
-        var handOuts: [@Sendable () -> Void] = []
         var lastID: UInt64 = 0
 
         mutating func makeID() -> UInt64 {
             lastID += 1
             return lastID
-        }
-
-        /// Queues `authorization` for every permission stream open now, and the change for every location stream.
-        mutating func handOut(_ authorization: LocationAuthorization) {
-            let watchers = Array(authorizationWatchers.values)
-            handOuts.append { watchers.forEach { $0.yield(authorization) } }
-            handOut(.authorizationChanged(authorization))
-        }
-
-        /// Queues `update` for every location stream open now.
-        mutating func handOut(_ update: LocationUpdate) {
-            handOut(update, to: Array(locationWatchers.values))
-        }
-
-        /// Queues `element` for `feeds`.
-        mutating func handOut<Element>(_ element: Element, to feeds: [Feed<Element>]) {
-            handOuts.append { feeds.forEach { $0.push(element) } }
         }
 
         /// Takes the waiters whose stream now has the number of watchers they wait for.
@@ -89,10 +68,6 @@ public final class ScriptedLocationSource: LocationSource {
     }
 
     private let state: Mutex<State>
-    /// Held while a change's values are handed to the streams, so they go one change at a time, in the order the
-    /// changes are made. It's never taken under `state`, nor when a stream ends, so a stream can end while a value is
-    /// handed to it.
-    private let handOut = Mutex(())
 
     /// Creates a source.
     ///
@@ -133,7 +108,7 @@ public final class ScriptedLocationSource: LocationSource {
     /// Changes the permission, as the person does in Settings, and reports the change to every permission and location
     /// stream. Setting the permission it already has reports nothing.
     public func setAuthorization(_ authorization: LocationAuthorization) {
-        change { state in
+        state.withLock { state in
             Self.apply(authorization, to: &state)
         }
     }
@@ -141,17 +116,21 @@ public final class ScriptedLocationSource: LocationSource {
     /// Reports that the device is at `location` to every location stream, and keeps it as the location a new stream
     /// starts with. Nothing goes out while the permission doesn't allow updates.
     public func report(_ location: Location) {
-        change { state in
+        state.withLock { state in
             state.location = location
             guard state.authorization.allowsUpdates else { return }
-            state.handOut(.location(location))
+            for watcher in state.locationWatchers.values {
+                watcher.push(.location(location))
+            }
         }
     }
 
     /// Reports to every location stream that the device can't tell where it is for now.
     public func reportUnavailable() {
-        change { state in
-            state.handOut(.unavailable)
+        state.withLock { state in
+            for watcher in state.locationWatchers.values {
+                watcher.push(.unavailable)
+            }
         }
     }
 
@@ -169,7 +148,7 @@ public final class ScriptedLocationSource: LocationSource {
     /// - Returns: Whether it was reported: false when no region is watched under `identifier`.
     @discardableResult
     public func report(_ state: RegionState, for identifier: String, at date: Date) -> Bool {
-        change { current in
+        self.state.withLock { current in
             Self.deliver(RegionUpdate(identifier: identifier, state: state, date: date), in: &current)
         }
     }
@@ -234,7 +213,7 @@ public final class ScriptedLocationSource: LocationSource {
 
     /// Records the request and, if the system could show its prompt now, takes ``answer`` as the person's answer.
     public func requestAuthorization(_ scope: LocationAuthorization.Scope) async -> LocationAuthorization {
-        change { state in
+        state.withLock { state in
             state.authorizationRequests.append(scope)
             let before = state.authorization
             guard before.canAsk(for: scope, hasAskedForAlways: state.hasAskedForAlways) else { return before }
@@ -254,9 +233,9 @@ public final class ScriptedLocationSource: LocationSource {
         continuation.onTermination = { [weak self] _ in
             self?.state.withLock { _ = $0.authorizationWatchers.removeValue(forKey: id) }
         }
-        change { state in
+        state.withLock { state in
             state.authorizationWatchers[id] = continuation
-            state.handOuts.append { [present = state.authorization] in continuation.yield(present) }
+            continuation.yield(state.authorization)
         }
         return stream
     }
@@ -267,10 +246,10 @@ public final class ScriptedLocationSource: LocationSource {
         let feed = Feed<LocationUpdate> { [weak self] in
             self?.removeWatcher(id, of: .locations)
         }
-        let ready = change { state in
+        let ready = state.withLock { state in
             state.locationWatchers[id] = feed
             if let location = state.location, state.authorization.allowsUpdates {
-                state.handOut(.location(location), to: [feed])
+                feed.push(.location(location))
             }
             return state.takeReadyWaiters()
         }
@@ -280,7 +259,7 @@ public final class ScriptedLocationSource: LocationSource {
 
     /// Starts watching `region` under `identifier`, its side unknown, as the system starts a region over.
     public func startMonitoring(_ region: Region, identifier: String) async {
-        change { state in
+        state.withLock { state in
             Self.releaseReportsAtLaunch(in: &state)
             state.monitored[identifier] = MonitoredRegion(region: region)
         }
@@ -288,7 +267,7 @@ public final class ScriptedLocationSource: LocationSource {
 
     /// Stops watching the region under `identifier`.
     public func stopMonitoring(_ identifier: String) async {
-        change { state in
+        state.withLock { state in
             Self.releaseReportsAtLaunch(in: &state)
             state.monitored[identifier] = nil
         }
@@ -298,7 +277,7 @@ public final class ScriptedLocationSource: LocationSource {
     /// regions as they were before the reports held for the launch go out.
     public var monitoredRegions: [String: MonitoredRegion] {
         get async {
-            change { state in
+            state.withLock { state in
                 let regions = state.monitored
                 Self.releaseReportsAtLaunch(in: &state)
                 return regions
@@ -312,7 +291,7 @@ public final class ScriptedLocationSource: LocationSource {
         let feed = Feed<RegionUpdate> { [weak self] in
             self?.removeWatcher(id, of: .regions)
         }
-        let ready = change { state in
+        let ready = state.withLock { state in
             state.regionWatchers[id] = feed
             Self.releaseReportsAtLaunch(in: &state)
             return state.takeReadyWaiters()
@@ -322,6 +301,18 @@ public final class ScriptedLocationSource: LocationSource {
     }
 
     // MARK: Inside
+
+    /// Sets the authorization to `authorization`, and reports it if it changed.
+    private static func apply(_ authorization: LocationAuthorization, to state: inout State) {
+        guard authorization != state.authorization else { return }
+        state.authorization = authorization
+        for watcher in state.authorizationWatchers.values {
+            watcher.yield(authorization)
+        }
+        for watcher in state.locationWatchers.values {
+            watcher.push(.authorizationChanged(authorization))
+        }
+    }
 
     private func removeWatcher(_ id: UInt64, of stream: WatchedStream) {
         let ready = state.withLock { state in
@@ -357,39 +348,20 @@ public final class ScriptedLocationSource: LocationSource {
     }
 }
 
-// Inside: each change made under the state's lock, with what it hands the streams handed over after it; regions too.
+// The regions: reports handed out, and the reports held for the launch.
 extension ScriptedLocationSource {
-    /// Makes `body`'s change to the state under its lock, then hands the streams what the change queued, after the
-    /// lock: one change at a time, in the order they're made.
-    private func change<Result: Sendable>(_ body: (inout State) -> Result) -> Result {
-        handOut.withLock { _ in
-            let (result, handOuts) = state.withLock { state in
-                let result = body(&state)
-                defer { state.handOuts = [] }
-                return (result, state.handOuts)
-            }
-            handOuts.forEach { $0() }
-            return result
-        }
-    }
-
-    /// Sets the authorization to `authorization`, and reports it if it changed.
-    private static func apply(_ authorization: LocationAuthorization, to state: inout State) {
-        guard authorization != state.authorization else { return }
-        state.authorization = authorization
-        state.handOut(authorization)
-    }
-
-    /// Queues `update` for every region stream and keeps its side, if its region is watched. Says whether it is.
+    /// Hands `update` to every region stream and keeps its side, if its region is watched. Says whether it is.
     private static func deliver(_ update: RegionUpdate, in state: inout State) -> Bool {
         guard state.monitored[update.identifier] != nil else { return false }
         state.monitored[update.identifier]?.state = update.state
         state.monitored[update.identifier]?.date = update.state == .unknown ? nil : update.date
-        state.handOut(update, to: Array(state.regionWatchers.values))
+        for watcher in state.regionWatchers.values {
+            watcher.push(update)
+        }
         return true
     }
 
-    /// Queues the reports held for the launch, the first time the regions are used.
+    /// Sends the reports held for the launch, the first time the regions are used.
     private static func releaseReportsAtLaunch(in state: inout State) {
         guard let reports = state.reportsAtLaunch else { return }
         state.reportsAtLaunch = nil
