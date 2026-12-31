@@ -63,7 +63,7 @@ func TestMediaURLsTakesPhotosOnItsServers(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if v, has := check(r, input(listingKind, test.tags...)); has {
+			if v, has := check(r, seeded(t, input(listingKind, test.tags...))); has {
 				t.Errorf("got %v, want no objection", v)
 			}
 		})
@@ -76,10 +76,10 @@ func TestMediaURLsTakesAPhotoByItsHashInAnyOfItsFolders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, has := check(r, input(listingKind, photo(server+"thumbs/"+hash)...)); has {
+	if v, has := check(r, seeded(t, input(listingKind, photo(server+"thumbs/"+hash)...))); has {
 		t.Errorf("got %v, want no objection to a photo named by its hash in the folder of the second prefix", v)
 	}
-	if v, want := first(check(r, input(listingKind, photo(server+"other/"+hash)...))),
+	if v, want := first(check(r, seeded(t, input(listingKind, photo(server+"other/"+hash)...)))),
 		refusal(hashWords, "mediaurls.hash", "image"); v != want {
 		t.Errorf("got %v, want %v: a folder no prefix names", v, want)
 	}
@@ -109,11 +109,12 @@ func TestMediaURLsRefusesPhotosOffItsServers(t *testing.T) {
 		{"a short hash", photo(server + hash[:62]), "hash", "image"},
 		{"a folder", photo(server + "photos/" + hash), "hash", "image"},
 		{"an extension in capitals", photo(server + hash + ".JPG"), "hash", "image"},
+		{"an extension of nine letters", photo(server + hash + ".jpegimage"), "hash", "image"},
 		{"one photo too many", four, "max", "image"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			v, has := check(mediaURLs(t), input(listingKind, test.tags...))
+			v, has := check(mediaURLs(t), seeded(t, input(listingKind, test.tags...)))
 			words := map[string]string{"host": hostWords, "hash": hashWords, "max": maxWords}[test.want]
 			if want := refusal(words, "mediaurls."+test.want, test.field); !has || v != want {
 				t.Errorf("got %v (%v), want %v", v, has, want)
@@ -157,7 +158,7 @@ func TestMediaURLsRefusesAnAddressThatLeavesItsFolder(t *testing.T) {
 				photo(test.address),
 				{{"imeta", "url " + inFolder, "thumb " + test.address}},
 			} {
-				v, has := check(r, input(listingKind, tags...))
+				v, has := check(r, seeded(t, input(listingKind, tags...)))
 				if test.want == "" {
 					if has {
 						t.Errorf("%v: got %v, want no objection", tags, v)
@@ -173,7 +174,7 @@ func TestMediaURLsRefusesAnAddressThatLeavesItsFolder(t *testing.T) {
 }
 
 func TestMediaURLsReadsOnlyItsKindsAndTags(t *testing.T) {
-	if v, has := check(mediaURLs(t), input(1, photo("https://elsewhere.example.net/"+hash)...)); has {
+	if v, has := check(mediaURLs(t), seeded(t, input(1, photo("https://elsewhere.example.net/"+hash)...))); has {
 		t.Errorf("got %v, want no opinion on a kind the rule doesn't read", v)
 	}
 	r, err := listing.NewMediaURLs(listing.MediaURLsConfig{ID: "photos", Kinds: []nostr.Kind{listingKind},
@@ -182,11 +183,11 @@ func TestMediaURLsReadsOnlyItsKindsAndTags(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := input(listingKind, []string{"image", server + hash}, []string{"imeta", "url https://elsewhere.example.net/x"})
-	if v, has := check(r, in); has {
+	if v, has := check(r, seeded(t, in)); has {
 		t.Errorf("got %v, want no objection to a tag the rule doesn't read, nor a path with no hash", v)
 	}
 	in = input(listingKind, []string{"image", server + hash}, []string{"image", server + "other"})
-	if v, want := first(check(r, in)), refusal("one photo", "photos.max", "image"); v != want {
+	if v, want := first(check(r, seeded(t, in))), refusal("one photo", "photos.max", "image"); v != want {
 		t.Errorf("got %v, want %v", v, want)
 	}
 }
@@ -219,7 +220,7 @@ func TestMediaURLsChecksEveryAddressOfAPhoto(t *testing.T) {
 				t.Fatal(err)
 			}
 			imeta := append([]string{"imeta", "url " + server + hash}, test.imeta...)
-			v, has := check(r, input(listingKind, []string{"image", server + hash}, imeta))
+			v, has := check(r, seeded(t, input(listingKind, []string{"image", server + hash}, imeta)))
 			if test.want == "" {
 				if has {
 					t.Errorf("got %v, want no objection: a photo's other addresses are the same photo", v)
@@ -250,7 +251,7 @@ func TestMediaURLsChecksItsTagBesideAMalformedTagOfTheOther(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			v, has := check(r, input(listingKind, test.tags...))
+			v, has := check(r, seeded(t, input(listingKind, test.tags...)))
 			if want := refusal(hostWords, "mediaurls.host", test.tag); !has || v != want {
 				t.Errorf("got %v (%v), want %v", v, has, want)
 			}

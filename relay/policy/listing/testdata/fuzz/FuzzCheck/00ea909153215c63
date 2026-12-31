@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"dd32101ede820b7610421a91494a10aa2f762a2da874f51b580b9d1a3fcd16b6\",\"pubkey\":\"0fe8490389d3c2205849284280006a7bf6af5fdf8302c76f582ca20e0d88507c\",\"created_at\":1798804800,\"kind\":30402,\"tags\":[[\"d\",\"item-1\"],[\"title\",\"An item\"],[\"t\",\"instruments\"],[\"t\",\"drums\"],[\"price\",\"120\",\"XYZ\"],[\"price\",\"130\",\"XYZ\"]],\"content\":\"Details.\",\"sig\":\"bfab0a81fe7893373198d60bca2a1ed70205edabdafbc86eb09a6ee4f3896bcc71704aa90c786c093ef47a312e2556fb2cd6373590d9af2497d33c06daf7a426\"}")

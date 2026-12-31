@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"87034a654121146c2093de9f7fcd90b567475c8747b8b387389b7f4a9e95f660\",\"pubkey\":\"0fe8490389d3c2205849284280006a7bf6af5fdf8302c76f582ca20e0d88507c\",\"created_at\":1798804800,\"kind\":30402,\"tags\":[[\"d\",\"item-1\"],[\"title\",\"An item\"],[\"g\",\"tv4\"],[\"g\",\"tv45\"],[\"g\",\"tv45b\"],[\"g\",\"tv45bf\"]],\"content\":\"Details.\",\"sig\":\"523fe8e440239b3a045bfdfcce53c55376abf8271c54666504ac8091d19c791920d13ad82f4f51fe30d53579ca7c945f58afabd4fb2a915ddae43c299eecec92\"}")

@@ -98,7 +98,7 @@ func TestPriceTakesAPriceTheCategoryTakes(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if v, has := check(r, test.in); has {
+			if v, has := check(r, seeded(t, test.in)); has {
 				t.Errorf("got %v, want no objection", v)
 			}
 		})
@@ -130,7 +130,7 @@ func TestPriceRefusesAPriceTheCategoryOrTheRuleDoesntTake(t *testing.T) {
 		"form": formWords, "currency": currencyWords, "frequency": frequencyWords}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			v, has := check(r, test.in)
+			v, has := check(r, seeded(t, test.in))
 			if want := refusal(words[test.want], "price."+test.want, "price"); !has || v != want {
 				t.Errorf("got %v (%v), want %v", v, has, want)
 			}
@@ -151,7 +151,7 @@ func TestPriceHoldsAPriceOutsideItsBandAndNeverRefusesIt(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			v, has := check(r, test.in)
+			v, has := check(r, seeded(t, test.in))
 			if want := policy.HoldFor("price"); !has || v != want {
 				t.Errorf("got %v (%v), want %v", v, has, want)
 			}
@@ -185,7 +185,7 @@ func TestPriceTakesAtMostMaxDigitsBeforeThePoint(t *testing.T) {
 	words := map[string]string{"digits": digitsWords, "decimals": decimalsWords}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			v, has := check(r, test.in)
+			v, has := check(r, seeded(t, test.in))
 			switch {
 			case test.want == "" && has:
 				t.Errorf("got %v, want no objection", v)
@@ -217,7 +217,7 @@ func TestPriceTakesTheDecimalsItsConfigurationGives(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			v, has := check(r, listed(lessons, price(test.amount, "XYZ")))
+			v, has := check(r, seeded(t, listed(lessons, price(test.amount, "XYZ"))))
 			if want := refusal(decimalsWords, "price.decimals", "price"); test.refused && v != want {
 				t.Errorf("got %v (%v), want %v", v, has, want)
 			} else if !test.refused && has {
@@ -233,13 +233,13 @@ func TestPriceTakesNoFrequencyWhenItsConfigurationGivesNone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := check(r, listed(lessons, price("20", "XYZ", "month"))); v.Reason.Rule != "price.frequency" {
+	if v, _ := check(r, seeded(t, listed(lessons, price("20", "XYZ", "month")))); v.Reason.Rule != "price.frequency" {
 		t.Errorf("a frequency, with none configured: got %v, want price.frequency", v)
 	}
 }
 
 func TestPriceReadsOnlyItsKinds(t *testing.T) {
-	if v, has := check(priceRule(t), input(30403, drums[:2], price("1e3", "QQQ"))); has {
+	if v, has := check(priceRule(t), seeded(t, input(30403, drums[:2], price("1e3", "QQQ")))); has {
 		t.Errorf("got %v, want no opinion on a kind the rule doesn't read", v)
 	}
 }
@@ -254,11 +254,11 @@ func TestPriceAnswersInItsOwnWordsAndID(t *testing.T) {
 	if r.ID() != "asking" {
 		t.Errorf("got ID %q, want asking", r.ID())
 	}
-	v, _ := check(r, listed(drums))
+	v, _ := check(r, seeded(t, listed(drums)))
 	if want := refusal("add a price", "asking.missing", "price"); v != want {
 		t.Errorf("got %v, want %v", v, want)
 	}
-	if v, _ := check(r, listed(drums, price("1", "XYZ"))); v != policy.HoldFor("asking") {
+	if v, _ := check(r, seeded(t, listed(drums, price("1", "XYZ")))); v != policy.HoldFor("asking") {
 		t.Errorf("got %v, want a hold in the rule's ID", v)
 	}
 }

@@ -61,14 +61,14 @@ func TestGeoChainTakesOnePlacesCells(t *testing.T) {
 	for _, all := range []bool{false, true} {
 		r := geoChain(t, all)
 		for _, chain := range places(t) {
-			if v, has := check(r, input(listingKind, cells(chain...)...)); has {
+			if v, has := check(r, seeded(t, input(listingKind, cells(chain...)...))); has {
 				t.Errorf("all %v, %v: got %v, want no objection", all, chain, v)
 			}
 		}
 	}
 	r := geoChain(t, false)
 	for _, some := range [][]string{nil, {"tdr"}, {"tdr1w", "tdr"}, {"tdr1wx"}} {
-		if v, has := check(r, input(listingKind, cells(some...)...)); has {
+		if v, has := check(r, seeded(t, input(listingKind, cells(some...)...))); has {
 			t.Errorf("%v: got %v, want no objection when every length isn't required", some, v)
 		}
 	}
@@ -98,7 +98,7 @@ func TestGeoChainRefusesCellsThatAreNotOnePlacesChain(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			v, has := check(geoChain(t, test.all), input(listingKind, cells(test.cells...)...))
+			v, has := check(geoChain(t, test.all), seeded(t, input(listingKind, cells(test.cells...)...)))
 			words := map[string]string{"cell": cellWords, "chain": chainWords, "missing": missingWords}[test.want]
 			if want := refusal(words, "geochain."+test.want, "g"); !has || v != want {
 				t.Errorf("got %v (%v), want %v", v, has, want)
@@ -109,7 +109,7 @@ func TestGeoChainRefusesCellsThatAreNotOnePlacesChain(t *testing.T) {
 
 func TestGeoChainReadsOnlyItsKindsAndTag(t *testing.T) {
 	r := geoChain(t, true)
-	if v, has := check(r, input(1, cells("TDR")...)); has {
+	if v, has := check(r, seeded(t, input(1, cells("TDR")...))); has {
 		t.Errorf("got %v, want no opinion on a kind the rule doesn't read", v)
 	}
 	other, err := listing.NewGeoChain(listing.GeoChainConfig{ID: "area", Kinds: []nostr.Kind{listingKind},
@@ -118,7 +118,7 @@ func TestGeoChainReadsOnlyItsKindsAndTag(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := input(listingKind, []string{"g", "TDR"}, []string{"cell", "tdr1"})
-	if v, want := first(check(other, in)), refusal("say where", "area.missing", "cell"); v != want {
+	if v, want := first(check(other, seeded(t, in))), refusal("say where", "area.missing", "cell"); v != want {
 		t.Errorf("got %v, want %v", v, want)
 	}
 }

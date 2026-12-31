@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"7b80805e24381b97e9b85b3ac0759ef34a0bdaa7162bc90e2c1219d550655072\",\"pubkey\":\"0fe8490389d3c2205849284280006a7bf6af5fdf8302c76f582ca20e0d88507c\",\"created_at\":1798804800,\"kind\":30402,\"tags\":[[\"d\",\"item-1\"],[\"title\",\"An item\"],[\"imeta\",\"url https://blobs.example.org/photos/b.jpg\",\"thumb https://blobs.example.org/photos/..\\\\private\\\\a.jpg\"]],\"content\":\"Details.\",\"sig\":\"a0a5302055af5ade9553210c431082fc1f65bf1d83e4ecb330ac9cb2c1f0d0b8d4421f8b43ef73a9fa85d7d963d4a1e47d4e699078b11615fda1ef258a768fea\"}")
