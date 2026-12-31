@@ -60,8 +60,7 @@ extension ConversationTemplateTests {
     func drawnAtTheNewestUnderABanner() async {
         let log = ComponentLog()
         let stage = Stage(Self.underABanner(items: 15, log: log))
-        await settle()
-        stage.update()
+        await settle(stage)
         #expect(Self.wroteKeptToNewest(log) == false, "it opened at its foot, and people never left the newest")
     }
     #endif
