@@ -30,20 +30,22 @@ type CatalogueWords struct {
 	Category string `json:"category"`
 	// Label refuses a label the category doesn't take: "a label the category doesn't take".
 	Label string `json:"label"`
-	// Required refuses a listing without a required label: "a required label is missing".
+	// Required refuses a listing without a required attribute's spec: "a required attribute is missing".
 	Required string `json:"required"`
 }
 
-// Catalogue is the rule that takes a listing only in one leaf of the catalogue, with its ancestors, as its topics (t),
-// and its labels about itself only in the catalogue's namespace (L and l), each one the category takes, with every
-// required one there. It refuses, as invalid:
+// Catalogue is the rule that takes a listing only in one leaf of the catalogue, with its ancestors, as its topics (t);
+// its labels about itself, none required, only in the catalogue's namespace (L and l), each one the category takes
+// beside the listing's price; and a spec for every attribute the category requires, as the kits write a listing. It
+// refuses, as invalid, in this order:
 //
 //   - with "<id>.category" at t: topics that aren't the leaf and its ancestors, each once (catalogue.Catalogue.Leaf),
 //     or an empty topic;
 //   - with "<id>.label" at l: a namespace (L) or a label's namespace (l, its mark, or "ugc" with none) other than
-//     the catalogue's, labels with no L naming it, an empty one, or a label the category doesn't take
-//     (catalogue.ErrLabel);
-//   - with "<id>.required" at l: a required attribute with no label (catalogue.ErrRequired).
+//     the catalogue's, labels with no L naming it, an empty one, or a label the category doesn't take beside the
+//     price nip99.Read gives, such as a band the price doesn't reach (catalogue.Category.CheckLabels);
+//   - with "<id>.required" at spec: a required attribute with no spec that names it and gives a value
+//     (catalogue.Category.CheckSpecs).
 type Catalogue struct {
 	rule
 	catalogue *catalogue.Catalogue
@@ -54,7 +56,7 @@ type Catalogue struct {
 const (
 	defaultCategoryWords = "not one category and its parents"
 	defaultLabelWords    = "a label the category doesn't take"
-	defaultRequiredWords = "a required label is missing"
+	defaultRequiredWords = "a required attribute is missing"
 )
 
 // NewCatalogue makes a Catalogue rule. It refuses, as a strict.Errors, a configuration with no kinds (NoKinds, at
@@ -76,8 +78,8 @@ func NewCatalogue(c CatalogueConfig) (*Catalogue, error) {
 	return &Catalogue{rule: r, catalogue: c.Catalogue, words: words}, nil
 }
 
-// Check refuses a listing of the rule's kinds whose topics or labels the catalogue doesn't take, and has no opinion
-// on any other event.
+// Check refuses a listing of the rule's kinds whose topics, labels or specs the catalogue doesn't take, and has no
+// opinion on any other event.
 func (r *Catalogue) Check(in policy.Input, _ policy.Facts) (policy.Verdict, bool) {
 	if !r.reads(in.Event.Kind) {
 		return policy.Verdict{}, false
@@ -103,12 +105,15 @@ func (r *Catalogue) Check(in policy.Input, _ policy.Facts) (policy.Verdict, bool
 	if badNamespace || badLabel || len(values) > 0 && !slices.Contains(l.Namespaces, namespace) {
 		return r.refuse(r.words.Label, "label", "l")
 	}
-	switch category.CheckLabels(values) {
-	case nil:
-		return policy.Verdict{}, false
-	case catalogue.ErrRequired:
-		return r.refuse(r.words.Required, "required", "l")
-	default:
+	if category.CheckLabels(values, l.Price) != nil {
 		return r.refuse(r.words.Label, "label", "l")
 	}
+	specified := make([]string, 0, len(l.Specs))
+	for _, spec := range l.Specs {
+		specified = append(specified, spec.Name)
+	}
+	if category.CheckSpecs(specified) != nil {
+		return r.refuse(r.words.Required, "required", "spec")
+	}
+	return policy.Verdict{}, false
 }

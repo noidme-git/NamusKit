@@ -72,9 +72,10 @@ const NotAVerdict Error = "policy: not a verdict a client reads as it's meant"
 // meant:
 //
 //   - an acceptance has no reason;
-//   - a refusal's reason validates (nostr.Reason.Validate), and neither says the relay has the event (duplicate,
-//     mute) nor reads as a hold (restricted, with a rule in the hold family), since a client stops sending an event
-//     the relay has or holds;
+//   - a refusal's reason validates (nostr.Reason.Validate), and neither says the relay has the event (duplicate), nor
+//     that no one was listening to it (mute, NIP-01's word for an ephemeral event the relay ignored), which isn't a
+//     rule's refusal, nor reads as a hold (restricted, with a rule in the hold family), since a client stops sending
+//     an event the relay has or holds;
 //   - a hold's reason validates, is restricted, and has a rule in the hold family that says why: "hold.new-key".
 func (v Verdict) Validate() error {
 	reason := v.Reason

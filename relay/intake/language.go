@@ -11,7 +11,9 @@ import (
 // none, as the kits pick a catalogue's language. A preferred tag is read with an underscore as a hyphen, and tags are
 // compared ignoring the case of ASCII letters only. Each preferred tag is looked up as RFC 4647 does: the whole tag,
 // then with its last part dropped, one part at a time, so zh-Hans-CN finds zh-Hans before zh; failing that, the tag
-// offered that shares the most of its first parts is picked, at least the first, the earliest offered on a tie.
+// offered that shares the most of its first parts is picked, at least the first, the earliest offered on a tie, but
+// never one in another script: when both tags name a script (scriptOf), a tag whose script differs is passed over, so
+// a person whose languages are zh-Hans-CN then en gets en, not zh-Hant.
 //
 // offered holds language tags (isLanguageTag), at least one.
 func pickLanguage(offered, preferred []string) string {
@@ -26,8 +28,12 @@ func pickLanguage(offered, preferred []string) string {
 				return offered[exact]
 			}
 		}
+		wantedScript, namesScript := scriptOf(parts)
 		most, near := 0, -1
 		for index, tag := range tags {
+			if script, isNamed := scriptOf(tag); namesScript && isNamed && script != wantedScript {
+				continue
+			}
 			shared := 0
 			for shared < len(tag) && shared < len(parts) && tag[shared] == parts[shared] {
 				shared++
@@ -41,6 +47,20 @@ func pickLanguage(offered, preferred []string) string {
 		}
 	}
 	return offered[0]
+}
+
+// scriptOf is the script a language tag's parts name, as the kits read one: their second part when it's 4 ASCII
+// letters, such as hans in zh-hans-cn; and whether they name one.
+func scriptOf(parts []string) (string, bool) {
+	if len(parts) < 2 || len(parts[1]) != 4 {
+		return "", false
+	}
+	for _, c := range []byte(parts[1]) {
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') {
+			return "", false
+		}
+	}
+	return parts[1], true
 }
 
 // preferenceParts are a preferred language tag's parts, as the kits read one: split at each hyphen or underscore

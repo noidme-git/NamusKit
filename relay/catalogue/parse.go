@@ -22,9 +22,14 @@ const (
 	// BadName is a namespace, an attribute's name, a category's ID, a value, a risk flag or a legal tag that isn't
 	// written as its kind is: see Parse.
 	BadName strict.Problem = "a name that isn't written as its kind is"
-	// Repeated is a category, an attribute, a value, a bucket, a band's currency, a flag or a legal tag given twice,
-	// or an attribute a category's ancestor gives already.
+	// Repeated is a category, an attribute, a value, a bucket, a band's currency, a price band, a flag or a legal tag
+	// given twice, or an attribute a category's ancestor gives already.
 	Repeated strict.Problem = "given twice"
+	// Reserved is an attribute named as a price's labels are, "price".
+	Reserved strict.Problem = "a name kept for a price's labels"
+	// BadPriceBand is a price band's floor that isn't an amount (as nip99.ParseAmount reads one) written as a label
+	// writes it: with no zero ending its decimals.
+	BadPriceBand strict.Problem = "a price band that isn't an amount with no zero ending its decimals"
 	// UnknownType is an attribute's type other than enum, int, year, bucket and flag.
 	UnknownType strict.Problem = "a type other than enum, int, year, bucket and flag"
 	// WrongSettings are an attribute's settings its type doesn't take, or lacks: see Parse.
@@ -60,6 +65,7 @@ type document struct {
 	V          format           `json:"v"`
 	Version    int              `json:"version"`
 	Namespace  string           `json:"namespace"`
+	PriceBands *[]string        `json:"priceBands"` // nil when it names none
 	Attributes []attributeEntry `json:"attributes"`
 	Categories []categoryEntry  `json:"categories"`
 }
@@ -120,11 +126,14 @@ type bandEntry struct {
 //
 //   - a "v" other than 1 (UnknownFormat); a "version" that isn't a whole number from 1 (NotAVersion), or that is
 //     below atLeast, the edition its reader has in force (Stale);
+//   - a price band that isn't an amount, as nip99.ParseAmount reads one, with no zero ending its decimals, as a label
+//     writes it (BadPriceBand), and one given twice (Repeated);
 //   - a name not written as its kind is (BadName): a namespace or a category's ID, 1 to 128 bytes of UTF-8 with no
 //     space or control character, and a category's ID in lowercase too; an attribute's name, 1 to 64 lowercase ASCII
 //     letters, digits, "_" and "-"; a value or a bucket, 1 to 128 bytes of UTF-8 with no control character; a risk
 //     flag or a legal tag, 1 to 64 lowercase ASCII letters, digits, "." and "-";
-//   - anything given twice where it names one thing (Repeated);
+//   - anything given twice where it names one thing (Repeated), and an attribute named "price", as a price's labels
+//     are (Reserved);
 //   - an attribute's type other than enum, int, year, bucket and flag (UnknownType), and settings its type doesn't
 //     take or lacks (WrongSettings): an enum takes values, one or more; an int a min and a max, the lower first; a
 //     year the same, from 1000 to 9999; a bucket buckets, one or more, their froms rising; and a flag nothing;
@@ -145,6 +154,7 @@ func Parse(data []byte, atLeast int) (*Catalogue, error) {
 	}
 	p := parser{d: d, attributes: map[string]attribute{}, index: map[string]int{}}
 	p.header(atLeast)
+	p.readPriceBands()
 	p.readAttributes()
 	p.readCategories()
 	if err := p.refusals.Err(); err != nil {
@@ -159,6 +169,7 @@ type parser struct {
 	refusals   strict.Collector
 	attributes map[string]attribute // by name, those with a name as an attribute's is written
 	index      map[string]int       // each category's entry, by ID, for those with an ID written as one is
+	priceBands priceBands           // the floors, ascending: the document's, or the standard ones
 	resolved   map[string]*resolved
 }
 
@@ -175,6 +186,32 @@ func (p *parser) header(atLeast int) {
 	}
 }
 
+// readPriceBands checks the price bands' floors, and keeps them, ascending: the standard ones when the document names
+// none. Equal floors are written alike, as no floor's decimals end with a zero, so a floor's text names it.
+func (p *parser) readPriceBands() {
+	if p.d.PriceBands == nil {
+		p.priceBands = standardPriceBands()
+		return
+	}
+	floors := make(priceBands, 0, len(*p.d.PriceBands))
+	given := make(map[string]bool, len(*p.d.PriceBands))
+	for index, text := range *p.d.PriceBands {
+		at := "$.priceBands[" + strconv.Itoa(index) + "]"
+		floor, err := nip99.ParseAmount(text)
+		switch {
+		case err != nil || floor.Decimals() > 0 && strings.HasSuffix(text, "0"):
+			p.refusals.Refuse(at, BadPriceBand)
+		case given[text]:
+			p.refusals.Refuse(at, Repeated)
+		default:
+			given[text] = true
+			floors = append(floors, floor)
+		}
+	}
+	slices.SortFunc(floors, nip99.Amount.Compare)
+	p.priceBands = floors
+}
+
 // readAttributes checks each attribute, and keeps those with a name.
 func (p *parser) readAttributes() {
 	for index, entry := range p.d.Attributes {
@@ -182,6 +219,9 @@ func (p *parser) readAttributes() {
 		switch _, taken := p.attributes[entry.Name]; {
 		case !isName(entry.Name, "_-"):
 			p.refusals.Refuse(at+".name", BadName)
+			continue
+		case entry.Name == priceLabel:
+			p.refusals.Refuse(at+".name", Reserved)
 			continue
 		case taken:
 			p.refusals.Refuse(at+".name", Repeated)
@@ -427,7 +467,7 @@ func (p *parser) chain(index int, inCycle map[int]bool) ([]int, bool) {
 func (p *parser) resolve(chain []int, isLeaf bool) {
 	own := chain[len(chain)-1]
 	entry := p.d.Categories[own]
-	r := &resolved{attributes: map[string]attribute{}, bands: map[string]Band{}}
+	r := &resolved{attributes: map[string]attribute{}, bands: map[string]Band{}, priceBands: p.priceBands}
 	r.ID, r.IsLeaf, r.Price = entry.ID, isLeaf, PriceOptional
 	var bands []bandEntry
 	for _, index := range chain {

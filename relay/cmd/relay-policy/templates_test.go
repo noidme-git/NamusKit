@@ -99,7 +99,7 @@ func TestThePrivateMailboxTemplate(t *testing.T) {
 		{"one with a tag of another name", ephemeral(now, "sealed", to, []string{"e", bob}),
 			"invalid: a tag this kind doesn't take [tags.other]"},
 		{"one with a relay hint after its recipient", ephemeral(now, "sealed", []string{"p", bob, "wss://r.example.org"}),
-			"invalid: a tag has too many values [size.tag-values]"},
+			"invalid: a tag has too many values [size.tag-values@p]"},
 		{"one of 4 KiB", ephemeral(now, strings.Repeat("s", 4096), to), ""},
 		{"one of a byte more", ephemeral(now, strings.Repeat("s", 4097), to),
 			"invalid: content too large [size.content@content]"},

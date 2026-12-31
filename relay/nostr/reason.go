@@ -10,10 +10,11 @@ import (
 
 // Code is the word a relay starts a refusal's text with, before a colon, so that a client knows what to do without
 // reading the rest: the machine-readable prefix NIP-01 gives the text of OK and CLOSED messages, with NIP-42's
-// auth-required.
+// auth-required, and the two that relays commonly write beside them for an event they'll never take, replaced and
+// deleted.
 type Code string
 
-// The codes NIP-01 and NIP-42 give.
+// The codes NIP-01 and NIP-42 give, then the two relays commonly write beside them.
 const (
 	// CodeDuplicate is an event the relay already has. It comes with an acceptance: the event is there, and its
 	// sender is done.
@@ -29,7 +30,8 @@ const (
 	CodeInvalid Code = "invalid"
 	// CodeRestricted is what the relay's policy doesn't allow, whoever asks; and an event it holds for review.
 	CodeRestricted Code = "restricted"
-	// CodeMuted is an event the relay accepted but passes on to no one.
+	// CodeMuted is an ephemeral event no one was listening to, which the relay ignored: NIP-01 gives it with OK
+	// false, so the relay neither keeps the event nor passes it on.
 	CodeMuted Code = "mute"
 	// CodeError is a relay that failed.
 	CodeError Code = "error"
@@ -37,13 +39,18 @@ const (
 	CodeCredentialRequired Code = "auth-required"
 	// CodeUnsupported is a request for what the relay doesn't support, such as a filter with a key it doesn't know.
 	CodeUnsupported Code = "unsupported"
+	// CodeReplaced is an event of a replaceable or addressable kind (NIP-01) whose newer version the relay keeps, so
+	// it never takes this one.
+	CodeReplaced Code = "replaced"
+	// CodeDeleted is an event its author asked relays to delete (NIP-09), so the relay never takes it again.
+	CodeDeleted Code = "deleted"
 )
 
-// isKnown reports whether the code is one NIP-01 or NIP-42 gives, as it's written.
+// isKnown reports whether the code is one Code names, as it's written.
 func (c Code) isKnown() bool {
 	switch c {
 	case CodeDuplicate, CodeProofOfWork, CodeBlocked, CodeRateLimited, CodeInvalid, CodeRestricted, CodeMuted,
-		CodeError, CodeCredentialRequired, CodeUnsupported:
+		CodeError, CodeCredentialRequired, CodeUnsupported, CodeReplaced, CodeDeleted:
 		return true
 	}
 	return false
@@ -83,12 +90,11 @@ type Reason struct {
 // holds.
 const mostRetrySeconds = 1<<31 - 1
 
-// ParseReason reads text as a reason: a code NIP-01 or NIP-42 gives, exactly as it's written; a colon and one space;
-// the words, which aren't empty, and are valid UTF-8 with no control character and no line or paragraph separator;
-// and, when the text ends with one, a space and the brackets with a rule, and its field and retry if it has them, as
-// Reason writes them.
-// Brackets that don't hold those, such as "[0]" in "tag [0] is empty", are words. It returns NotAReason for any other
-// text.
+// ParseReason reads text as a reason: a code Code names, exactly as it's written; a colon and one space; the words,
+// which aren't empty, and are valid UTF-8 with no control character and no line or paragraph separator; and, when the
+// text ends with one, a space and the brackets with a rule, and its field and retry if it has them, as Reason writes
+// them. Brackets that don't hold those, such as "[0]" in "tag [0] is empty", are words. It returns NotAReason for any
+// other text.
 func ParseReason(text string) (Reason, error) {
 	codeText, rest, found := strings.Cut(text, ": ")
 	code := Code(codeText)
@@ -126,10 +132,10 @@ func (r Reason) String() string {
 }
 
 // Validate returns NotAReason unless ParseReason reads the reason's text back as the reason, its Retry rounded up to
-// whole seconds: so its code is one NIP-01 or NIP-42 gives; its words aren't empty, are one line, and don't end as
-// brackets with a rule do when it has no rule; its rule and field are written as Reason says; it has no field and no
-// retry without a rule; and its Retry is from 0 to 2^31 − 1 seconds. A relay validates the words and rules its
-// configuration gives when it loads it, so a refusal it sends is always one a client reads.
+// whole seconds: so its code is one Code names; its words aren't empty, are one line, and don't end as brackets with a
+// rule do when it has no rule; its rule and field are written as Reason says; it has no field and no retry without a
+// rule; and its Retry is from 0 to 2^31 − 1 seconds. A relay validates the words and rules its configuration gives
+// when it loads it, so a refusal it sends is always one a client reads.
 func (r Reason) Validate() error {
 	if r.Retry < 0 {
 		return NotAReason

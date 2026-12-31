@@ -9,7 +9,9 @@ import Testing
 /// The relay vectors' `listing-reasons` area: what each answer of the app's relay to a new listing means to the person
 /// posting it, as the service composed from the generic parts makes of it, so a relay words its answers, and names the
 /// rules behind them, to mean what it intends. A rule that names a field of the event (`[rule@field]`) is a problem
-/// with the part of the listing that field carries: the details for `content`, the price for `price`, and so on.
+/// with the part of the listing that field carries: the details for `content`, the price for `price`, and so on. The
+/// answers that name a rule give the words and rule names of the kit's relay's public-listings template, beside the
+/// limits' `quota` rules, which the kit reads by their family.
 ///
 /// Each case's `input` holds the relay's `message`, read with the service's default held pattern,
 /// `restricted: held …`; its `expect` holds the listing's `state` once the relay has it, or the kit's `error`, with an
@@ -33,25 +35,30 @@ struct ListingReasonVectorTests {
     static let kept = [
         Sample("duplicate", "duplicate: have this event"),
         Sample("held", "restricted: held for review [hold.new-key]"),
-        Sample("held-naming-a-field", "restricted: held for review [hold.price-outlier@price]")
+        Sample("held-naming-a-field", "restricted: held for review [hold.price@price]")
     ]
 
     /// Rules that name the event's field a problem is in, each the field of a listing it carries, or none.
     static let fields = [
-        Sample("field-content", "invalid: phone numbers aren't allowed [content.phone@content]"),
-        Sample("field-summary", "invalid: the summary is too long [size.summary@summary]"),
-        Sample("field-title", "invalid: the title is too long [size.title@title]"),
-        Sample("field-price", "invalid: the amount isn't a plain decimal [price.amount@price]"),
-        Sample("field-price-max", "invalid: the upper amount is below the amount [price.range@price_max]"),
-        Sample("field-label", "invalid: not a band of the category [catalogue.label@l]"),
-        Sample("field-image", "invalid: photos go on the app's server [media.host@image]"),
-        Sample("field-imeta", "invalid: a photo's hash is missing [media.hash@imeta]"),
-        Sample("field-geohash", "invalid: the cells don't make a chain [geo.chain@g]"),
-        Sample("field-location", "invalid: the place's name is too long [size.location@location]"),
-        Sample("field-topic", "invalid: not a category of the catalogue [catalogue.category@t]"),
-        Sample("field-key", "invalid: the key isn't an address key [tags.d@d]"),
-        Sample("field-expiration", "invalid: the expiry is too far ahead [expiry.range@expiration]"),
-        Sample("field-spec", "invalid: an attribute the category doesn't have [catalogue.spec@spec]"),
+        Sample("field-content", "invalid: contact details aren't allowed [content.contact@content]"),
+        Sample("field-summary", "invalid: a tag's value is too long [size.tag-value@summary]"),
+        Sample("field-title", "invalid: a tag's value is too long [size.tag-value@title]"),
+        Sample(
+            "field-price", "invalid: a price isn't an amount, a currency and perhaps a frequency [price.form@price]"
+        ),
+        Sample(
+            "field-price-max",
+            "invalid: a price's upper amount isn't an amount from the price up [price.range@price_max]"
+        ),
+        Sample("field-label", "invalid: a label the category doesn't take [catalogue.label@l]"),
+        Sample("field-image", "invalid: a photo isn't on an accepted photo server [mediaurls.host@image]"),
+        Sample("field-imeta", "invalid: a photo's address isn't its hash [mediaurls.hash@imeta]"),
+        Sample("field-geohash", "invalid: area tags aren't one place's cells [geochain.chain@g]"),
+        Sample("field-location", "invalid: a tag's value is too long [size.tag-value@location]"),
+        Sample("field-topic", "invalid: not one category and its parents [catalogue.category@t]"),
+        Sample("field-key", "invalid: a tag's value is malformed [tags.malformed@d]"),
+        Sample("field-expiration", "invalid: expires too far ahead [expiry.ahead@expiration]"),
+        Sample("field-spec", "invalid: a required attribute is missing [catalogue.required@spec]"),
         Sample("invalid-without-a-rule", "invalid: bad tag")
     ]
 
@@ -59,7 +66,7 @@ struct ListingReasonVectorTests {
     static let limits = [
         Sample("quota-active", "blocked: five active listings in a category at most [quota.active-per-category]"),
         Sample("quota-new-per-day", "rate-limited: ten new listings a day [quota.new-per-day]"),
-        Sample("rate-with-a-wait", "rate-limited: slow down [rate.network retry=3]"),
+        Sample("rate-with-a-wait", "rate-limited: too many events, try again later [rate.network retry=3]"),
         Sample("rate-without-a-wait", "rate-limited: slow down"),
         Sample("auth-required", "auth-required: sign in to post listings")
     ]
@@ -70,7 +77,7 @@ struct ListingReasonVectorTests {
         Sample("kind-not-accepted", "blocked: kind 30402 is not accepted by this relay"),
         Sample("restricted", "restricted: members only"),
         Sample("proof-of-work", "pow: difficulty 20 is less than 28"),
-        Sample("dates-past", "invalid: created_at is too old [dates.past]"),
+        Sample("dates-past", "invalid: dated too far in the past [dates.past]"),
         Sample("replaced", "replaced: have newer event"),
         Sample("deleted", "deleted: user requested deletion"),
         Sample("muted", "mute: not passed on"),

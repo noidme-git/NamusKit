@@ -84,7 +84,8 @@ const (
 // size is the rule that takes an event only within its kind's limits. It refuses, as invalid, the first limit the
 // event breaks, the most precise first: its content, with the rule "<id>.content" about the field "content"; its
 // tags, with "<id>.tags"; then, at the first tag in the event's order at fault, a tag's values, with
-// "<id>.tag-values", or one of its strings, with "<id>.tag-value"; and last its size as JSON, with "<id>.bytes".
+// "<id>.tag-values", or one of its strings, with "<id>.tag-value", each about the field that tag is (fieldOf), so a
+// client points to the part of its form that's too long; and last its size as JSON, with "<id>.bytes".
 type size struct {
 	id     string
 	limits byKind[*limits]
@@ -188,10 +189,10 @@ func (r *size) Check(in policy.Input, _ policy.Facts) (policy.Verdict, bool) {
 	}
 	for _, tag := range ev.Tags {
 		if l.tagValues != unlimited && int64(len(tag)-1) > l.tagValues {
-			return refusal(nostr.CodeInvalid, l.words.TagValues, r.id+".tag-values", "")
+			return refusal(nostr.CodeInvalid, l.words.TagValues, r.id+".tag-values", l.fieldOf(tag))
 		}
 		if l.tagValue != unlimited && longest(tag) > l.tagValue {
-			return refusal(nostr.CodeInvalid, l.words.TagValue, r.id+".tag-value", "")
+			return refusal(nostr.CodeInvalid, l.words.TagValue, r.id+".tag-value", l.fieldOf(tag))
 		}
 	}
 	if l.bytes != unlimited {
@@ -208,6 +209,16 @@ func (l *limits) contentLength(content string) int64 {
 		return int64(utf8.RuneCountInString(content))
 	}
 	return int64(len(content))
+}
+
+// fieldOf is the field a refusal about tag is about: the tag's name, as a reason gives a field (isFieldName), when it
+// isn't itself longer than the limits let a tag's string be, so a refusal never repeats a string it refuses; and no
+// field for any other tag.
+func (l *limits) fieldOf(tag []string) string {
+	if len(tag) == 0 || !isFieldName(tag[0]) || l.tagValue != unlimited && int64(len(tag[0])) > l.tagValue {
+		return ""
+	}
+	return tag[0]
 }
 
 // longest is how many bytes the longest of a tag's strings takes, its name included.

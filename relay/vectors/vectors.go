@@ -20,6 +20,16 @@
 // an area the kit has written reads it with Require instead, which fails the test there, so the area can't drop out
 // of a run unseen.
 //
+// An area whose cases check different things, as each input's "operation" or "rule" says, is read a part at a time
+// with Where, which names the parts the area's other tests read, so a case of a part no test reads fails the test:
+//
+//	vectors.Require(t, "geohash").Where(t, "operation", "covering", "encode", "bounds", "neighbors", "chain")
+//
+// A check that applies to only some cases of a part narrows them with Keep, which fails the test when it keeps none,
+// so the test can't pass checking nothing.
+//
+// A test of every area, such as the layout test that checks each is read by a test of its own, names them with Areas.
+//
 // Level: organism.
 // Test support.
 package vectors
@@ -32,6 +42,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -121,6 +132,31 @@ func Require(t testing.TB, area string) Area {
 	return load(t, area, t.Fatalf)
 }
 
+// Areas names the areas the manifest lists, sorted, for a test of every area, such as one that checks each is read by
+// a test of its own. It finds the manifest as Require does, and fails the test, naming the writer, when the repository
+// holds none, or the manifest doesn't read strictly, lists no area or lists a name that isn't an area's. Outside any
+// repository, as when the module is read from a module cache, there are no vectors, and it skips the test.
+func Areas(t testing.TB) []string {
+	t.Helper()
+	_, listed, found := readAbove(t, "the manifest's areas", t.Fatalf)
+	if !found {
+		return nil
+	}
+	if len(listed.Areas) == 0 {
+		t.Fatalf("vectors: %s lists no area; write it again with %s", Manifest, Writer)
+		return nil
+	}
+	areas := slices.Sorted(maps.Keys(listed.Areas))
+	for _, area := range areas {
+		if !isAreaName(area) {
+			t.Fatalf("vectors: %s lists %q, which isn't an area's name: lower-case letters and digits, joined by "+
+				"hyphens; write it again with %s", Manifest, area, Writer)
+			return nil
+		}
+	}
+	return areas
+}
+
 // load reads an area's cases, as Load and Require do, ending the test with missing when its repository's vectors don't
 // hold the area.
 func load(t testing.TB, area string, missing func(format string, args ...any)) Area {
@@ -129,23 +165,8 @@ func load(t testing.TB, area string, missing func(format string, args ...any)) A
 		t.Fatalf("vectors: %q isn't an area's name: lower-case letters and digits, joined by hyphens", area)
 		return Area{}
 	}
-	folder, inRepository, err := findFolder()
-	switch {
-	case err != nil:
-		t.Fatalf("vectors: area %q: %v", area, err)
-		return Area{}
-	case folder == "" && !inRepository:
-		t.Skipf("vectors: area %q skipped: this test's folder is in no repository, so there are no %s to read; the "+
-			"kit writes them with %s", area, Folder, Writer)
-		return Area{}
-	case folder == "":
-		missing("vectors: area %q isn't there: there's no %s/%s above this test's folder in its repository; the kit "+
-			"writes them with %s", area, Folder, Manifest, Writer)
-		return Area{}
-	}
-	listed, err := readManifest(folder)
-	if err != nil {
-		t.Fatalf("vectors: area %q: %v", area, err)
+	folder, listed, found := readAbove(t, fmt.Sprintf("area %q", area), missing)
+	if !found {
 		return Area{}
 	}
 	data, err := os.ReadFile(filepath.Join(folder, area+".json"))
@@ -196,6 +217,57 @@ func (a Area) Run(t *testing.T, check func(t *testing.T, c Case)) {
 	}
 }
 
+// Where are the area's cases whose input gives key the text value: the "covering" cases of the geohash area, say,
+// whose input's "operation" says what each case checks. The area's other cases are other tests' to read, and others
+// names the values they read: a case whose input gives key none of value and others, or gives it as no text, fails
+// t, naming the case, so a case no test reads can't pass unseen; and so does an area with no case of value. It keeps
+// the cases' order, the area's name and its OS.
+func (a Area) Where(t testing.TB, key, value string, others ...string) Area {
+	t.Helper()
+	values := append([]string{value}, others...)
+	var found []Case
+	for _, c := range a.Cases {
+		var fields map[string]json.RawMessage
+		var given *string
+		if json.Unmarshal(c.Input, &fields) != nil || json.Unmarshal(fields[key], &given) != nil || given == nil {
+			t.Fatalf("vectors: case %q of area %q: its input gives %q as no text", c.Name, a.Name, key)
+			return Area{}
+		}
+		if !slices.Contains(values, *given) {
+			t.Fatalf("vectors: case %q of area %q: its input's %q, %q, is none of %q, so no test reads it", c.Name,
+				a.Name, key, *given, values)
+			return Area{}
+		}
+		if *given == value {
+			found = append(found, c)
+		}
+	}
+	if len(found) == 0 {
+		t.Fatalf("vectors: area %q has no case whose input's %q is %q", a.Name, key, value)
+		return Area{}
+	}
+	return Area{Name: a.Name, OS: a.OS, Cases: found}
+}
+
+// Keep are the area's cases keep reports true for: those a test's check applies to, when it applies to only some
+// cases of a part, such as the coverings that make cells; the others are another test's to check. what names the
+// cases it keeps, and an area with none of them fails t, naming it, so a test can't pass checking nothing. It keeps
+// the cases' order, the area's name and its OS.
+func (a Area) Keep(t testing.TB, what string, keep func(Case) bool) Area {
+	t.Helper()
+	var kept []Case
+	for _, c := range a.Cases {
+		if keep(c) {
+			kept = append(kept, c)
+		}
+	}
+	if len(kept) == 0 {
+		t.Fatalf("vectors: area %q has no %s", a.Name, what)
+		return Area{}
+	}
+	return Area{Name: a.Name, OS: a.OS, Cases: kept}
+}
+
 // Decode reads the case's input and expect into the test's own types, strictly, as Load reads the case: every key a
 // field of the type, none given twice. It fails the test, naming the case, on either one it can't read.
 func (c Case) Decode(t testing.TB, input, expect any) {
@@ -207,6 +279,33 @@ func (c Case) Decode(t testing.TB, input, expect any) {
 	if err := strict.Decode(c.Expect, expect); err != nil {
 		t.Fatalf("vectors: case %q: its expect: %v", c.Name, err)
 	}
+}
+
+// readAbove finds the vectors above the test's folder, as findFolder does, and reads their manifest, for a test of
+// what, such as an area. It skips the test outside any repository, ends it with missing when its repository holds no
+// manifest, and fails it when the manifest doesn't read; and it reports false when it has ended the test.
+func readAbove(t testing.TB, what string, missing func(format string, args ...any)) (string, manifest, bool) {
+	t.Helper()
+	folder, inRepository, err := findFolder()
+	switch {
+	case err != nil:
+		t.Fatalf("vectors: %s: %v", what, err)
+		return "", manifest{}, false
+	case folder == "" && !inRepository:
+		t.Skipf("vectors: %s skipped: this test's folder is in no repository, so there are no %s to read; the kit "+
+			"writes them with %s", what, Folder, Writer)
+		return "", manifest{}, false
+	case folder == "":
+		missing("vectors: %s isn't there: there's no %s/%s above this test's folder in its repository; the kit writes "+
+			"them with %s", what, Folder, Manifest, Writer)
+		return "", manifest{}, false
+	}
+	listed, err := readManifest(folder)
+	if err != nil {
+		t.Fatalf("vectors: %s: %v", what, err)
+		return "", manifest{}, false
+	}
+	return folder, listed, true
 }
 
 // findFolder walks up from the working folder, where a test runs, to the first holding relay-vectors/MANIFEST.json,

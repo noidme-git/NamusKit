@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -200,23 +201,85 @@ func TestLoadRefuses(t *testing.T) {
 	}
 }
 
-// Require reads every area of the repository's own vectors, as the kit's writer made them, so the reader and the
-// writer agree on the manifest's format.
+// areasIn runs Areas for a fake test whose folder is dir, inside a tree of files, and gives the areas it named and how
+// it ended.
+func areasIn(t *testing.T, files map[string]string, dir string) ([]string, outcome) {
+	t.Helper()
+	root := testkit.TempDir(t, files)
+	t.Chdir(filepath.Join(root, filepath.FromSlash(dir)))
+	var areas []string
+	var result outcome
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		areas = vectors.Areas(fakeTest{result: &result})
+	}()
+	<-done
+	return areas, result
+}
+
+// Areas names every area the manifest above the test's folder lists, sorted, found as Require finds it.
+func TestAreasNamesEachAreaTheManifestLists(t *testing.T) {
+	files := sampleTree(sampleLines)
+	files["relay-vectors/MANIFEST.json"] = `{"areas":{"sample":{"cases":2,"madeOn":"macOS 26.0","sha256":"` +
+		digest(sampleLines) + `"},"fold":{"cases":1,"madeOn":"macOS 26.0","sha256":"` + digest("x") + `"}},"v":1}`
+	areas, got := areasIn(t, files, "relay/pkg")
+	if got.failed != "" || got.skipped != "" {
+		t.Fatalf("Areas failed %q, skipped %q", got.failed, got.skipped)
+	}
+	if !slices.Equal(areas, []string{"fold", "sample"}) {
+		t.Errorf("Areas named %q, want fold and sample", areas)
+	}
+}
+
+// Areas fails the test, naming the kit's writer, when the repository holds no manifest, when the manifest doesn't
+// read, lists no area or lists a name that isn't an area's, so a test of every area can't pass over none; outside any
+// repository, as in a module cache, there are no vectors, and it skips the test, as Require does.
+func TestAreasRefuses(t *testing.T) {
+	withManifest := func(text string) map[string]string {
+		files := sampleTree(sampleLines)
+		files["relay-vectors/MANIFEST.json"] = text
+		return files
+	}
+	tests := []struct {
+		name  string
+		files map[string]string
+		skips bool
+		want  []string
+	}{
+		{"no vectors in the repository", map[string]string{".git": "x", "relay/pkg/doc.go": "package pkg\n"},
+			false, []string{vectors.Manifest, vectors.Writer}},
+		{"no repository", map[string]string{"relay/pkg/doc.go": "package pkg\n"}, true, []string{vectors.Writer}},
+		{"a manifest of another version", withManifest(`{"areas":{},"v":2}`), false, []string{`"v" 2`}},
+		{"a manifest that lists no area", withManifest(`{"areas":{},"v":1}`), false,
+			[]string{"no area", vectors.Writer}},
+		{"a name that isn't an area's", withManifest(`{"areas":{"../sample":{"cases":2,"madeOn":"macOS 26.0",` +
+			`"sha256":"` + digest(sampleLines) + `"}},"v":1}`), false, []string{`"../sample"`, vectors.Writer}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			areas, got := areasIn(t, test.files, "relay/pkg")
+			said := got.failed
+			if test.skips {
+				said = got.skipped
+			}
+			if said == "" || areas != nil {
+				t.Fatalf("Areas named %q, failed %q, skipped %q; want it to skip: %t", areas, got.failed, got.skipped,
+					test.skips)
+			}
+			for _, part := range test.want {
+				if !strings.Contains(said, part) {
+					t.Errorf("%q doesn't say %q", said, part)
+				}
+			}
+		})
+	}
+}
+
+// Require reads every area of the repository's own vectors, as the kit's writer made them and Areas names them, so
+// the reader and the writer agree on the manifest's format.
 func TestLoadReadsTheKitsVectors(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", vectors.Folder, vectors.Manifest))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var listed struct {
-		Areas map[string]json.RawMessage `json:"areas"`
-	}
-	if err := json.Unmarshal(data, &listed); err != nil {
-		t.Fatal(err)
-	}
-	if len(listed.Areas) == 0 {
-		t.Fatal("the repository's manifest lists no area")
-	}
-	for area := range listed.Areas {
+	for _, area := range vectors.Areas(t) {
 		t.Run(area, func(t *testing.T) {
 			got := vectors.Require(t, area)
 			if got.Name != area || got.OS == "" || len(got.Cases) == 0 {
@@ -301,6 +364,133 @@ func TestDecode(t *testing.T) {
 	<-done
 	if !strings.Contains(result.failed, "input") || !strings.Contains(result.failed, "unknown key") {
 		t.Errorf("Decode into a type without the input's keys failed with %q", result.failed)
+	}
+}
+
+// steps is an area of one case for each input, named "case 1", "case 2" and so on in the inputs' order.
+func steps(inputs ...string) vectors.Area {
+	area := vectors.Area{Name: "steps", OS: madeOn}
+	for index, input := range inputs {
+		area.Cases = append(area.Cases, vectors.Case{Name: fmt.Sprintf("case %d", index+1),
+			Input: json.RawMessage(input), Expect: json.RawMessage(`{}`)})
+	}
+	return area
+}
+
+// where runs Where on an area for a fake test, and says how it ended.
+func where(area vectors.Area, key, value string, others ...string) outcome {
+	var result outcome
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		result.area = area.Where(fakeTest{result: &result}, key, value, others...)
+	}()
+	<-done
+	return result
+}
+
+// Where gives the cases whose input gives a key one value, in the area's order, with the area's name and OS; the
+// area's cases of the other values it's given are other tests' to read.
+func TestWhereGivesTheCasesOfAValue(t *testing.T) {
+	area := steps(`{"operation":"cover","cell":"u4"}`, `{"operation":"encode"}`, `{"operation":"cover"}`,
+		`{"operation":"chain"}`)
+	got := where(area, "operation", "cover", "encode", "chain")
+	if got.failed != "" || got.skipped != "" {
+		t.Fatalf("Where failed %q, skipped %q", got.failed, got.skipped)
+	}
+	var names []string
+	for _, c := range got.area.Cases {
+		names = append(names, c.Name)
+	}
+	if got.area.Name != "steps" || got.area.OS != madeOn || !slices.Equal(names, []string{"case 1", "case 3"}) {
+		t.Errorf("Where gave %q made on %q with the cases %q", got.area.Name, got.area.OS, names)
+	}
+	if string(got.area.Cases[0].Input) != `{"operation":"cover","cell":"u4"}` {
+		t.Errorf("Where gave the first case's input as %s", got.area.Cases[0].Input)
+	}
+}
+
+// Where fails the test, naming the case, on a case whose input gives the key none of the values it's given, or gives
+// it as no text, so a case no test reads can't pass unseen; and, naming the area, when no case has the value.
+func TestWhereRefuses(t *testing.T) {
+	tests := []struct {
+		name   string
+		area   vectors.Area
+		value  string
+		others []string
+		want   []string
+	}{
+		{"a value no test reads", steps(`{"operation":"cover"}`, `{"operation":"chain"}`), "cover",
+			[]string{"encode"}, []string{`"case 2"`, `"steps"`, `"chain"`, "no test reads it"}},
+		{"a value only another area's tests read", steps(`{"operation":"cover"}`, `{"operation":"Cover"}`), "cover",
+			nil, []string{`"case 2"`, `"Cover"`}},
+		{"no key", steps(`{"operation":"cover"}`, `{"cell":"u4"}`), "cover", nil,
+			[]string{`"case 2"`, `"steps"`, `"operation"`}},
+		{"a key that isn't text", steps(`{"operation":7}`), "cover", nil, []string{`"case 1"`, `"operation"`}},
+		{"a key that's null", steps(`{"operation":null}`), "cover", nil, []string{`"case 1"`, `"operation"`}},
+		{"no case of the value", steps(`{"operation":"encode"}`), "cover", []string{"encode"},
+			[]string{`"steps"`, `"operation"`, `"cover"`}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := where(test.area, "operation", test.value, test.others...)
+			if got.failed == "" {
+				t.Fatalf("Where didn't fail (skipped %q, gave %d cases)", got.skipped, len(got.area.Cases))
+			}
+			for _, part := range test.want {
+				if !strings.Contains(got.failed, part) {
+					t.Errorf("the failure %q doesn't say %q", got.failed, part)
+				}
+			}
+		})
+	}
+}
+
+// keep runs Keep on an area for a fake test, and says how it ended.
+func keep(area vectors.Area, what string, kept func(vectors.Case) bool) outcome {
+	var result outcome
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		result.area = area.Keep(fakeTest{result: &result}, what, kept)
+	}()
+	<-done
+	return result
+}
+
+// hasCells reports whether a case's input gives cells, as a covering past its limit doesn't.
+func hasCells(c vectors.Case) bool {
+	return !strings.Contains(string(c.Input), `"cells":null`)
+}
+
+// Keep gives the cases a test's check applies to, in the area's order, with the area's name and OS; the others are
+// another test's to check.
+func TestKeepGivesTheCasesACheckAppliesTo(t *testing.T) {
+	area := steps(`{"cells":["u4"]}`, `{"cells":null}`, `{"cells":["u5"]}`)
+	got := keep(area, "covering that makes cells", hasCells)
+	if got.failed != "" || got.skipped != "" {
+		t.Fatalf("Keep failed %q, skipped %q", got.failed, got.skipped)
+	}
+	var names []string
+	for _, c := range got.area.Cases {
+		names = append(names, c.Name)
+	}
+	if got.area.Name != "steps" || got.area.OS != madeOn || !slices.Equal(names, []string{"case 1", "case 3"}) {
+		t.Errorf("Keep gave %q made on %q with the cases %q", got.area.Name, got.area.OS, names)
+	}
+}
+
+// Keep fails the test, naming the area and the cases it keeps, when it keeps none, so a test of them can't pass
+// checking nothing.
+func TestKeepRefusesToKeepNothing(t *testing.T) {
+	got := keep(steps(`{"cells":null}`, `{"cells":null}`), "covering that makes cells", hasCells)
+	if got.failed == "" {
+		t.Fatalf("Keep didn't fail (skipped %q, gave %d cases)", got.skipped, len(got.area.Cases))
+	}
+	for _, part := range []string{`"steps"`, "covering that makes cells"} {
+		if !strings.Contains(got.failed, part) {
+			t.Errorf("the failure %q doesn't say %q", got.failed, part)
+		}
 	}
 }
 

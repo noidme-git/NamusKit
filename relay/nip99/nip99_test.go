@@ -33,6 +33,7 @@ func listing(extra ...[]string) nostr.Event {
 		{"published_at", "1767225600"},
 		{"location", "Riverside"},
 		{"price", "1500.50", "XYZ"},
+		{"price_max", "1800"},
 		{"status", "active"},
 		{"t", "sport"},
 		{"t", "bicycles"},
@@ -42,10 +43,13 @@ func listing(extra ...[]string) nostr.Event {
 		{"l", "negotiable", "listing"},
 		{"image", photo, "800x600"},
 		{"imeta", "url " + photo, "m image/jpeg", "alt A blue bicycle"},
+		{"spec", "frame", "56"},
+		{"spec", "colours", "blue"},
+		{"spec", "colours", "red"},
 	}
 	for _, tag := range extra {
 		if index := slices.IndexFunc(tags, func(t []string) bool { return t[0] == tag[0] }); index >= 0 &&
-			!slices.Contains([]string{"t", "g", "L", "l", "image", "imeta"}, tag[0]) {
+			!slices.Contains([]string{"t", "g", "L", "l", "image", "imeta", "spec"}, tag[0]) {
 			tags[index] = tag
 			continue
 		}
@@ -80,13 +84,15 @@ func TestReadGivesEveryField(t *testing.T) {
 		Description: "Details.",
 		Published:   time.Unix(1767225600, 0).UTC(),
 		Location:    "Riverside",
-		Price:       nip99.Price{Amount: mustAmount(t, "1500.50"), Currency: "XYZ"},
+		Price:       nip99.Price{Amount: mustAmount(t, "1500.50"), Currency: "XYZ", UpTo: mustAmount(t, "1800")},
 		Status:      "active",
 		Topics:      []string{"sport", "bicycles"},
 		Cells:       []string{"tdr", "tdr1"},
 		Namespaces:  []string{"listing"},
 		Labels:      []nip99.Label{{Value: "negotiable", Namespace: "listing"}},
 		Images:      []nip99.Image{{URL: photo, Tag: "image"}, {URL: photo, Tag: "imeta"}},
+		Specs: []nip99.Spec{{Name: "frame", Values: []string{"56"}}, {Name: "colours", Values: []string{"blue"}},
+			{Name: "colours", Values: []string{"red"}}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
@@ -113,11 +119,48 @@ func TestReadGivesAFrequencyAndALabelInTheDefaultNamespace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("got %v, want no error", err)
 	}
-	if want := (nip99.Price{Amount: mustAmount(t, "15"), Currency: "XYZ", Frequency: "month"}); got.Price != want {
+	want := nip99.Price{Amount: mustAmount(t, "15"), Currency: "XYZ", Frequency: "month", UpTo: mustAmount(t, "1800")}
+	if got.Price != want {
 		t.Errorf("got %+v, want %+v", got.Price, want)
 	}
 	if want := (nip99.Label{Value: "shared", Namespace: "ugc"}); got.Labels[len(got.Labels)-1] != want {
 		t.Errorf("got %+v, want %+v: an l with no mark is in NIP-32's ugc", got.Labels[len(got.Labels)-1], want)
+	}
+}
+
+// A price's upper amount, price_max, belongs to its price: it's read beside a price that reads well, and gives
+// nothing beside none, as the kits read it. A malformed price leaves out its upper amount with it.
+func TestReadGivesAnUpperAmountOnlyWithAPrice(t *testing.T) {
+	withoutPrice := listing()
+	withoutPrice.Tags = slices.DeleteFunc(withoutPrice.Tags, func(tag []string) bool { return tag[0] == "price" })
+	got, err := nip99.Read(withoutPrice)
+	if err != nil || !got.Price.IsZero() {
+		t.Errorf("Read of an upper amount with no price = %+v, %v; want no price and no error", got.Price, err)
+	}
+	got, err = nip99.Read(listing([]string{"price", "-5", "XYZ"}))
+	if problem, _ := errors.AsType[nip99.Errors](err); len(problem) != 1 || !got.Price.IsZero() {
+		t.Errorf("Read of an upper amount beside a malformed price = %+v, %v; want no price, and the price's fault "+
+			"alone", got.Price, err)
+	}
+	got, err = nip99.Read(listing([]string{"price", "1200", "XYZ"}, []string{"price_max", "1200"}))
+	if want := (nip99.Price{Amount: mustAmount(t, "1200"), Currency: "XYZ", UpTo: mustAmount(t, "1200")}); err != nil ||
+		got.Price != want {
+		t.Errorf("Read of an upper amount the same as the amount = %+v, %v; want %+v", got.Price, err, want)
+	}
+}
+
+// A spec names an attribute and gives its value, or a choice's option: a tag of the kits' own. One with no
+// attribute's name or no value gives nothing, as the kits read it.
+func TestReadGivesTheSpecsThatNameAnAttributeAndAValue(t *testing.T) {
+	got, err := nip99.Read(listing([]string{"spec", "deposit", "50", "XYZ"}, []string{"spec", "", "56"},
+		[]string{"spec", "boxed"}, []string{"spec"}))
+	if err != nil {
+		t.Fatalf("got %v, want no error", err)
+	}
+	want := []nip99.Spec{{Name: "frame", Values: []string{"56"}}, {Name: "colours", Values: []string{"blue"}},
+		{Name: "colours", Values: []string{"red"}}, {Name: "deposit", Values: []string{"50", "XYZ"}}}
+	if !reflect.DeepEqual(got.Specs, want) {
+		t.Errorf("got %+v, want %+v", got.Specs, want)
 	}
 }
 
@@ -137,6 +180,10 @@ func TestReadRefusesMalformedFields(t *testing.T) {
 		{"two statuses", added([]string{"status", "sold"}), "status", nip99.Repeated},
 		{"two prices", added([]string{"price", "1", "XYZ"}), "price", nip99.Repeated},
 		{"two dates", added([]string{"published_at", "1"}), "published_at", nip99.Repeated},
+		{"two upper amounts", added([]string{"price_max", "1900"}), "price_max", nip99.Repeated},
+		{"an upper amount with an exponent", listing([]string{"price_max", "2e3"}), "price_max", nip99.NotAnAmount},
+		{"an upper amount with a currency", listing([]string{"price_max", "1800 XYZ"}), "price_max",
+			nip99.NotAnAmount},
 		{"a date with a sign", listing([]string{"published_at", "+1767225600"}), "published_at", nip99.NotADate},
 		{"a date with a leading zero", listing([]string{"published_at", "01767225600"}), "published_at",
 			nip99.NotADate},

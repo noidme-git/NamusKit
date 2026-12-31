@@ -7,12 +7,13 @@
 //   - MediaURLs takes photos only on the app's blob servers, every address a client may load for one named by its
 //     hash, and no more of them than the profile allows;
 //   - Catalogue takes a listing only in one leaf of the marketplace's catalogue (package catalogue), with its
-//     ancestors as its topics, and its labels about itself only in the catalogue's namespace, each one the
-//     category takes, with every required one there;
+//     ancestors as its topics; its labels about itself, none required, only in the catalogue's namespace, each one
+//     the category takes, a price's naming only the bands its price reaches; and a spec for every attribute the
+//     category requires;
 //   - Price takes a listing's price only where its category takes one, in a currency and at a frequency the profile
-//     takes, with no more digits before its point, nor decimals after it, than it takes, and holds for review a
-//     price outside the band its category expects: a band says what prices usually are, so a price outside it is
-//     never refused.
+//     takes, with no more digits before its point, nor decimals after it, than it takes, and a range's upper amount
+//     (price_max) from the price's up, and holds for review a price outside the band its category expects: a band
+//     says what prices usually are, so a price outside it is never refused.
 //
 // Each rule reads only the kinds its configuration lists, and refuses what breaks it as invalid, in its
 // configuration's words or else its own neutral ones, with the rule "<id>.<why>" and the tag it read, so a client

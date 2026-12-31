@@ -41,7 +41,7 @@ func TestTheProgramLogsItsCountsEachHourOnTheRequestsClock(t *testing.T) {
 		{"10:59:59, accepted", newRequest(t, last, clockAt(10, 59, 59), homeAddress), accepted(last)},
 		{"11:00, which ends the first hour, accepted in the second", newRequest(t, next, clockAt(11, 0, 0),
 			homeAddress), accepted(next)},
-		{"13:30, which ends one line for the hours since 11:00, refused after it", newRequest(t, later,
+		{"13:30, which ends one line for the 150 minutes from 11:00, refused in the next", newRequest(t, later,
 			clockAt(13, 30, 0), homeAddress), refused(later, "blocked: kind 7 is not accepted by this relay")},
 	})
 	log, status := p.end()

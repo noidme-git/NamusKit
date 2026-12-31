@@ -90,6 +90,10 @@ queue, so heavy jobs take turns.
 The layout tests also check the tree against a list of app and host names kept outside it: set `RELAY_NAMES_FILE` to
 the list's path. Without it they say so and check the rest.
 
+Each area of the kit's vectors, which `relay-vectors/MANIFEST.json` lists, is read by a Go test that calls
+`vectors.Require` with the area's name in quotes, so the two sides can't drift apart unseen. An area no Go test reads
+yet is on the layout tests' kit-only list, with the reason, or they fail.
+
 ## What stays out
 
 Nothing here deploys: no package or test reaches a server, a zone or a tunnel. An operator's instance pages, word

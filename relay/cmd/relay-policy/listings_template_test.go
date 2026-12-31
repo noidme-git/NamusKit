@@ -26,9 +26,12 @@ import (
 const publicListingsTemplate = "../../templates/policy/public-listings.json"
 
 // listingsCatalogue is the catalogue the public-listings tests run with: tools; saws among them, whose listings give
-// a price; and found things, whose listings give none.
-const listingsCatalogue = `{"v": 1, "version": 1, "namespace": "shop", "attributes": [], "categories": [
-	{"id": "tools"}, {"id": "saws", "parent": "tools", "price": "required"}, {"id": "found", "price": "none"}]}`
+// a price and a spec of their teeth; and found things, whose listings give no price. It names no price bands, so a
+// price's labels name the kits' standard ones.
+const listingsCatalogue = `{"v": 1, "version": 1, "namespace": "shop",
+	"attributes": [{"name": "teeth", "type": "int", "min": 1, "max": 120}], "categories": [
+	{"id": "tools"}, {"id": "saws", "parent": "tools", "price": "required",
+	"attributes": [{"name": "teeth", "required": true}]}, {"id": "found", "price": "none"}]}`
 
 // listingsNow is when the public-listings tests' events are made and decided.
 var listingsNow = clockAt(10, 0, 0)
@@ -40,11 +43,11 @@ func unix(t time.Time) string {
 
 // sawTags are the tags of a listing at the d identifier that every rule of the template takes: a title, the date it
 // was first published, an expiration two weeks on, the cells of one place at lengths 3 to 6, the saws and their
-// parent as its topics, and a price in the test currency.
+// parent as its topics, a price in the test currency, and the spec of its teeth, as the kits write an attribute.
 func sawTags(identifier string) [][]string {
 	return [][]string{{"d", identifier}, {"title", "Hand saw"}, {"published_at", unix(listingsNow)},
 		{"expiration", unix(listingsNow.Add(14 * 24 * time.Hour))}, {"g", "u4p"}, {"g", "u4pr"}, {"g", "u4pru"},
-		{"g", "u4pruy"}, {"t", "saws"}, {"t", "tools"}, {"price", "100", "XTS"}}
+		{"g", "u4pruy"}, {"t", "saws"}, {"t", "tools"}, {"price", "100", "XTS"}, {"spec", "teeth", "24"}}
 }
 
 // replaced are tags without those named name, and with more after them.
@@ -73,25 +76,33 @@ func listingsChain(t *testing.T, tray *draftTray) *chain.Chain {
 }
 
 // decideListing is the chain's decision about event, signed by the key seed names and sent from a network of its
-// own, at listingsNow, which the chain then records in f, as the plugin does; as a relay's reply reads it: "accept",
-// or the reason it refused or held the event with. The seeds of FuzzPublicListings hold the event.
+// own, at listingsNow, as answerTo gives it, with the input the chain decided. The seeds of FuzzPublicListings hold
+// the event.
 func decideListing(t *testing.T, c *chain.Chain, f *policytest.Facts, seed string, event nostr.Event) (string, policy.Input) {
 	t.Helper()
 	in := policytest.NewSender(seed).Input(event, listingsNow)
 	hookListing(t, in.Raw)
+	return answerTo(c, f, in), in
+}
+
+// answerTo is the chain's decision about in, which the chain then records in f, as the plugin does; as a relay's
+// reply reads it: "accept", or the reason it refused or held the event with.
+func answerTo(c *chain.Chain, f *policytest.Facts, in policy.Input) string {
 	d := c.Decide(in, f)
 	c.Commit(in, d, f)
 	if d.Action == policy.Accept {
-		return "accept", in
+		return "accept"
 	}
-	return d.Verdict.String(), in
+	return d.Verdict.String()
 }
 
 // TestThePublicListingsTemplate: the template builds with the plugin's registry, its rules in the order it gives
 // them, and answers as its notes say. A listing needs a d of at most 57 letters, digits, "_" and "-", a title, a
 // published date and an expiration from one to thirty days on; its cells at lengths 3 to 6, one place's; photos only
-// on the relay's blob server; a leaf of the catalogue and its parents as its topics; and a price in an accepted
-// currency where its category needs one, and none where it takes none. Its text is screened to the last byte the size
+// on the relay's blob server; a leaf of the catalogue and its parents as its topics, a spec of each attribute its
+// category requires, and labels only in the catalogue's namespace, a price's naming only bands its price or its range
+// reaches, as the kits label a price; and a price in an accepted currency where its category needs one, a range's
+// upper amount from the price up, and none where it takes none. Its text is screened to the last byte the size
 // rule lets through: contact details are refused, a number of eight digits or more among them, however many findings
 // the rule passes over come first, and a reserved name is a profile's concern alone; a listing the screen can't read
 // whole waits for review, as a new key's first listing does. A profile may not give contact details, nor a reserved
@@ -172,6 +183,25 @@ func TestThePublicListingsTemplate(t *testing.T) {
 			[]string{"t", "found"}), "A key ring, found by the park."), held},
 		{"one with a price", listingOf(replaced(sawTags("key-1"), "t", []string{"t", "found"}),
 			"A key ring, found by the park."), "invalid: this category takes no price [price.unwanted@price]"},
+		{"a saw with the label of its price's band, as the kits write it", listingOf(append(sawTags("saw-1"),
+			[]string{"L", "shop"}, []string{"l", "price:XTS:100", "shop"}), "A sharp hand saw."), held},
+		{"one with a range and the labels of its bands", listingOf(append(sawTags("saw-1"),
+			[]string{"price_max", "300"}, []string{"L", "shop"}, []string{"l", "price:XTS:100", "shop"},
+			[]string{"l", "price:XTS:200", "shop"}), "A sharp hand saw."), held},
+		{"one labelled with a band its price doesn't reach", listingOf(append(sawTags("saw-1"), []string{"L", "shop"},
+			[]string{"l", "price:XTS:500", "shop"}), "A sharp hand saw."),
+			"invalid: a label the category doesn't take [catalogue.label@l]"},
+		{"one with a label outside the catalogue's namespace", listingOf(append(sawTags("saw-1"),
+			[]string{"L", "other"}, []string{"l", "price:XTS:100", "other"}), "A sharp hand saw."),
+			"invalid: a label the category doesn't take [catalogue.label@l]"},
+		{"one with no spec of its teeth, which saws require", listingOf(replaced(sawTags("saw-1"), "spec"),
+			"A sharp hand saw."), "invalid: a required attribute is missing [catalogue.required@spec]"},
+		{"or with its teeth as a label alone", listingOf(replaced(sawTags("saw-1"), "spec", []string{"L", "shop"},
+			[]string{"l", "teeth:24", "shop"}), "A sharp hand saw."),
+			"invalid: a required attribute is missing [catalogue.required@spec]"},
+		{"one whose range's upper amount is below its price", listingOf(append(sawTags("saw-1"),
+			[]string{"price_max", "50"}), "A sharp hand saw."),
+			"invalid: a price's upper amount isn't an amount from the price up [price.range@price_max]"},
 		{"a listing with 32 KiB of description and a byte", listingOf(sawTags("saw-1"), strings.Repeat("s", 32769)),
 			"invalid: content too large [size.content@content]"},
 		{"one that names staff a hundred times, then gives a phone number", listingOf(sawTags("saw-1"),
