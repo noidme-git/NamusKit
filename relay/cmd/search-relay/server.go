@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
-	"log"
 	"mime"
 	"net"
 	"net/http"
@@ -12,22 +10,24 @@ import (
 	"sync"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/gate/budget"
+	"github.com/noidme-git/NamusKit/relay/httpserver"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/ws"
 )
 
-// The bounds the relay keeps on a client.
+// limits are the bounds the relay keeps on a client (package httpserver): ten seconds to send a request's header, ten
+// to send the whole request and to take its answer, before it's a WebSocket connection, the NIP-11 document's or the
+// handshake's, two minutes for an idle HTTP connection, and 16 KiB of header. Once a connection is a WebSocket's,
+// ws.Accept clears the server's deadlines, and the connection's own waits time it.
+func limits() httpserver.Limits {
+	return httpserver.Limits{ReadHeader: config.Duration(10 * time.Second), Read: config.Duration(10 * time.Second),
+		Write: config.Duration(10 * time.Second), Idle: config.Duration(2 * time.Minute), HeaderBytes: 16 << 10}
+}
+
+// The relay's other bounds on a client.
 const (
-	// headerWait is how long a client may take to send its request's header.
-	headerWait = 10 * time.Second
-	// requestWait is how long a request may take, and its answer, before it's a WebSocket connection: the NIP-11
-	// document's, or the handshake's. A connection's own waits time it from then on.
-	requestWait = 10 * time.Second
-	// idleWait is how long an HTTP connection stays open between two requests.
-	idleWait = 2 * time.Minute
-	// maxHeaderBytes is the most bytes a request's header holds.
-	maxHeaderBytes = 16 << 10
 	// maxBodyBytes is the most bytes of a request's body the relay reads: none, as no request it answers has one,
 	// the NIP-11 document's, a preflight's or a WebSocket handshake's.
 	maxBodyBytes = 0
@@ -238,59 +238,19 @@ func (s *sessions) wait() {
 	s.running.Wait()
 }
 
-// serve answers the relay's clients on listener, as s answers them, until ctx ends. Then it closes each connection as
-// going away, lets the HTTP requests it's answering finish, for up to shutdownWait, waits for every connection to
-// end, and returns nil; or it returns the listener's failure. It logs that it's serving, and that it stopped; the
-// HTTP server's own error log, whose lines name clients' addresses, is counted, never written.
+// serve answers the relay's clients on listener, as s answers them, within the relay's bounds (package httpserver),
+// until ctx ends. Then it closes each connection as going away, lets the HTTP requests it's answering finish, for up to
+// shutdownWait, waits for every connection to end, and returns nil; or it returns the listener's failure. It logs
+// that it's serving, and that it stopped; the HTTP server's own error log, whose lines name clients' addresses, is
+// counted (countHTTPErrors), never written.
 func serve(ctx context.Context, listener net.Listener, s *server) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	httpServer := newHTTPServer(ctx, s)
-	shutDown := make(chan struct{})
-	go func() {
-		defer close(shutDown)
-		<-ctx.Done()
-		stopping, stopped := context.WithTimeout(context.Background(), shutdownWait)
-		defer stopped()
-		if httpServer.Shutdown(stopping) != nil {
-			_ = httpServer.Close()
-		}
-	}()
 	s.log("serving")
-	err := httpServer.Serve(listener)
-	cancel()
-	<-shutDown
+	err := httpserver.Serve(ctx, listener, s, httpserver.Options{Limits: limits(), BodyBytes: maxBodyBytes,
+		ShutdownWait: shutdownWait, Errors: func() { s.count(countHTTPErrors, 1) }, Upgrades: true})
 	s.open.wait()
-	if !errors.Is(err, http.ErrServerClosed) {
+	if err != nil {
 		return err
 	}
 	s.log("stopped")
 	return nil
-}
-
-// newHTTPServer makes the HTTP server that answers as s does, each request's context ending when ctx does, within the
-// relay's bounds on a request, its body among them. Its own error log, whose lines name clients' addresses, writes
-// nothing: s counts its lines (countHTTPErrors).
-func newHTTPServer(ctx context.Context, s *server) *http.Server {
-	return &http.Server{
-		Handler:                      http.MaxBytesHandler(s, maxBodyBytes),
-		BaseContext:                  func(net.Listener) context.Context { return ctx },
-		ReadHeaderTimeout:            headerWait,
-		ReadTimeout:                  requestWait,
-		WriteTimeout:                 requestWait,
-		IdleTimeout:                  idleWait,
-		MaxHeaderBytes:               maxHeaderBytes,
-		DisableGeneralOptionsHandler: true,
-		ErrorLog:                     log.New(lineCounter(func() { s.count(countHTTPErrors, 1) }), "", 0),
-	}
-}
-
-// lineCounter is a writer that counts what's written to it, and keeps none of it: a log.Logger writes each line with
-// one Write.
-type lineCounter func()
-
-// Write counts one line, and drops it.
-func (count lineCounter) Write(line []byte) (int, error) {
-	count()
-	return len(line), nil
 }

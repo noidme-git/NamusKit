@@ -340,3 +340,89 @@ func TestTheHTTPServersErrorLogIsCountedNotWritten(t *testing.T) {
 		t.Errorf("logged %q, want %q", lines, want)
 	}
 }
+
+// deadlineListener is a listener whose connections record the deadlines set on them.
+type deadlineListener struct {
+	net.Listener
+	conns chan *deadlineConn // each connection accepted, in turn
+}
+
+// Accept accepts a connection, and hands it to the test as it hands it to the server.
+func (l *deadlineListener) Accept() (net.Conn, error) {
+	conn, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	recorded := &deadlineConn{Conn: conn}
+	l.conns <- recorded
+	return recorded, nil
+}
+
+// deadlineConn is a connection that records the deadlines set on it: how many reads and writes were bounded, and the
+// last deadline of each.
+type deadlineConn struct {
+	net.Conn
+	lock                  sync.Mutex
+	readsSet, writesSet   int
+	lastRead, lastWritten time.Time
+}
+
+func (c *deadlineConn) SetDeadline(t time.Time) error {
+	c.record(t, true, true)
+	return c.Conn.SetDeadline(t)
+}
+
+func (c *deadlineConn) SetReadDeadline(t time.Time) error {
+	c.record(t, true, false)
+	return c.Conn.SetReadDeadline(t)
+}
+
+func (c *deadlineConn) SetWriteDeadline(t time.Time) error {
+	c.record(t, false, true)
+	return c.Conn.SetWriteDeadline(t)
+}
+
+func (c *deadlineConn) record(t time.Time, read, write bool) {
+	c.lock.Lock()
+	defer c.lock.Unlock()
+	if read {
+		c.lastRead = t
+		if !t.IsZero() {
+			c.readsSet++
+		}
+	}
+	if write {
+		c.lastWritten = t
+		if !t.IsZero() {
+			c.writesSet++
+		}
+	}
+}
+
+// TestAWebSocketConnectionKeepsNoDeadlineOfTheServers: the HTTP server bounds a request's read and its answer, and
+// once the request is a WebSocket's handshake, the connection is taken over from the server with neither deadline left
+// on it, so a session outlives the server's bounds on a request, timed by its own waits alone: its pings and their
+// pongs.
+func TestAWebSocketConnectionKeepsNoDeadlineOfTheServers(t *testing.T) {
+	w := newWorld(t)
+	listener, err := net.Listen("tcp", loopback(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorded := &deadlineListener{Listener: listener, conns: make(chan *deadlineConn, 1)}
+	l := serveOn(t, w, w.clock, recorded)
+	if got, want := ask(t, l.dial(), `["COUNT","c",{"search":"drill"}]`, 1),
+		[]string{`["COUNT","c",{"count":3}]`}; !slices.Equal(got, want) {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	conn := <-recorded.conns
+	conn.lock.Lock()
+	defer conn.lock.Unlock()
+	if conn.readsSet == 0 || conn.writesSet == 0 {
+		t.Errorf("the server bounded %d reads and %d writes of the handshake, want each bounded", conn.readsSet,
+			conn.writesSet)
+	}
+	if !conn.lastRead.IsZero() || !conn.lastWritten.IsZero() {
+		t.Errorf("the session's connection keeps the deadlines %v and %v, want none", conn.lastRead, conn.lastWritten)
+	}
+}
