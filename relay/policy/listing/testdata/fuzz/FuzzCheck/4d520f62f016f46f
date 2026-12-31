@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"c7107cd75a1b63aa76646c58e5021c6680d60025241a156812e49ccbb3155450\",\"pubkey\":\"0fe8490389d3c2205849284280006a7bf6af5fdf8302c76f582ca20e0d88507c\",\"created_at\":1798804800,\"kind\":30402,\"tags\":[[\"d\",\"item-1\"],[\"title\",\"An item\"],[\"t\",\"lessons\"],[\"price_max\",\"3e2\"]],\"content\":\"Details.\",\"sig\":\"ecb62c029c791321040e99af304cbbdf3a0821194e8ccffd6031075f35542e618c412985a080e9f4efe358fea69be752e397b43d86710dbca156526792f7eb21\"}")
