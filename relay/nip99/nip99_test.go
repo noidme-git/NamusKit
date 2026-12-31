@@ -133,16 +133,30 @@ func TestReadGivesAFrequencyAndALabelInTheDefaultNamespace(t *testing.T) {
 func TestReadGivesAnUpperAmountOnlyWithAPrice(t *testing.T) {
 	withoutPrice := listing()
 	withoutPrice.Tags = slices.DeleteFunc(withoutPrice.Tags, func(tag []string) bool { return tag[0] == "price" })
-	got, err := nip99.Read(withoutPrice)
-	if err != nil || !got.Price.IsZero() {
-		t.Errorf("Read of an upper amount with no price = %+v, %v; want no price and no error", got.Price, err)
+	for _, more := range [][]string{{"price_max", "1800"}, {"price_max", "2e3"}, {"price_max", ""}} {
+		// Each alone, then after the listing's own, so given twice.
+		alone := withoutPrice
+		alone.Tags = append(slices.DeleteFunc(slices.Clone(withoutPrice.Tags),
+			func(tag []string) bool { return tag[0] == "price_max" }), more)
+		doubled := withoutPrice
+		doubled.Tags = append(slices.Clone(withoutPrice.Tags), more)
+		for _, event := range []nostr.Event{alone, doubled} {
+			got, err := read(t, event)
+			if err != nil || !got.Price.IsZero() {
+				t.Errorf("Read of the upper amounts of %v with no price = %+v, %v; want no price and no error", event.Tags,
+					got.Price, err)
+			}
+		}
 	}
-	got, err = nip99.Read(listing([]string{"price", "-5", "XYZ"}))
-	if problem, _ := errors.AsType[nip99.Errors](err); len(problem) != 1 || !got.Price.IsZero() {
-		t.Errorf("Read of an upper amount beside a malformed price = %+v, %v; want no price, and the price's fault "+
-			"alone", got.Price, err)
+	for _, upTo := range []string{"1800", "2e3"} {
+		got, err := read(t, listing([]string{"price", "-5", "XYZ"}, []string{"price_max", upTo}))
+		if problem, _ := errors.AsType[nip99.Errors](err); !got.Price.IsZero() ||
+			!slices.Equal(problem, nip99.Errors{{Field: "price", Problem: nip99.NotAPrice}}) {
+			t.Errorf("Read of the upper amount %q beside a malformed price = %+v, %v; want no price, and the price's fault "+
+				"alone", upTo, got.Price, err)
+		}
 	}
-	got, err = nip99.Read(listing([]string{"price", "1200", "XYZ"}, []string{"price_max", "1200"}))
+	got, err := read(t, listing([]string{"price", "1200", "XYZ"}, []string{"price_max", "1200"}))
 	if want := (nip99.Price{Amount: mustAmount(t, "1200"), Currency: "XYZ", UpTo: mustAmount(t, "1200")}); err != nil ||
 		got.Price != want {
 		t.Errorf("Read of an upper amount the same as the amount = %+v, %v; want %+v", got.Price, err, want)
@@ -152,7 +166,7 @@ func TestReadGivesAnUpperAmountOnlyWithAPrice(t *testing.T) {
 // A spec names an attribute and gives its value, or a choice's option: a tag of the kits' own. One with no
 // attribute's name or no value gives nothing, as the kits read it.
 func TestReadGivesTheSpecsThatNameAnAttributeAndAValue(t *testing.T) {
-	got, err := nip99.Read(listing([]string{"spec", "deposit", "50", "XYZ"}, []string{"spec", "", "56"},
+	got, err := read(t, listing([]string{"spec", "deposit", "50", "XYZ"}, []string{"spec", "", "56"},
 		[]string{"spec", "boxed"}, []string{"spec"}))
 	if err != nil {
 		t.Fatalf("got %v, want no error", err)
@@ -184,6 +198,8 @@ func TestReadRefusesMalformedFields(t *testing.T) {
 		{"an upper amount with an exponent", listing([]string{"price_max", "2e3"}), "price_max", nip99.NotAnAmount},
 		{"an upper amount with a currency", listing([]string{"price_max", "1800 XYZ"}), "price_max",
 			nip99.NotAnAmount},
+		{"an upper amount before another field's fault", listing([]string{"price_max", "2e3"}, []string{"status", ""}),
+			"price_max", nip99.NotAnAmount},
 		{"a date with a sign", listing([]string{"published_at", "+1767225600"}), "published_at", nip99.NotADate},
 		{"a date with a leading zero", listing([]string{"published_at", "01767225600"}), "published_at",
 			nip99.NotADate},

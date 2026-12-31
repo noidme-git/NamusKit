@@ -40,7 +40,7 @@ func newForms() forms {
 }
 
 // onceFields are the fields Read's doc takes once.
-var onceFields = []string{"d", "title", "summary", "published_at", "location", "price", "status"}
+var onceFields = []string{"d", "title", "summary", "published_at", "location", "price", "price_max", "status"}
 
 // docReader reads an event's tags as Read's doc says, apart from the code: into the listing Read should give, and each
 // field's first problem, in the order the event first gives them.
@@ -49,6 +49,7 @@ type docReader struct {
 	listing  nip99.Listing
 	problems nip99.Errors
 	given    map[string]bool
+	upTo     nip99.Amount // the first price_max's amount, which only a price that reads well takes
 	// unsure is whether an address is neither surely a photo's nor surely none, by the patterns: Read alone says then.
 	unsure bool
 }
@@ -104,6 +105,16 @@ func (r *docReader) tag(tag []string) {
 		}
 		amount, _ := nip99.ParseAmount(value)
 		r.listing.Price = nip99.Price{Amount: amount, Currency: tag[2], Frequency: strings.Join(tag[3:], "")}
+	case "price_max":
+		if !r.forms.amount.MatchString(value) || len(value) > 32 {
+			r.note(name, nip99.NotAnAmount)
+			return
+		}
+		r.upTo, _ = nip99.ParseAmount(value)
+	case "spec":
+		if value != "" && len(tag) > 2 {
+			r.listing.Specs = append(r.listing.Specs, nip99.Spec{Name: value, Values: tag[2:]})
+		}
 	case "status":
 		if !r.forms.word.MatchString(value) {
 			r.note(name, nip99.NotAWord)
@@ -210,6 +221,13 @@ func byTheDoc(forms forms, event nostr.Event) (nip99.Listing, nip99.Errors, bool
 			leaveOut()
 		}
 	}
+	isUpTo := func(p nip99.FieldError) bool { return p.Field == "price_max" }
+	switch {
+	case r.listing.Price == (nip99.Price{}): // a price_max gives nothing beside no price, nor beside a malformed one
+		r.problems = slices.DeleteFunc(r.problems, isUpTo)
+	case !slices.ContainsFunc(r.problems, isUpTo):
+		r.listing.Price.UpTo = r.upTo
+	}
 	return r.listing, r.problems, !r.unsure
 }
 
@@ -224,7 +242,8 @@ func photosOf(images []nip99.Image, tag string) []nip99.Image {
 	return kept
 }
 
-// tagsOf writes a listing's fields as NIP-99 gives them, each field it gives as its tags, apart from the code.
+// tagsOf writes a listing's fields as NIP-99 and the kits give them, each field it gives as its tags, apart from
+// the code.
 func tagsOf(l nip99.Listing) [][]string {
 	tags := [][]string{{"d", l.Address.Identifier}}
 	for name, value := range map[string]string{"title": l.Title, "summary": l.Summary, "location": l.Location,
@@ -239,6 +258,12 @@ func tagsOf(l nip99.Listing) [][]string {
 	if !l.Price.IsZero() {
 		price := []string{"price", l.Price.Amount.String(), l.Price.Currency, l.Price.Frequency}
 		tags = append(tags, slices.DeleteFunc(price, func(value string) bool { return value == "" }))
+	}
+	if !l.Price.UpTo.IsZero() {
+		tags = append(tags, []string{"price_max", l.Price.UpTo.String()})
+	}
+	for _, spec := range l.Specs {
+		tags = append(tags, append([]string{"spec", spec.Name}, spec.Values...))
 	}
 	for _, topic := range l.Topics {
 		tags = append(tags, []string{"t", topic})
@@ -272,8 +297,8 @@ func tagsOf(l nip99.Listing) [][]string {
 // FuzzRead reads any event a relay may hand it, from the event's JSON, as a listing, and holds Read to its doc, apart
 // from the code (byTheDoc): the listing and the problems it gives are those the doc gives, in the doc's order, and
 // every photo's address starts as an http or https URL with a host and no user does; the listing's fields, written as
-// NIP-99 gives them, read back as the same listing with no problem; and reading allocates no more than the event's
-// size allows. Its seeds hold every event a unit test reads.
+// NIP-99 and the kits give them, read back as the same listing with no problem; and reading allocates no more than the
+// event's size allows. Its seeds hold every event a unit test reads.
 func FuzzRead(f *testing.F) {
 	forms := newForms()
 	testkit.CheckSeeds(f, f.Name())

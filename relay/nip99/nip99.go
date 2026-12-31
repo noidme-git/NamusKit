@@ -138,8 +138,9 @@ const longestWord = 32
 //     image and fallback fields each such a URL (NotMediaInfo).
 //
 // A tag with only its name gives nothing, as relays read tags; values after those NIP-99 names are left unread, but
-// for a price's, which has at most three. As the kits read them, a price_max gives nothing beside no price, and is
-// left out with a malformed one; and a spec with no attribute's name or no value gives nothing.
+// for a price's, which has at most three. As the kits read them, a price_max belongs to its price: beside no price,
+// or a malformed one, it gives nothing, neither an amount nor a problem; and a spec with no attribute's name or no
+// value gives nothing.
 func Read(event nostr.Event) (Listing, error) {
 	r := reader{listing: Listing{Description: event.Content}}
 	if event.Kind.Class() == nostr.Addressable {
@@ -162,7 +163,7 @@ type reader struct {
 	listing Listing
 	seen    map[string]bool // the single fields a tag has given
 	upTo    Amount          // price_max's amount, which joins the price once every tag is read
-	faults  Errors
+	faults  Errors          // price_max's too, which stays only beside a price that reads well
 }
 
 // read reads one tag, named name, with its first value and the values after it.
@@ -344,9 +345,7 @@ func (r *reader) fault(field string, problem Problem) {
 
 // result is the listing, with every field that had a fault left out, and the faults; no error when there are none.
 func (r *reader) result() (Listing, error) {
-	if _, bad := r.faults.Of("price_max"); !bad && !r.listing.Price.IsZero() {
-		r.listing.Price.UpTo = r.upTo
-	}
+	r.settleUpTo()
 	if len(r.faults) == 0 {
 		return r.listing, nil
 	}
@@ -380,6 +379,17 @@ func (r *reader) result() (Listing, error) {
 		}
 	}
 	return l, r.faults
+}
+
+// settleUpTo gives what price_max gave, its amount or its fault, to a price that read well, and drops it beside any
+// other, or none.
+func (r *reader) settleUpTo() {
+	_, isPriceBad := r.faults.Of("price")
+	if r.listing.Price.IsZero() || isPriceBad {
+		r.faults = slices.DeleteFunc(r.faults, func(f FieldError) bool { return f.Field == "price_max" })
+	} else if _, isBad := r.faults.Of("price_max"); !isBad {
+		r.listing.Price.UpTo = r.upTo
+	}
 }
 
 // withoutTag is images without those tag gave, and nil when none is left, as for a listing with no photo.
