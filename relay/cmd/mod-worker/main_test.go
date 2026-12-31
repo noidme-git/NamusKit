@@ -101,3 +101,31 @@ func controlWith(socket, members string) edit {
 	return edit{"mod-worker.json", []string{`"drafts": `, `"control": {"socket": ` + socket + `, "members": ` +
 		members + `}, "drafts": `}}
 }
+
+// TestTheProfileGivesStandingToTheKeysItsListNames: a profile holds no key, as every profile the relay reads, so it
+// names the keys whose reports have standing by a list file beside it, one key a line, as the relay's other key lists
+// are written; the worker gives those keys standing, and no other. A line that isn't a key refuses the list, by its
+// number alone.
+func TestTheProfileGivesStandingToTheKeysItsListNames(t *testing.T) {
+	trusted, other := strings.Repeat("7f", 32), strings.Repeat("3a", 32)
+	dir := testkit.TempDir(t, nil)
+	path := writeSetting(t, dir)
+	edit{"moderation.json", []string{`"catalogue": "catalogue.json",`,
+		`"catalogue": "catalogue.json", "standing": "lists/standing",`}}.apply(t, dir)
+	writeFile(t, filepath.Join(dir, "lists", "standing"), "# The reporters the desk trusts.\n\n"+trusted+"\n")
+	s, err := readSetting(path)
+	if err != nil {
+		t.Fatalf("readSetting: %v", err)
+	}
+	for key, want := range map[string]bool{trusted: true, other: false} {
+		if has, err := (records{standing: s.standing}).HasStanding(t.Context(), key); err != nil || has != want {
+			t.Errorf("HasStanding of a key the list names %t = %t, %v; want %t", want, has, err, want)
+		}
+	}
+
+	writeFile(t, filepath.Join(dir, "lists", "standing"), trusted+"\n"+"not a key\n")
+	if _, err := readSetting(path); err == nil || !strings.Contains(err.Error(), "line 2") ||
+		strings.Contains(err.Error(), "not a key\n") {
+		t.Errorf("readSetting of a list with a line that isn't a key = %v, want it refused at line 2", err)
+	}
+}

@@ -178,7 +178,7 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 		Now: p.clock.Now, Limits: intake.DefaultLimits(), Random: p.random}
 	if rules := s.profile.Holds; len(rules) > 0 {
 		options.HoldRules = func() holds.Rules { return rules }
-		options.Records = records{stored: stored, standing: s.profile.Standing}
+		options.Records = records{stored: stored, standing: s.standing}
 	}
 	in, err := intake.New(options)
 	if err != nil {

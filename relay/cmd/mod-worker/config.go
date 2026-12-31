@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/holds"
 	"github.com/noidme-git/NamusKit/relay/instance"
+	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/plans"
 	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -60,9 +63,12 @@ type profile struct {
 	Clocks cases.Table `json:"clocks"`
 	// Holds are the operator's automatic hold rules (package holds); none holds nothing.
 	Holds holds.Rules `json:"holds"`
-	// Standing are the keys, as 64 lowercase hex digits, whose reports the operator gives standing: one of them holds
-	// what it's about, however many reporters a hold rule asks for.
-	Standing []string `json:"standing"`
+	// Standing is the path of the list of keys whose reports the operator gives standing, beside the profile when
+	// it's relative: one of them holds what it's about, however many reporters a hold rule asks for. A profile holds
+	// no key (config.RefuseInlineKeys), so the list is a file of its own, written as the relay's other key lists are:
+	// one key a line, as 64 lowercase hex digits, a blank line and a line starting with "#" holding none. None gives
+	// no key standing.
+	Standing string `json:"standing"`
 	// Labels is how the operator labels its moderators' decisions in public; none publishes no label.
 	Labels labelsConfig `json:"labels"`
 	// Notices are how the operator's notices are written (package notices).
@@ -160,6 +166,7 @@ type setting struct {
 	cases      time.Duration  // how long a case's material is kept, sealed
 	evidence   time.Duration  // how long evidence is kept under the offline key
 	modules    []plans.Module // the modules the instance runs beside its relay and the worker, as plans name them
+	standing   []string       // the keys the profile's standing list gives standing
 }
 
 // readSetting reads the worker's configuration at path, the instance file it names, and the moderation profile the
@@ -207,7 +214,39 @@ func readSetting(path string) (setting, error) {
 	if s.profile, err = readProfile(s.profileAt); err != nil {
 		return setting{}, fmt.Errorf("%s: %w", s.profileAt, err)
 	}
+	if s.standing, err = readStanding(s.profile.Standing); err != nil {
+		return setting{}, fmt.Errorf("%s: %w", s.profile.Standing, err)
+	}
 	return s, nil
+}
+
+// errNotAKey is a line of the standing list that is neither a key, as 64 lowercase hex digits, nor blank, nor a
+// comment.
+const errNotAKey problem = "a line that isn't a key: 64 lowercase hex digits, a blank line or a comment"
+
+// readStanding reads the keys the standing list at path names, each once, as Profile.Standing says the list is
+// written; none for no list. It refuses a line that isn't a key by its number, never its text.
+func readStanding(path string) ([]string, error) {
+	if path == "" {
+		return nil, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var keys []string
+	number := 0
+	for line := range strings.Lines(string(data)) {
+		number++
+		switch key := strings.TrimSpace(line); {
+		case key == "" || strings.HasPrefix(key, "#"):
+		case !nostr.IsPublicKey(key):
+			return nil, fmt.Errorf("line %d: %w", number, errNotAKey)
+		case !slices.Contains(keys, key):
+			keys = append(keys, key)
+		}
+	}
+	return keys, nil
 }
 
 // readProfile reads the moderation profile at path, and refuses one that breaks its rules, saying where. Its paths
@@ -246,6 +285,9 @@ func readProfile(path string) (profile, error) {
 	p.Catalogue = beside(path, p.Catalogue)
 	p.Notices.Templates = beside(path, p.Notices.Templates)
 	p.Alerts.Rota = beside(path, p.Alerts.Rota)
+	if p.Standing != "" {
+		p.Standing = beside(path, p.Standing)
+	}
 	return p, nil
 }
 
