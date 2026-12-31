@@ -53,7 +53,8 @@ func TestReadConfigKeepsTheDefaults(t *testing.T) {
 		Store: storeConfig{MaxPerOwner: defaults.MaxPerOwner, MaxWatches: defaults.MaxWatches},
 		Limits: serverLimits{Limits: httpserver.Limits{ReadHeader: config.Duration(10 * time.Second),
 			Read: config.Duration(30 * time.Second), Write: config.Duration(30 * time.Second),
-			Idle: config.Duration(2 * time.Minute), HeaderBytes: 16384}, BodyBytes: 65536, MaxRemembered: 10_000}}
+			Idle: config.Duration(2 * time.Minute), HeaderBytes: 16384}, BodyBytes: 65536,
+			CredentialAge: config.Duration(time.Minute), MaxRemembered: 10_000}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the minimal configuration reads as\n%+v\nwant\n%+v", got, want)
 	}
@@ -68,7 +69,7 @@ func TestReadConfigTakesEachValue(t *testing.T) {
 		"relay": {`+reachedRelay+`, "socketOnly": true},
 		"store": {"maxPerOwner": 4, "maxWatches": 50},
 		"limits": {"readHeader": "5s", "read": "20s", "write": "15s", "idle": "1m", "headerBytes": 8192,
-			"bodyBytes": 32768, "maxRemembered": 500}}`)
+			"bodyBytes": 32768, "credentialAge": "90s", "maxRemembered": 500}}`)
 	if err != nil {
 		t.Fatalf("readConfig refused the configuration: %v", err)
 	}
@@ -79,7 +80,8 @@ func TestReadConfigTakesEachValue(t *testing.T) {
 		Store: storeConfig{MaxPerOwner: 4, MaxWatches: 50},
 		Limits: serverLimits{Limits: httpserver.Limits{ReadHeader: config.Duration(5 * time.Second),
 			Read: config.Duration(20 * time.Second), Write: config.Duration(15 * time.Second),
-			Idle: config.Duration(time.Minute), HeaderBytes: 8192}, BodyBytes: 32768, MaxRemembered: 500}}
+			Idle: config.Duration(time.Minute), HeaderBytes: 8192}, BodyBytes: 32768,
+			CredentialAge: config.Duration(90 * time.Second), MaxRemembered: 500}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the configuration reads as\n%+v\nwant\n%+v", got, want)
 	}
@@ -114,6 +116,9 @@ func TestReadConfigIsRefused(t *testing.T) {
 			`"state": "/var/lib/area-matcher", "store": {"maxPerOwner": 0},`, "$.store.maxPerOwner", badStoreLimits},
 		{"a body of no bytes", `"state": "/var/lib/area-matcher",`,
 			`"state": "/var/lib/area-matcher", "limits": {"bodyBytes": 0},`, "$.limits.bodyBytes", notAboveZero},
+		{"credentials of no age", `"state": "/var/lib/area-matcher",`,
+			`"state": "/var/lib/area-matcher", "limits": {"credentialAge": "0s"},`, "$.limits.credentialAge",
+			notAboveZero},
 		{"no wait for a header", `"state": "/var/lib/area-matcher",`,
 			`"state": "/var/lib/area-matcher", "limits": {"readHeader": "0s"},`, "$.limits.readHeader",
 			httpserver.Unbounded},

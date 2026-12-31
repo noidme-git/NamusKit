@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
-	"github.com/noidme-git/NamusKit/relay/httpauth"
 	"github.com/noidme-git/NamusKit/relay/keyfile"
 	"github.com/noidme-git/NamusKit/relay/push"
 	"github.com/noidme-git/NamusKit/relay/pushenv"
@@ -125,7 +124,6 @@ func TestTheSampleProfileLoads(t *testing.T) {
 				collapse: push.IDRule{Rule: push.RuleAsked}},
 		},
 		limits: watch.DefaultLimits(),
-		window: httpauth.Window{Before: time.Minute, After: time.Minute},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the sample profile loads as\n%+v\nwant\n%+v", got, want)
@@ -162,8 +160,8 @@ func TestAProfileTakesItsTemplatesCollapseRule(t *testing.T) {
 	}
 }
 
-// TestAProfileGivesEachLimit: each limit a profile gives is the matcher's, the credential's age and the skew its
-// window; and a profile that gives none keeps the defaults.
+// TestAProfileGivesEachLimit: each limit a profile gives is the matcher's, and a profile that gives none keeps the
+// defaults.
 func TestAProfileGivesEachLimit(t *testing.T) {
 	sample := sampleProfile(t)
 	start, end := strings.Index(sample, `"limits"`), strings.LastIndex(sample, "}")
@@ -174,24 +172,23 @@ func TestAProfileGivesEachLimit(t *testing.T) {
 		return strings.TrimRight(sample[:start], " \n,") + limits + "\n}\n"
 	}
 	given := withLimits(`, "limits": {"lengths": [4, 5], "maxValues": 8, "maxWordBytes": 40, "maxPassBytes": 600,
-		"maxLifetime": "7d", "skew": "2m", "credentialAge": "90s", "maxCounted": 10, "minQuietPeriod": "1h"}`)
+		"maxLifetime": "7d", "skew": "2m", "maxCounted": 10, "minQuietPeriod": "1h"}`)
 	got, err := readProfileIn(t, profileFolder(t, given, nil))
 	if err != nil {
 		t.Fatalf("the profile is refused: %v", err)
 	}
 	wantLimits := watch.Limits{Lengths: [2]int{4, 5}, MaxValues: 8, MaxWordBytes: 40, MaxPassBytes: 600,
 		MaxLifetime: 7 * 24 * time.Hour, Skew: 2 * time.Minute, MaxCounted: 10, MinQuietPeriod: time.Hour}
-	if got.limits != wantLimits || got.window != (httpauth.Window{Before: 90 * time.Second, After: 2 * time.Minute}) {
-		t.Errorf("the limits are %+v with the window %+v, want %+v with 90s before and 2m after", got.limits,
-			got.window, wantLimits)
+	if got.limits != wantLimits {
+		t.Errorf("the limits are %+v, want %+v", got.limits, wantLimits)
 	}
 
 	got, err = readProfileIn(t, profileFolder(t, withLimits(""), nil))
 	if err != nil {
 		t.Fatalf("a profile with no limits is refused: %v", err)
 	}
-	if got.limits != watch.DefaultLimits() || got.window != (httpauth.Window{Before: time.Minute, After: time.Minute}) {
-		t.Errorf("a profile with no limits keeps %+v with the window %+v, want the defaults", got.limits, got.window)
+	if got.limits != watch.DefaultLimits() {
+		t.Errorf("a profile with no limits keeps %+v, want the defaults", got.limits)
 	}
 }
 
@@ -234,8 +231,8 @@ func TestAProfileIsRefused(t *testing.T) {
 			"listings.json": setWithAreaMatchRules(t, `"thread": {"rule": "server", "id": "alerts"}, `+
 				`"collapse": {"rule": "asked", "prefix": "`+strings.Repeat("a", 43)+`"}`)},
 			"$.push.template", templateCollapse},
-		{"a credential age of zero", `"credentialAge": "1m"`, `"credentialAge": "0s"`, nil,
-			"$.limits.credentialAge", notAboveZero},
+		{"a credential's age, which the configuration gives", `"skew": "1m"`, `"skew": "1m", "credentialAge": "10m"`, nil,
+			"$.limits.credentialAge", strict.UnknownKey},
 		{"a key no request seals to", "", "", map[string]string{"secrets/push-relay-key": strings.Repeat("0", 64)},
 			"$.push.key", badServerKey},
 		{"an empty label", "", "", map[string]string{"secrets/push-answer-label": "\n"}, "$.push.labels.answer",

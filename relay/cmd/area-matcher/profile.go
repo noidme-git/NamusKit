@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
-	"github.com/noidme-git/NamusKit/relay/httpauth"
 	"github.com/noidme-git/NamusKit/relay/keyfile"
 	"github.com/noidme-git/NamusKit/relay/push"
 	"github.com/noidme-git/NamusKit/relay/pushenv"
@@ -20,10 +19,6 @@ import (
 
 // profileVersion is the version of the profile format the matcher reads, its "v".
 const profileVersion = 1
-
-// defaultCredentialAge is how long before the matcher's time a credential may be dated when the profile doesn't say:
-// the 60 seconds NIP-98 suggests.
-const defaultCredentialAge = time.Minute
 
 // What a profile is refused with, beside its values' own refusals and unknownVersion.
 const (
@@ -44,10 +39,9 @@ const (
 type profile struct {
 	// push is the push relay the alerts go to, and the template they're made from.
 	push pushTarget
-	// limits are what one watch may hold, which each body is read with.
+	// limits are what one watch may hold, which each body is read with. Their Skew, how far ahead a device's clock may
+	// run, is how far after the matcher's time a request's credential may be dated too.
 	limits watch.Limits
-	// window is how far from the matcher's time a request's credential may be dated: its After is the limits' Skew.
-	window httpauth.Window
 }
 
 // pushTarget is the push relay the alerts go to: its URL, its key and labels, and the template an alert names.
@@ -74,7 +68,7 @@ type profileFile struct {
 	V int `json:"v"`
 	// Push is where the alerts go.
 	Push pushFile `json:"push"`
-	// Limits are what one watch may hold, and how a request's credential is dated; each one left out keeps its default.
+	// Limits are what one watch may hold; each one left out keeps its default.
 	Limits limitsFile `json:"limits"`
 }
 
@@ -104,7 +98,7 @@ type labelsFile struct {
 	Answer config.Secret `json:"answer"`
 }
 
-// limitsFile is the limits a profile gives: watch.Limits, and the age a credential may have.
+// limitsFile is the limits a profile gives: watch.Limits.
 type limitsFile struct {
 	Lengths        [2]int          `json:"lengths"`
 	MaxValues      int             `json:"maxValues"`
@@ -112,18 +106,16 @@ type limitsFile struct {
 	MaxPassBytes   int             `json:"maxPassBytes"`
 	MaxLifetime    config.Duration `json:"maxLifetime"`
 	Skew           config.Duration `json:"skew"`
-	CredentialAge  config.Duration `json:"credentialAge"`
 	MaxCounted     int             `json:"maxCounted"`
 	MinQuietPeriod config.Duration `json:"minQuietPeriod"`
 }
 
-// defaultLimitsFile is the limits a profile keeps for those it leaves out: watch's defaults, and NIP-98's age.
+// defaultLimitsFile is the limits a profile keeps for those it leaves out: watch's defaults.
 func defaultLimitsFile() limitsFile {
 	d := watch.DefaultLimits()
 	return limitsFile{Lengths: d.Lengths, MaxValues: d.MaxValues, MaxWordBytes: d.MaxWordBytes,
 		MaxPassBytes: d.MaxPassBytes, MaxLifetime: config.Duration(d.MaxLifetime), Skew: config.Duration(d.Skew),
-		CredentialAge: config.Duration(defaultCredentialAge), MaxCounted: d.MaxCounted,
-		MinQuietPeriod: config.Duration(d.MinQuietPeriod)}
+		MaxCounted: d.MaxCounted, MinQuietPeriod: config.Duration(d.MinQuietPeriod)}
 }
 
 // watchLimits are the limits as package watch takes them.
@@ -156,8 +148,7 @@ func loadProfile(scope config.Scope) func(data []byte) (profile, error) {
 		if err != nil {
 			return profile{}, err
 		}
-		return profile{push: target, limits: limits,
-			window: httpauth.Window{Before: time.Duration(read.Limits.CredentialAge), After: limits.Skew}}, nil
+		return profile{push: target, limits: limits}, nil
 	}
 }
 
@@ -184,9 +175,6 @@ func (p profileFile) check(scope config.Scope, refusals *strict.Collector) {
 	}
 	if scope.Resolve(p.Push.Templates).File == "" {
 		refusals.Refuse("$.push.templates", noTemplates)
-	}
-	if p.Limits.CredentialAge <= 0 {
-		refusals.Refuse("$.limits.credentialAge", notAboveZero)
 	}
 }
 

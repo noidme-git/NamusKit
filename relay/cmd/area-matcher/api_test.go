@@ -60,8 +60,8 @@ func (e *toldEvents) drop(keys ...watch.Key) {
 	}
 }
 
-// newAPIFixture makes an API over a store that keeps limits, reading its profile from profiles: the test profile's
-// limits and window when nil.
+// newAPIFixture makes an API over a store that keeps limits, reading its profile from profiles: the default limits when
+// nil.
 func newAPIFixture(t *testing.T, limits watchstore.Limits, profiles func() profile) *apiFixture {
 	t.Helper()
 	clock := testkit.NewManualClock(time.Unix(testStart, 0))
@@ -72,12 +72,10 @@ func newAPIFixture(t *testing.T, limits watchstore.Limits, profiles func() profi
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	if profiles == nil {
-		profiles = func() profile {
-			return profile{limits: watch.DefaultLimits(), window: httpauth.Window{Before: time.Minute, After: time.Minute}}
-		}
+		profiles = func() profile { return profile{limits: watch.DefaultLimits()} }
 	}
 	f := &apiFixture{store: store, clock: clock}
-	f.api = &watchAPI{store: store, profile: profiles, origin: testOrigin, bodyBytes: 4096,
+	f.api = &watchAPI{store: store, profile: profiles, origin: testOrigin, bodyBytes: 4096, credentialAge: time.Minute,
 		spent: replay.New[string](100), events: &f.told, now: clock.Now,
 		count: func(name string) { f.counted = append(f.counted, name) },
 		log:   func(line string) { t.Errorf("the API logged %q", line) }}
@@ -234,6 +232,59 @@ func TestACredentialCopiedIsRefusedToTheLast(t *testing.T) {
 				t.Error("a put copied brought back the watch its owner deleted")
 			}
 		})
+	}
+}
+
+// TestAProfileReadAgainNeverLetsACopyPass: no profile read while the matcher runs can lengthen how long a credential
+// passes, which would let through a copy of one taken and forgotten since: the age is the configuration's, so a
+// profile that gives one is refused, and the last one that loaded stays in force.
+func TestAProfileReadAgainNeverLetsACopyPass(t *testing.T) {
+	scope := profileFolder(t, sampleProfile(t), nil)
+	hangups := make(chan os.Signal, 1)
+	clock := testkit.NewManualClock(time.Unix(testStart, 0))
+	profiles, err := reload.Open(scope.Profile, loadProfile(scope), reload.Options{Now: clock.Now, Signals: hangups})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newAPIFixture(t, watchstore.DefaultLimits(), profiles.Value)
+	put := credential(t, alice(), http.MethodPut, testOrigin+"/watch/v1/saved-1", watchBody, f.clock.Now())
+	wantStatus(t, "the put", f.send(http.MethodPut, put, watchBody), http.StatusNoContent)
+	f.clock.Advance(2 * time.Minute)
+	wantStatus(t, "the delete", f.do(f.signed(t, alice(), http.MethodDelete, "/watch/v1/saved-1", "")),
+		http.StatusNoContent)
+
+	lengthened := editedProfile(t, `"skew": "1m"`, `"skew": "10m", "credentialAge": "10m"`)
+	if err := os.WriteFile(filepath.FromSlash(scope.Profile), []byte(lengthened), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	hangups <- syscall.SIGHUP
+	wantStatus(t, "the put copied", f.send(http.MethodPut, put, watchBody), http.StatusUnauthorized)
+	if _, _, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: "saved-1"}); found {
+		t.Error("a put copied brought back the watch its owner deleted")
+	}
+}
+
+// TestACredentialIsDatedWithinItsWindow: a credential may be dated as far before the matcher's time as the
+// configuration's age, and as far after it as the skew of the profile as it is then, and no further.
+func TestACredentialIsDatedWithinItsWindow(t *testing.T) {
+	limits := watch.DefaultLimits()
+	f := newAPIFixture(t, watchstore.DefaultLimits(), func() profile { return profile{limits: limits} })
+	f.api.credentialAge = 90 * time.Second
+	for _, tc := range []struct {
+		skew, dated time.Duration
+		status      int
+	}{
+		{time.Minute, -91 * time.Second, http.StatusUnauthorized},
+		{time.Minute, -90 * time.Second, http.StatusNoContent},
+		{time.Minute, time.Minute, http.StatusNoContent},
+		{time.Minute, 61 * time.Second, http.StatusUnauthorized},
+		{2 * time.Minute, 61 * time.Second, http.StatusNoContent},
+	} {
+		limits.Skew = tc.skew
+		header := credential(t, alice(), http.MethodPut, testOrigin+"/watch/v1/saved-1", watchBody,
+			f.clock.Now().Add(tc.dated))
+		wantStatus(t, "a put dated "+tc.dated.String()+" from now, with a skew of "+tc.skew.String(),
+			f.send(http.MethodPut, header, watchBody), tc.status)
 	}
 }
 

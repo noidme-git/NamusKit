@@ -15,7 +15,6 @@
     "maxPassBytes": 1024,
     "maxLifetime": "30d",
     "skew": "1m",
-    "credentialAge": "1m",
     "maxCounted": 32,
     "minQuietPeriod": "15m"
   }

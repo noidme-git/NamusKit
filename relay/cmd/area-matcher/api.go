@@ -47,12 +47,15 @@ func apiCountNames() []string {
 type watchAPI struct {
 	// store keeps the watches.
 	store *watchstore.Store
-	// profile is the profile as it is now, which each request takes its limits and its credential's window from.
+	// profile is the profile as it is now, which each request takes its limits from.
 	profile func() profile
 	// origin is the API's origin as devices reach it, which a request's credential names before its path.
 	origin string
 	// bodyBytes is the most bytes a request's body holds.
 	bodyBytes int64
+	// credentialAge is how long before the matcher's time a request's credential may be dated: the same while the API
+	// runs, as spent remembers each credential for that long.
+	credentialAge time.Duration
 	// spent remembers the IDs of the credentials taken, each until it stops passing (httpauth.Window.Ends), so a
 	// request copied on its way can't be sent again while its credential would pass: a delete again can't remove the
 	// watch its owner put back, nor a put again bring back the watch its owner deleted.
@@ -98,7 +101,7 @@ func (a *watchAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now, settings := a.now(), a.profile()
-	owner, err := a.verify(r, body, settings.window, now)
+	owner, err := a.verify(r, body, httpauth.Window{Before: a.credentialAge, After: settings.limits.Skew}, now)
 	if err != nil {
 		w.Header().Set("WWW-Authenticate", "Nostr")
 		a.answer(w, http.StatusUnauthorized, countCredential, "")

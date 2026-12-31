@@ -29,7 +29,9 @@
 // each request with a NIP-98 credential (package httpauth) by the watch's owner, whose key the watch is kept under
 // beside its ID (package watchstore), in the state folder; a watch that has ended is dropped within a minute. The
 // credential names the configured origin and the path as sent, never the origin a request's header gives, and the
-// matcher takes each credential once within its window. Its answers are those the kit's registrar reads.
+// matcher takes each once: it remembers one for as long as it passes, the age the configuration gives, in memory, so
+// a matcher started again within that time could take one more copy of a request it took before it stopped. Its
+// answers are those the kit's registrar reads.
 //
 // It follows the relay's listings (package follow): those the relay holds, read through the relay's own scan of its
 // database, which gives every listing of a second however many their authors date into it, then those that arrive
@@ -207,8 +209,8 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 	pushes := newPusher(store, profiles.Value, pushclient.Options{Clock: clock, Log: log}, tally.Add)
 	alerts := newAlerter(store, func() int { return profiles.Value().limits.MaxCounted }, queue.send, tally.Add)
 	api := &watchAPI{store: store, profile: profiles.Value, origin: c.Origin,
-		bodyBytes: int64(c.Limits.BodyBytes), spent: replay.New[string](c.Limits.MaxRemembered), events: alerts,
-		now: clock.Now, count: count, log: log}
+		bodyBytes: int64(c.Limits.BodyBytes), credentialAge: time.Duration(c.Limits.CredentialAge),
+		spent: replay.New[string](c.Limits.MaxRemembered), events: alerts, now: clock.Now, count: count, log: log}
 	memory, err := removals.New(removals.Options{Kinds: c.Kinds})
 	if err != nil {
 		return err

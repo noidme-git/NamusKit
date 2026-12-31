@@ -26,11 +26,12 @@ const listingKind nostr.Kind = 30402
 
 // defaultLimits are the bounds the API keeps on a client where its configuration gives none: ten seconds to send a
 // request's header, thirty to send the whole request and to take its answer, two minutes for an idle connection, 16
-// KiB of header and 64 KiB of body; and 10,000 credentials remembered.
+// KiB of header and 64 KiB of body; credentials a minute old, as NIP-98 suggests, and 10,000 of them remembered.
 func defaultLimits() serverLimits {
 	return serverLimits{Limits: httpserver.Limits{ReadHeader: config.Duration(10 * time.Second),
 		Read: config.Duration(30 * time.Second), Write: config.Duration(30 * time.Second),
-		Idle: config.Duration(2 * time.Minute), HeaderBytes: 16 << 10}, BodyBytes: 64 << 10, MaxRemembered: 10_000}
+		Idle: config.Duration(2 * time.Minute), HeaderBytes: 16 << 10}, BodyBytes: 64 << 10,
+		CredentialAge: config.Duration(time.Minute), MaxRemembered: 10_000}
 }
 
 // What a configuration or a profile is refused with, beside its values' own refusals.
@@ -94,11 +95,16 @@ type storeConfig struct {
 
 // serverLimits bound what one client may hold of the API (package httpserver): the time to send its request's header,
 // and the whole request with its body, the time to take its answer, the time an idle connection stays open, its
-// header's and its body's bytes; and how many credentials the API remembers, so none is taken twice.
+// header's and its body's bytes; and how old a credential may be, and how many the API remembers, so none is taken
+// twice.
 type serverLimits struct {
 	httpserver.Limits
 	// BodyBytes is the most bytes a request's body holds: more than a watch the profile's limits take needs.
 	BodyBytes config.Size `json:"bodyBytes"`
+	// CredentialAge is how long before the API's time a request's credential may be dated, and so how long the API
+	// remembers each it takes. It's the configuration's, not the profile's, so it can't change while the API runs: an
+	// age made longer would let every credential forgotten since pass again.
+	CredentialAge config.Duration `json:"credentialAge"`
 	// MaxRemembered is the most credentials the API remembers at once, each until its date leaves the window. When
 	// it holds that many, it forgets the one whose date leaves the window soonest, which could then be taken again
 	// until it does: so give it room for every request the API takes within the window.
@@ -175,12 +181,15 @@ func (c matcherConfig) check(refusals *strict.Collector) {
 	c.Limits.check("$.limits", refusals)
 }
 
-// check refuses, into refusals at path, a bound of zero: the server's own (httpserver.Limits), a body of no bytes, or no
-// credential remembered.
+// check refuses, into refusals at path, a bound of zero: the server's own (httpserver.Limits), a body of no bytes,
+// credentials of no age, or none remembered.
 func (l serverLimits) check(path string, refusals *strict.Collector) {
 	l.Limits.Check(path, refusals)
 	if l.BodyBytes <= 0 {
 		refusals.Refuse(path+".bodyBytes", notAboveZero)
+	}
+	if l.CredentialAge <= 0 {
+		refusals.Refuse(path+".credentialAge", notAboveZero)
 	}
 	if l.MaxRemembered <= 0 {
 		refusals.Refuse(path+".maxRemembered", notAboveZero)
