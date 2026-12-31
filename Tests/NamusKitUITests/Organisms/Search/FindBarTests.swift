@@ -190,6 +190,23 @@ struct FindBarTests {
         #expect(column.frame.height > row.frame.height, "the position on a line of its own")
     }
 
+    /// Below the accessibility sizes the position and its buttons keep to the field's row, and the field narrows to
+    /// leave them room. The field left them about half the row, and where "No results" and the buttons were wider than
+    /// that, as in Hindi on a 375-point phone or in English on a narrow one, the bar grew a second row for them.
+    @Test(
+        "At the default text size its position and buttons stay on the field's row on a phone, in each language",
+        arguments: ["en", "hi", "ta", "te"]
+    )
+    func oneRowAtTheDefaultSize(language: String) throws {
+        let locale = try #require(BuiltStrings.languages[language])
+        let bar = FindBar(text: .constant("station"), current: 0, total: 0) {} onNext: {}
+        let wide = try ScriptDrawing.draw(bar, textSize: .large, locale: locale, width: 1_200)
+        for width in [ComponentScripts.narrowWidth, 375] {
+            let phone = try ScriptDrawing.draw(bar, textSize: .large, locale: locale, width: width)
+            #expect(phone.frame.height == wide.frame.height, "one row at \(width) points, as where everything fits")
+        }
+    }
+
     @Test(
         "Its field, position and buttons stay inside it on a narrow phone, up to the largest text size",
         arguments: ScriptRenderingTests.textSizes

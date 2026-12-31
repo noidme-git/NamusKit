@@ -144,10 +144,10 @@ struct OffscreenDrawingTests {
             let words = Text(verbatim: "Aa Bb Cc Dd Ee Ff Gg").font(.body).environment(\.dynamicTypeSize, textSize)
             return CGFloat(try #require(OffscreenDrawing.image(of: words, scale: 1)).width)
         }
-        #expect(OffscreenDrawing.textScale(at: .large) == 1)
+        #expect(TypeScale.scale(of: .body, at: .large) == 1)
         // A larger size sets its letters a little closer, so the words come out a little less than that much wider.
         let drawn = try width(.accessibility5) / width(.large)
-        let scale = OffscreenDrawing.textScale(at: .accessibility5)
+        let scale = TypeScale.scale(of: .body, at: .accessibility5)
         #expect(drawn <= scale && scale <= drawn * 1.1, "drawn \(drawn) times as wide, at \(scale) times the size")
     }
 

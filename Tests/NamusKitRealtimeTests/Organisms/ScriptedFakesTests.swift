@@ -52,6 +52,11 @@ struct ScriptedServerTests {
         }
         #expect(socket.isClosed)
     }
+
+    @Test func aReaderCanStopWhileARouteChangeIsHandedToIt() async {
+        let server = ScriptedServer()
+        #expect(await readerStops(reading: server.networkRouteChanges()) { server.changeNetworkRoute() })
+    }
 }
 
 @Suite(.timeLimit(.minutes(1)))
@@ -203,5 +208,11 @@ struct ScriptedNetworkMonitorTests {
         #expect(await paths.next() == .cellular)
         #expect(await paths.next() == .unavailable)
         #expect(monitor.watcherCount == 1)
+    }
+
+    @Test func aReaderCanStopWhileAPathIsHandedToIt() async {
+        let monitor = ScriptedNetworkMonitor(path: .homeWiFi)
+        #expect(await readerStops(reading: monitor.pathUpdates()) { monitor.setPath(.cellular) })
+        #expect(monitor.watcherCount == 0)
     }
 }

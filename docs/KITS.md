@@ -161,7 +161,8 @@ Open theme work, each with the step that owns it:
   `eventually`, and check that something didn't happen after its `settle`, the one settle window; NamusKitUI's drawn
   tests do both with NamusKitUITesting's waits, which count turns of the main actor and draw the view they're given
   again after each. No test keeps a wait of its own, or turns the actor or draws again itself, which `WaitUseTests`
-  checks, but for the files it lists as still to move.
+  checks, but for the files it lists as still to move. Exit tests run only on the Mac, inside `#if os(macOS)`, which
+  NamusKitCore's `ExitTestUseTests` checks.
 - **One clock seam.** A type takes `clock: some Clock<Duration>` and keeps it as Core's `Stopwatch`, which it reads and
   waits on, never as a `sleep` or `elapsed` closure of its own, and it takes the date as
   `now: @escaping @Sendable () -> Date` rather than reading `Date()`. NamusKitCore's `ClockUseTests` checks this,
@@ -230,10 +231,11 @@ NamusKitUI's accessibility is proven by tests, not claimed in its documentation:
   scripts' digits, at the default text size and AX5: what they draw stays in their frame, numbers are drawn in the
   script's digits, text in a fixed frame (an avatar's initials, a step marker's number) isn't cut short to an ellipsis,
   a row's and a banner's title keeps all its ink when it wraps in a narrow space, and no title draws over another part.
-  Two limits are recorded where the suite meets them, and wait for their components' own fixes: a `ListRow` title
-  that meets the row's leading edge, with nothing before it, has no room for the left side of a Devanagari conjunct,
-  and a `FactRow` value as long as its label is cut short at the default text size, where the row gives it half its
-  width.
+  Three limits are recorded where the suite meets them, and wait for their components' own fixes: on the Mac, a
+  `ListRow` title in Hindi that meets the row's leading edge, with nothing before it, has no room for the left side of
+  a Devanagari conjunct; a `FactRow` value as long as its label is cut short at the default text size, where the row
+  gives it half its width; and on iOS, at accessibility text sizes, a `CompletenessCard`'s value doesn't fit inside its
+  ring, so it isn't drawn, though VoiceOver still reads it.
   A badge's and a chip's words take one line at the default sizes, by design, so there they're proven whole at their own
   width, and at accessibility sizes wrapped in a narrow space. A brand font without those scripts falls back to the
   system's.

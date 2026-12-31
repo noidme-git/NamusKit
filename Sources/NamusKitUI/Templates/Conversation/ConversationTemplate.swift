@@ -230,13 +230,7 @@ private struct ConversationTimeline<ItemID: Hashable & Sendable, Item: View, Foo
         .defaultScrollAnchor(.bottom, for: .alignment)
         .scrollDismissesKeyboard(.interactively)
         .onScrollGeometryChange(for: Bool.self) { geometry in
-            // The bounds, inside the insets: the visible rect reaches under the composer.
-            ConversationTemplateLook.isAtNewest(
-                shownBottom: geometry.bounds.maxY,
-                contentHeight: geometry.contentSize.height,
-                room: geometry.containerSize.height - geometry.contentInsets.bottom,
-                tolerance: theme.spacing.large
-            )
+            ConversationTemplateLook.isAtNewest(in: geometry, tolerance: theme.spacing.large)
         } action: { _, isNowAtNewest in
             guard isNowAtNewest != isAtNewest else { return }
             isAtNewest = isNowAtNewest

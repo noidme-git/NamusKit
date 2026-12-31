@@ -9,28 +9,29 @@ import UIKit
 ///
 /// ``TextScale`` reads a layout metric's scale, which the platform grows more slowly than type: at the largest size,
 /// body text is drawn 3.1 times as large, and a metric 2.8 times. What's part of the glyphs grows as they do, such as
-/// the marks Devanagari, Tamil and Telugu draw past a line, so ``TextMarkRoom`` and the room kept as it is read this:
+/// the marks Devanagari, Tamil and Telugu draw past a line, so ``TextMarkRoom`` and the room kept as it is read this,
+/// and the kit's drawn tests hold how far a script's ink reaches past its frame to it too:
 ///
 /// ```swift
 /// @TypeScale(relativeTo: .footnote) private var typeScale
 /// ```
 @propertyWrapper
-struct TypeScale: DynamicProperty {
+package struct TypeScale: DynamicProperty {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let textStyle: Font.TextStyle
 
     /// The scale of type in `textStyle`.
-    init(relativeTo textStyle: Font.TextStyle = .body) {
+    package init(relativeTo textStyle: Font.TextStyle = .body) {
         self.textStyle = textStyle
     }
 
     /// How large type in the style is drawn here, as a multiple of its default size.
-    var wrappedValue: CGFloat {
+    package var wrappedValue: CGFloat {
         Self.scale(of: textStyle, at: dynamicTypeSize)
     }
 
     /// How large type in `textStyle` is drawn at `textSize`, as a multiple of its size at the default text size.
-    static func scale(of textStyle: Font.TextStyle, at textSize: DynamicTypeSize) -> CGFloat {
+    package static func scale(of textStyle: Font.TextStyle, at textSize: DynamicTypeSize) -> CGFloat {
         #if os(iOS)
         let style = UIFont.TextStyle(textStyle)
         func pointSize(_ size: DynamicTypeSize) -> CGFloat {

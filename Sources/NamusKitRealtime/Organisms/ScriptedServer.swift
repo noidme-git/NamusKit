@@ -86,10 +86,11 @@ public final class ScriptedServer: WebSocketConnector {
     /// Signals a change of network route to every connection using the server, as a switchable route does when its
     /// switch changes.
     public func changeNetworkRoute() {
-        state.withLock { state in
-            for watcher in state.routeWatchers.values {
-                watcher.yield()
-            }
+        // Outside the lock, which a watcher that stops takes, so one can stop while a change is on its way to it. Every
+        // change is the same signal, so they need no order between them.
+        let watchers = state.withLock { Array($0.routeWatchers.values) }
+        for watcher in watchers {
+            watcher.yield()
         }
     }
 

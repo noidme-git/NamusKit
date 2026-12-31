@@ -3,8 +3,6 @@ import SwiftUI
 import NamusKitUI
 #if os(macOS)
 import AppKit
-#else
-import UIKit
 #endif
 
 /// Draws a view off screen, at its ideal size, for the tests that look at what the kit's views draw.
@@ -101,23 +99,6 @@ package enum OffscreenDrawing {
             image(of: Text(verbatim: "Aa").font(.body).environment(\.dynamicTypeSize, textSize))?.width
         }
         return (width(.accessibility5) ?? 0) > (width(.large) ?? 0)
-    }
-
-    /// How large body text is drawn here at `textSize`, as a multiple of its size at the default text size: its point
-    /// size over its default one, about three times at the largest on iOS, which draws Dynamic Type; one at every size
-    /// on the Mac, which doesn't. A test holds what grows with the type, such as how far a script's ink reaches past
-    /// its frame, to that much more. A layout metric's scale grows more slowly: 2.8 times at the largest size, for
-    /// type drawn 3.1 times as large.
-    package nonisolated static func textScale(at textSize: DynamicTypeSize) -> CGFloat {
-        #if os(macOS)
-        return 1
-        #else
-        func pointSize(_ size: DynamicTypeSize) -> CGFloat {
-            let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
-            return UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).pointSize
-        }
-        return pointSize(textSize) / pointSize(.large)
-        #endif
     }
 }
 
