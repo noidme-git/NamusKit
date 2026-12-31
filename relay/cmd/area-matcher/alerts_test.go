@@ -1,16 +1,20 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/journal"
+	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/watch"
@@ -416,6 +420,55 @@ func TestADroppedWatchHearsNoMore(t *testing.T) {
 	f.at(quiet + 2*time.Minute)
 	f.read(t, lamp(t, "lamp-3", quiet+2*time.Minute))
 	f.expectAlerts(t, "the watch put again", "lamps:1")
+}
+
+// TestTheAlerterKeepsThrottlesOnlyOfTheStoresWatches: the alerter keeps a watch's throttle only while its store
+// keeps the watch. It forgets the throttle of each watch it's told the store let go, deleted at its device's request
+// or ended, and makes none for a watch matched once the store has let it go; so it never keeps more throttles than
+// the store keeps watches.
+func TestTheAlerterKeepsThrottlesOnlyOfTheStoresWatches(t *testing.T) {
+	f := newAlertFixture(t)
+	deleted := watch.Key{Owner: alice().PublicKey(), ID: "lamps-deleted"}
+	f.put(t, deleted, f.watchOf("lamps"))
+	ending := watch.Key{Owner: alice().PublicKey(), ID: "lamps-ending"}
+	short := f.watchOf("lamps")
+	short.Expires = f.clock.Now().Add(time.Hour)
+	f.put(t, ending, short)
+	f.read(t, lamp(t, "lamp-1", 0))
+	f.expectThrottles(t, "three watches matched", lamps(), deleted, ending)
+
+	if err := f.store.Delete(deleted); err != nil {
+		t.Fatal(err)
+	}
+	f.alerter.drop(deleted) // as the API tells it of a watch its device deleted
+	f.at(2 * time.Hour)
+	f.alerter.drop(f.store.Expire()...) // as the matcher's expiry tells it of the watches that ended
+	f.expectThrottles(t, "one watch deleted and one ended", lamps())
+
+	event := lamp(t, "lamp-2", 2*time.Hour)
+	listing, err := nip99.Read(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.alerter.matched(f.clock.Now(), deleted, listing, watch.Version{ID: event.ID,
+		CreatedAt: time.Unix(event.CreatedAt, 0)})
+	f.expectThrottles(t, "a watch the store let go, matched", lamps())
+}
+
+// expectThrottles checks that the alerter keeps the throttles of the watches under want, and of none other.
+func (f *alertFixture) expectThrottles(t *testing.T, step string, want ...watch.Key) {
+	t.Helper()
+	f.alerter.lock.Lock()
+	got := slices.Collect(maps.Keys(f.alerter.watches))
+	f.alerter.lock.Unlock()
+	byKey := func(x, y watch.Key) int {
+		return cmp.Or(strings.Compare(x.Owner, y.Owner), strings.Compare(x.ID, y.ID))
+	}
+	slices.SortFunc(got, byKey)
+	slices.SortFunc(want, byKey)
+	if !slices.Equal(got, want) {
+		t.Errorf("%s: the alerter keeps the throttles of %v, want %v", step, got, want)
+	}
 }
 
 // watchedClock is a manual clock that tells the test of each wait started on it, so the test's Advance never comes

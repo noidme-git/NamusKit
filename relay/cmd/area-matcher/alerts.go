@@ -50,8 +50,13 @@ type alerter struct {
 	send  func(alert)
 	count func(name string, n int)
 
-	lock    sync.Mutex
-	watches map[watch.Key]*paced // the throttle of each watch matched since the matcher started
+	lock sync.Mutex
+	// watches holds the throttle of each watch matched since the matcher started.
+	//
+	// Bound: the watches the store keeps, its Limits' MaxWatches at most: add makes a throttle only for a watch the
+	// store keeps as it's matched, and drop forgets the throttle of each watch the store lets go, deleted or ended, as
+	// TestTheAlerterKeepsThrottlesOnlyOfTheStoresWatches shows.
+	watches map[watch.Key]*paced
 }
 
 // paced is the throttle the alerter keeps of one watch, and the time the pace it was made from counts from, which the
