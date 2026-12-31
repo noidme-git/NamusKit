@@ -111,12 +111,14 @@ func checkRenderRefusal(t *testing.T, err error) {
 	}
 }
 
-// The lines the files the render writes for systemd hold: a unit's comments, sections and settings; and a user, and a
-// folder or a file one keeps.
+// The lines the files the render writes for systemd hold: a unit's comments, sections and settings; and a service's
+// user, the folders and the ban list one keeps, each its user's alone, and the secrets' folder, root's, which a service
+// passes through but can't list.
 var (
 	unitLine = regexp.MustCompile(`^(#( .*)?|\[(Unit|Service|Timer|Install)\]|[A-Z][A-Za-z]*=[^\t\r]*)?$`)
-	hostLine = regexp.MustCompile(`^(# .*|u [a-z][a-z0-9_-]* -|[df] (/[A-Za-z0-9._-]+)+ 0[67]00 ([a-z][a-z0-9_-]*) ` +
-		`([a-z][a-z0-9_-]*) -)?$`)
+	hostLine = regexp.MustCompile(`^(# .*|u [a-z][a-z0-9_-]*-[a-z]+ -|` +
+		`(d (/[A-Za-z0-9._-]+)+ 0700|f (/[A-Za-z0-9._-]+)+/bans/bans\.jsonl 0600)( [a-z][a-z0-9_-]*-[a-z]+){2} -|` +
+		`d ` + secretsFolder + ` 0711 root root -)?$`)
 	pluginLine = regexp.MustCompile(`^exec '[A-Za-z0-9/._-]+'( --[a-z]+ '/[A-Za-z0-9/._-]+')+$`)
 	// configText is one of strfry.conf's strings.
 	configText = regexp.MustCompile(`"(?:[^"\\\x00-\x1f]|\\.)*"$`)
