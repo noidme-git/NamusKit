@@ -4,12 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"net/netip"
-	"net/url"
 	"os"
 	"path"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
@@ -170,7 +167,7 @@ func (p profileFile) check(scope config.Scope, refusals *strict.Collector) {
 	if p.V != profileVersion {
 		refusals.Refuse("$.v", unknownVersion)
 	}
-	if !isPushURL(p.Push.URL) {
+	if !config.IsServiceURL(p.Push.URL) {
 		refusals.Refuse("$.push.url", badPushURL)
 	}
 	if p.Push.KeyID == nil {
@@ -303,21 +300,4 @@ func seals(key pushenv.ServerKey, labels pushenv.Labels) bool {
 	}
 	_, err = envelope.Seal([]byte("{}"), pushenv.RequestID{}, key)
 	return !errors.Is(err, pushenv.ErrServerKey)
-}
-
-// isPushURL reports whether text is a URL the alerts may be posted to: https, or http only to a loopback address
-// written as one, so a request crosses no network in clear; with a host, and no user or fragment.
-func isPushURL(text string) bool {
-	parsed, err := url.Parse(text)
-	if err != nil || parsed.User != nil || parsed.Opaque != "" || parsed.Host == "" || strings.Contains(text, "#") {
-		return false
-	}
-	switch parsed.Scheme {
-	case "https":
-		return true
-	case "http":
-		address, err := netip.ParseAddr(parsed.Hostname())
-		return err == nil && address.IsLoopback()
-	}
-	return false
 }

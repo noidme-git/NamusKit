@@ -1,6 +1,8 @@
 package config
 
 import (
+	"net/netip"
+	"net/url"
 	"path"
 	"strings"
 )
@@ -97,6 +99,27 @@ func IsHostname(text string) bool {
 		}
 	}
 	return strings.Trim(labels[len(labels)-1], "0123456789") != ""
+}
+
+// IsServiceURL reports whether text is a URL a program of the relay sends requests to, as a file the relay reads
+// gives one, such as a webhook's, a canary's or an alert's: https, or http only to a loopback address written as one,
+// so cleartext goes no further than the machine, as package ws takes ws:// only to one; with a host, and no user
+// info, fragment or opaque part. A program that sends to one follows no redirect, which would take its request where
+// this rule doesn't let it go.
+func IsServiceURL(text string) bool {
+	parsed, err := url.Parse(text)
+	if err != nil || parsed.User != nil || parsed.Opaque != "" || parsed.Hostname() == "" ||
+		strings.ContainsRune(text, '#') {
+		return false
+	}
+	switch parsed.Scheme {
+	case "https":
+		return true
+	case "http":
+		address, err := netip.ParseAddr(parsed.Hostname())
+		return err == nil && address.IsLoopback()
+	}
+	return false
 }
 
 // isAlphanumeric reports whether a byte is an ASCII letter or digit.

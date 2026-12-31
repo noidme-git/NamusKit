@@ -7,10 +7,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
@@ -23,8 +21,9 @@ type Error string
 func (e Error) Error() string { return string(e) }
 
 const (
-	// ErrURL is a URL a Webhook doesn't post to: one that doesn't parse, of a scheme other than https and http, with
-	// user info, a fragment or no host, an opaque one, or http to anything but a loopback address written as one.
+	// ErrURL is a URL a Webhook doesn't post to, as config.IsServiceURL refuses one: one that doesn't parse, of a
+	// scheme other than https and http, with user info, a fragment or no host, an opaque one, or http to anything but
+	// a loopback address written as one.
 	ErrURL Error = "webhook: not a URL it posts to: https, or http to a loopback address, with no user info or fragment"
 	// ErrNoAnswer is a service that didn't answer: one that couldn't be reached, or that didn't answer within the
 	// Webhook's timeout or the post's context.
@@ -110,7 +109,7 @@ type Webhook struct {
 // New makes a Webhook that posts to rawURL, with o's headers, which it copies. It returns ErrURL for a URL it doesn't
 // post to (see ErrURL): never with the URL in its words.
 func New(rawURL string, o Options) (*Webhook, error) {
-	if !postsTo(rawURL) {
+	if !config.IsServiceURL(rawURL) {
 		return nil, ErrURL
 	}
 	transport := o.Transport
@@ -200,22 +199,4 @@ func (w *Webhook) Post(ctx context.Context, body []byte) error {
 		return StatusError{Status: response.StatusCode}
 	}
 	return nil
-}
-
-// postsTo reports whether rawURL is one a Webhook posts to: https, with a host and no user info, fragment or opaque
-// part; or http to a loopback address written as one.
-func postsTo(rawURL string) bool {
-	parsed, err := url.Parse(rawURL)
-	if err != nil || parsed.User != nil || strings.ContainsRune(rawURL, '#') || parsed.Opaque != "" ||
-		parsed.Hostname() == "" {
-		return false
-	}
-	switch parsed.Scheme {
-	case "https":
-		return true
-	case "http":
-		address, err := netip.ParseAddr(parsed.Hostname())
-		return err == nil && address.IsLoopback()
-	}
-	return false
 }

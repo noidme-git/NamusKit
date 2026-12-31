@@ -415,6 +415,43 @@ func TestHostnames(t *testing.T) {
 	}
 }
 
+// IsServiceURL is the one rule for a URL a program of the relay sends requests to, such as a webhook, a canary's or
+// an alert's: https, or http only to a loopback address written as one, so cleartext goes no further than the
+// machine; with a host, and no user info, fragment or opaque part.
+func TestServiceURLs(t *testing.T) {
+	tests := []struct {
+		text string
+		want bool
+	}{
+		{"https://alerts.example.org/hook", true},
+		{"https://alerts.example.org:8443/hook?to=desk", true},
+		{"https://192.0.2.10/hook", true},
+		{"http://127.0.0.1:8080/hook", true},
+		{"http://[::1]:8080/hook", true},
+		{"http://127.0.0.2/hook", true},
+		{"http://[::ffff:127.0.0.1]/hook", true},
+		{"http://alerts.example.org/hook", false},
+		{"http://localhost:8080/hook", false},
+		{"http://192.0.2.10/hook", false},
+		{"https://ops@alerts.example.org/hook", false},
+		{"https://alerts.example.org/hook#part", false},
+		{"https:alerts.example.org/hook", false},
+		{"https:///hook", false},
+		{"ftp://alerts.example.org/hook", false},
+		{"wss://relay.example.org/", false},
+		{"//alerts.example.org/hook", false},
+		{"alerts.example.org/hook", false},
+		{"https://alerts.example.org/\x7f", false},
+		{"https://alerts example.org/hook", false},
+		{"", false},
+	}
+	for _, test := range tests {
+		if got := config.IsServiceURL(test.text); got != test.want {
+			t.Errorf("IsServiceURL(%q) = %v, want %v", test.text, got, test.want)
+		}
+	}
+}
+
 func TestInlineKeys(t *testing.T) {
 	hex := strings.Repeat("0f", 32)
 	nostrSecret := "nsec1" + strings.Repeat("q", 58)
