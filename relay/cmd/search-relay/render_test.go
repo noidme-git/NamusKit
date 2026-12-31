@@ -73,9 +73,9 @@ func moduleOf(t *testing.T, in instance.Instance, kind instance.ModuleKind) inst
 // module runs the command with flags its own parser takes, and each meets what the render gives the rest of the
 // instance: the instance file, beside the profiles; the relay's longest message, as strfry.conf sets it; the relay's
 // ban list, which the render makes; a control socket in the unit's own runtime folder; and the header the module's
-// front gives each client's address in. The relay's database is the relay's user's alone, so the command reads the
-// relay over its socket. The command listens where the instance's tunnel reaches it, and reads the relay where strfry
-// listens.
+// front gives each client's address in. The unit lets the command open nothing of the relay's database, so it reads
+// the relay over its socket. The command listens where the instance's tunnel reaches it, and reads the relay where
+// strfry listens.
 func TestTheRenderedUnitRunsTheCommandAsItsFlagsTakeIt(t *testing.T) {
 	in, files := renderedSample(t)
 	unit := files["host/etc/systemd/system/sample-search.service"]
@@ -110,7 +110,7 @@ func TestTheRenderedUnitRunsTheCommandAsItsFlagsTakeIt(t *testing.T) {
 		t.Errorf("-control %s, want it in the unit's runtime folder, /run/%s", given.control, runtime)
 	}
 	if given.scan != nil {
-		t.Errorf("-scan %q, want -socket-only: the search relay's user can't open the relay's database", given.scan)
+		t.Errorf("-scan %q, want -socket-only: the unit lets the command open nothing of the relay's database", given.scan)
 	}
 	if routes := files["tunnel/routes.json"]; !strings.Contains(routes, `"http://`+loopback(search.Port)+`"`) {
 		t.Errorf("the command listens on %s, where the tunnel doesn't reach it: %s", loopback(search.Port), routes)

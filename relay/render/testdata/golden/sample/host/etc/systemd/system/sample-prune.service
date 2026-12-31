@@ -7,13 +7,13 @@ After=sample-relay.service
 
 [Service]
 Type=oneshot
-User=sample-relay
-Group=sample-relay
+User=sample-services
+Group=sample-services
 ExecStart=/opt/relay/sample/bin/strfry --config=/opt/relay/sample/strfry.conf --verbosity=WARNING delete --age=604800 '--filter={"kinds":[1059]}'
 Nice=10
 IOSchedulingClass=idle
 UMask=0077
-ReadWritePaths=/var/lib/sample/relay
+ReadWritePaths=/var/lib/sample/relay/db
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict

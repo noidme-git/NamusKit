@@ -44,7 +44,7 @@ func TestPolicyPluginNamesTheBanListAndTheCatalogueInForce(t *testing.T) {
 	const tools = `{"v":1,"version":3,"namespace":"shop","attributes":[],` +
 		`"categories":[{"id":"tools"},{"id":"saws","parent":"tools"}]}`
 	const runs = "exec '/opt/relay/mini/bin/relay-policy' --profile '/etc/relay/mini/policy.json'" +
-		" --state '/var/lib/mini/policy' --bans '/var/lib/mini/relay/bans.jsonl'"
+		" --state '/var/lib/mini/policy' --bans '/var/lib/mini/relay/bans/bans.jsonl'"
 	tests := []struct {
 		name, modules string
 		profiles      map[string]string

@@ -9,8 +9,8 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-User=sample-blob
-Group=sample-blob
+User=sample-services
+Group=sample-services
 Environment=GOTRACEBACK=none
 ExecStart=/opt/relay/sample/bin/blob-server -config /opt/relay/sample/blob.json
 Restart=always

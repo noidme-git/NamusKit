@@ -123,8 +123,8 @@ func TestTheRelaysServiceWritesThePolicysState(t *testing.T) {
 	tests := []struct {
 		name, modules, want string
 	}{
-		{"with a policy", relayWithPolicy, "ReadWritePaths=/var/lib/mini/relay /var/lib/mini/policy"},
-		{"with none", relayOnly, "ReadWritePaths=/var/lib/mini/relay"},
+		{"with a policy", relayWithPolicy, "ReadWritePaths=/var/lib/mini/policy /var/lib/mini/relay/db"},
+		{"with none", relayOnly, "ReadWritePaths=/var/lib/mini/relay/db"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

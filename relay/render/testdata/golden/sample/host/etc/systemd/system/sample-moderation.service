@@ -9,8 +9,8 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-User=sample-moderation
-Group=sample-moderation
+User=sample-services
+Group=sample-services
 Environment=GOTRACEBACK=none
 ExecStart=/opt/relay/sample/bin/mod-worker -config /opt/relay/sample/moderation.json
 Restart=always
@@ -20,7 +20,7 @@ UMask=0077
 MemorySwapMax=0
 LimitNOFILE=65536
 LimitCORE=0
-ReadWritePaths=/var/lib/sample/moderation
+ReadWritePaths=/var/lib/sample/moderation /var/lib/sample/relay/db /var/lib/sample/relay/bans
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict

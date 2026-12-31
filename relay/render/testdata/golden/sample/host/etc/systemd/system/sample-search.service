@@ -9,10 +9,10 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-User=sample-search
-Group=sample-search
+User=sample-services
+Group=sample-services
 Environment=GOTRACEBACK=none
-ExecStart=/opt/relay/sample/bin/search-relay -instance /etc/relay/sample/sample.json -control /run/sample-search/control.sock -bans /var/lib/sample/relay/bans.jsonl -relay-max-message 131072 -socket-only -client-address-header x-client-address
+ExecStart=/opt/relay/sample/bin/search-relay -instance /etc/relay/sample/sample.json -control /run/sample-search/control.sock -bans /var/lib/sample/relay/bans/bans.jsonl -relay-max-message 131072 -socket-only -client-address-header x-client-address
 Restart=always
 RestartSec=3
 TimeoutStopSec=20

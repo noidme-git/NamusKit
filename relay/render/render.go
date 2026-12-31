@@ -75,16 +75,16 @@ func Render(in instance.Instance, folder fs.FS) ([]File, error) {
 	if err := checkUserNames(in.Name); err != nil {
 		return nil, err
 	}
-	where := layout{name: in.Name}
+	where := layout{name: in.Name, running: running}
 	read, err := readProfiles(in, running, folder)
 	if err != nil {
 		return nil, err
 	}
 	caps, events := readCapsOf(read.budget), eventLimitsOf(read.policy)
-	files := units(where, in, running, events)
-	files = append(files, users(where, in), dataFolders(where, in))
+	files := units(where, in, events)
+	files = append(files, users(where, in), folderFile(where))
 	if relay, runs := running[instance.Relay]; runs {
-		files = append(files, strfryConf(where, relay, running, caps, events))
+		files = append(files, strfryConf(where, relay, caps, events))
 		files = append(files, prunes(where, relay)...)
 		if relay.NIP11 != nil {
 			limits := limitationOf(relay, read.budget, caps, events, read.policy)
@@ -95,7 +95,7 @@ func Render(in instance.Instance, folder fs.FS) ([]File, error) {
 			files = append(files, document)
 		}
 		if policy, runs := running[instance.Policy]; runs {
-			files = append(files, policyPlugin(where, policy, relay))
+			files = append(files, policyPlugin(where, policy))
 		}
 	}
 	if routes, isReached := tunnelRoutes(in); isReached {

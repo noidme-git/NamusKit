@@ -10,7 +10,7 @@ import (
 )
 
 // pruneTemplate is the service that runs the relay's prunes: strfry deletes, on its own database, the events of each
-// prune's kinds older than its age, one prune after another, as the relay's user, slowly and off the network.
+// prune's kinds older than its age, one prune after another, as the relay runs, slowly and off the network.
 const pruneTemplate = `# The relay's prunes of the instance {{.Instance}}, rendered from the instance.
 # Render it again rather than edit it: the next render replaces it.
 
@@ -78,7 +78,7 @@ func prunes(where layout, relay instance.Module) []File {
 		return nil
 	}
 	values := pruneValues{Instance: where.name, After: where.unit(instance.Relay), User: where.user(instance.Relay),
-		Writes: relay.Data}
+		Writes: strings.Join(where.writtenBy(instance.Relay), " ")}
 	for _, prune := range relay.Retention.Events {
 		values.Prunes = append(values.Prunes, strfryCommand(where)+" delete --age="+
 			strconv.FormatInt(int64(time.Duration(prune.After)/time.Second), 10)+" '--filter="+kindsFilter(prune.Kinds)+"'")

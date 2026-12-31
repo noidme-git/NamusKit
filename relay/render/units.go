@@ -1,6 +1,7 @@
 package render
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -13,8 +14,8 @@ import (
 const ErrNameNotAUser Error = `render: the instance's name can't name its services' users: a lower-case letter, then ` +
 	`lower-case letters, digits, "_" and "-", 20 at most`
 
-// longestUserName is the longest name systemd takes for a user; the longest module's, "-moderation", leaves 20
-// characters of it for the instance's name.
+// longestUserName is the longest name systemd takes for a user; the longest a module may have of its own,
+// "-moderation", leaves 20 characters of it for the instance's name, and the services' user takes fewer.
 const longestUserName = 31
 
 // checkUserNames refuses an instance whose name can't name its services' users.
@@ -145,9 +146,10 @@ type unitValues struct {
 const defaultOpenFiles = 65536
 
 // units renders a systemd unit for each module the instance runs as a service of its own: every one but the write
-// policy, which runs in the relay's. Each runs as its own user, in its own data folder, within its resources. The
-// search relay's runs search-relay as its flags take it, with the relay's events' bounds the render worked out.
-func units(where layout, in instance.Instance, running modules, events eventLimits) []File {
+// policy, which runs in the relay's. Each runs as its module's user, writes only in the folders its modules write in,
+// and keeps within its module's resources. The search relay's runs search-relay as its flags take it, with the relay's
+// events' bounds the render worked out.
+func units(where layout, in instance.Instance, events eventLimits) []File {
 	var files []File
 	for _, module := range in.Modules {
 		run, isService := serviceOf(module.Module)
@@ -155,21 +157,18 @@ func units(where layout, in instance.Instance, running modules, events eventLimi
 			continue
 		}
 		values := unitValues{Instance: where.name, Title: run.title, After: "network-online.target",
-			User: where.user(module.Module), Writes: module.Data, Command: run.command,
-			OpenFiles: defaultOpenFiles, Port: int64(module.Port)}
+			User: where.user(module.Module), Command: run.command, OpenFiles: defaultOpenFiles, Port: int64(module.Port),
+			Writes: strings.Join(where.writtenBy(where.inServiceOf(module.Module)...), " ")}
 		switch module.Module {
 		case instance.Relay:
 			values.ExecStart = strfryCommand(where) + " relay"
-			if running.has(instance.Policy) {
-				values.Writes += " " + running[instance.Policy].Data
-			}
 		case instance.Search:
-			values.ExecStart = searchCommand(where, module, running[instance.Relay], events)
+			values.ExecStart = searchCommand(where, module, events)
 			values.Runtime = where.runtimeFolder(module.Module)
 		default:
 			values.ExecStart = where.program(run.program) + " -config " + where.commandConfig(module.Module)
 		}
-		if module.Module != instance.Relay && running.has(instance.Relay) {
+		if module.Module != instance.Relay && where.running.has(instance.Relay) {
 			values.After += " " + where.unit(instance.Relay)
 		}
 		if run.command {
@@ -187,14 +186,14 @@ func units(where layout, in instance.Instance, running modules, events eventLimi
 
 // searchCommand is the command line search's unit runs search-relay with, as its flags take it: the instance file;
 // its control socket, in the unit's runtime folder; the relay's ban list; the relay's longest message, as strfry.conf
-// sets it; -socket-only, as the relay's database is the relay's user's alone, so the search relay reads the relay over
-// its socket, where a second dated with more events than a read gives is read short; and the header the search
+// sets it; -socket-only, as the unit lets it open nothing of the relay's database, so the search relay reads the relay
+// over its socket, where a second dated with more events than a read gives is read short; and the header the search
 // module's front gives each client's address in, which the instance requires of it.
-func searchCommand(where layout, search, relay instance.Module, events eventLimits) string {
+func searchCommand(where layout, search instance.Module, events eventLimits) string {
 	return strings.Join([]string{where.program("search-relay"),
 		"-instance", execWord(where.instanceFile()),
 		"-control", execWord(where.controlSocket(instance.Search)),
-		"-bans", execWord(bans(relay)),
+		"-bans", execWord(where.bans()),
 		"-relay-max-message", strconv.FormatInt(events.messageBytes, 10),
 		"-socket-only",
 		"-client-address-header", execWord(search.ClientAddressHeader)}, " ")
@@ -241,39 +240,29 @@ func fileHeader(what string) string {
 		"# Render it again rather than edit it: the next render replaces it.\n"
 }
 
-// users renders the sysusers.d file that makes each service's user: the instance's name, "-" and its module's.
+// users renders the sysusers.d file that makes the users the instance's services run as, each once.
 func users(where layout, in instance.Instance) File {
 	var out strings.Builder
 	out.WriteString(fileHeader("The users the instance's services run as"))
+	var made []string
 	for _, module := range in.Modules {
-		if _, isService := serviceOf(module.Module); isService {
-			out.WriteString("u " + where.user(module.Module) + " -\n")
+		if user := where.user(module.Module); !slices.Contains(made, user) {
+			made = append(made, user)
+			out.WriteString("u " + user + " -\n")
 		}
 	}
 	return File{Path: onHost("/etc/sysusers.d/" + where.name + ".conf"), Mode: readable, Data: []byte(out.String())}
 }
 
-// dataFolders renders the tmpfiles.d file that makes each module's data folder, its service's user's alone: the
-// relay's database in the relay's, with the relay's ban list, empty until the moderation worker bans anything, and the
-// write policy's folder for the relay's user, as strfry runs the policy.
-func dataFolders(where layout, in instance.Instance) File {
+// folderFile renders the tmpfiles.d file that makes the folders the instance keeps on its host, each its user's
+// alone, and the relay's ban list in its own, empty until the moderation worker bans anything.
+func folderFile(where layout) File {
 	var out strings.Builder
-	out.WriteString(fileHeader("The instance's data folders, each its service's alone"))
-	folder := func(path string, owner instance.ModuleKind) {
-		user := where.user(owner)
-		out.WriteString("d " + path + " 0700 " + user + " " + user + " -\n")
-	}
-	for _, module := range in.Modules {
-		switch module.Module {
-		case instance.Relay:
-			folder(module.Data, instance.Relay)
-			folder(database(module), instance.Relay)
-			user := where.user(instance.Relay)
-			out.WriteString("f " + bans(module) + " 0600 " + user + " " + user + " -\n")
-		case instance.Policy:
-			folder(module.Data, instance.Relay)
-		default:
-			folder(module.Data, module.Module)
+	out.WriteString(fileHeader("The folders the instance's services keep, each its user's alone"))
+	for _, each := range where.folders() {
+		out.WriteString("d " + each.path + " 0700 " + each.user + " " + each.user + " -\n")
+		if each.path == where.banFolder() {
+			out.WriteString("f " + where.bans() + " 0600 " + each.user + " " + each.user + " -\n")
 		}
 	}
 	return File{Path: onHost("/etc/tmpfiles.d/" + where.name + ".conf"), Mode: readable, Data: []byte(out.String())}

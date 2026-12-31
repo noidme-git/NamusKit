@@ -9,8 +9,8 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-User=sample-relay
-Group=sample-relay
+User=sample-services
+Group=sample-services
 ExecStart=/opt/relay/sample/bin/strfry --config=/opt/relay/sample/strfry.conf --verbosity=WARNING relay
 Restart=always
 RestartSec=3
@@ -19,7 +19,7 @@ UMask=0077
 MemorySwapMax=0
 LimitNOFILE=65536
 LimitCORE=0
-ReadWritePaths=/var/lib/sample/relay /var/lib/sample/policy
+ReadWritePaths=/var/lib/sample/policy /var/lib/sample/relay/db
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict

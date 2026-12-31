@@ -14,8 +14,8 @@ import (
 // TestTheRenderedPluginRunsThePolicyOnTheFilesTheRenderRead: the plugin script the render writes for an instance's
 // write policy runs relay-policy with flags its own parser takes: the profile and the catalogue in force the render
 // read, in the instance's folder on the host; the policy's data folder; and the relay's ban list, which tmpfiles.d
-// makes, as it makes the data folder, for the relay's user, whom strfry runs the plugin as. With those files in place,
-// the plugin builds the profile the render took.
+// makes, as it makes the data folder, for the services' user, whom strfry runs the plugin as. With those files in
+// place, the plugin builds the profile the render took.
 func TestTheRenderedPluginRunsThePolicyOnTheFilesTheRenderRead(t *testing.T) {
 	folder := fstest.MapFS{
 		"shop.json": {Data: []byte(`{"v":1,"name":"shop","host":{"provider":"p","region":"r","size":"s"},` +
@@ -46,13 +46,13 @@ func TestTheRenderedPluginRunsThePolicyOnTheFilesTheRenderRead(t *testing.T) {
 		t.Fatalf("relay-policy's flags refuse the plugin's %q: %v", words[2:], err)
 	}
 	want := options{profile: "/etc/relay/shop/profiles/listings.json", state: "/var/lib/shop/policy",
-		bans: "/var/lib/shop/relay/bans.jsonl", catalogue: "/etc/relay/shop/profiles/catalogue.json"}
+		bans: "/var/lib/shop/relay/bans/bans.jsonl", catalogue: "/etc/relay/shop/profiles/catalogue.json"}
 	if o != want {
 		t.Fatalf("the plugin runs relay-policy with %+v, want %+v", o, want)
 	}
 	made := files["host/etc/tmpfiles.d/shop.conf"]
-	for _, line := range []string{"d /var/lib/shop/policy 0700 shop-relay shop-relay -",
-		"f /var/lib/shop/relay/bans.jsonl 0600 shop-relay shop-relay -"} {
+	for _, line := range []string{"d /var/lib/shop/policy 0700 shop-services shop-services -",
+		"f /var/lib/shop/relay/bans/bans.jsonl 0600 shop-services shop-services -"} {
 		if !strings.Contains(made, line+"\n") {
 			t.Errorf("tmpfiles.d:\n%s\nwant the line %q", made, line)
 		}
