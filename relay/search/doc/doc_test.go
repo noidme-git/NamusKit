@@ -13,8 +13,10 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/search/doc"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // seller is the made-up key of every listing here: a Builder checks no signature.
@@ -85,6 +87,21 @@ func newBuilder(t *testing.T) doc.Builder {
 	return builder
 }
 
+// docOf makes the document of event with builder, as every unit test here does, once the seeds of FuzzStored hold
+// the event's JSON.
+func docOf(t *testing.T, builder doc.Builder, event nostr.Event) (doc.Doc, error) {
+	t.Helper()
+	testkit.CheckSeeds(t, "FuzzStored", nostrtest.JSON(event))
+	return builder.Doc(event)
+}
+
+// storedDoc makes the document of the event whose JSON is raw with builder, once the seeds of FuzzStored hold raw.
+func storedDoc(t *testing.T, builder doc.Builder, raw []byte) (doc.Doc, error) {
+	t.Helper()
+	testkit.CheckSeeds(t, "FuzzStored", raw)
+	return builder.Stored(raw)
+}
+
 func TestAMalformedListingIsSkippedAndCounted(t *testing.T) {
 	builder := newBuilder(t)
 	events := []nostr.Event{
@@ -100,7 +117,7 @@ func TestAMalformedListingIsSkippedAndCounted(t *testing.T) {
 	skipped := map[doc.Reason]int{}
 	made := 0
 	for index, event := range events {
-		d, err := builder.Doc(event)
+		d, err := docOf(t, builder, event)
 		if err == nil {
 			made++
 			continue
@@ -138,7 +155,7 @@ func amount(t *testing.T, text string) nip99.Amount {
 }
 
 func TestADocHoldsWhatSearchReads(t *testing.T) {
-	got, err := newBuilder(t).Doc(listing())
+	got, err := docOf(t, newBuilder(t), listing())
 	if err != nil {
 		t.Fatalf("got %v, want a doc", err)
 	}
@@ -190,7 +207,7 @@ func TestTheSpecHidesItsStatuses(t *testing.T) {
 			if test.status != nil {
 				event.Tags = append(event.Tags, test.status)
 			}
-			d, err := builder.Doc(event)
+			d, err := docOf(t, builder, event)
 			if err != nil {
 				t.Fatalf("got %v, want a doc", err)
 			}
@@ -221,7 +238,7 @@ func TestPublishedIsPublishedAtNeverCreatedAt(t *testing.T) {
 			if test.published != nil {
 				event.Tags = append(event.Tags, test.published)
 			}
-			d, err := newBuilder(t).Doc(event)
+			d, err := docOf(t, newBuilder(t), event)
 			if err != nil {
 				t.Fatalf("got %v, want a doc", err)
 			}
@@ -251,7 +268,7 @@ func TestAnEditMadeLaterGivesTheSamePublished(t *testing.T) {
 			version := func(created int64) doc.Doc {
 				event := listing([]string{"published_at", test.published})
 				event.CreatedAt = created
-				d, err := builder.Doc(event)
+				d, err := docOf(t, builder, event)
 				if err != nil {
 					t.Fatalf("got %v, want a doc", err)
 				}
@@ -268,7 +285,7 @@ func TestAnEditMadeLaterGivesTheSamePublished(t *testing.T) {
 func TestAKindTheSpecDoesntSearchIsSkipped(t *testing.T) {
 	draft := listing()
 	draft.Kind = 30403
-	_, err := newBuilder(t).Doc(draft)
+	_, err := docOf(t, newBuilder(t), draft)
 	skip, isSkip := errors.AsType[doc.Skip](err)
 	if !isSkip || skip.Reason != doc.OtherKind {
 		t.Errorf("got %v, want a doc.Skip for %q", err, doc.OtherKind)
@@ -295,7 +312,7 @@ func stored(t *testing.T) []byte {
 func TestAStoredEventsDocKeepsItsBytesAsTheyCame(t *testing.T) {
 	builder := newBuilder(t)
 	raw := stored(t)
-	got, err := builder.Stored(raw)
+	got, err := storedDoc(t, builder, raw)
 	if err != nil {
 		t.Fatalf("got %v, want a doc", err)
 	}
@@ -303,7 +320,7 @@ func TestAStoredEventsDocKeepsItsBytesAsTheyCame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := builder.Doc(event)
+	want, err := docOf(t, builder, event)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +348,7 @@ func TestAnEventReadFromItsBytesMakesTheDocItsBytesMake(t *testing.T) {
 	if err != nil {
 		t.Fatalf("got %v, want a doc", err)
 	}
-	want, err := builder.Stored(raw)
+	want, err := storedDoc(t, builder, raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +393,7 @@ func TestBytesThatArentAStoredListingAreSkipped(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			d, err := newBuilder(t).Stored(test.raw)
+			d, err := storedDoc(t, newBuilder(t), test.raw)
 			skip, isSkip := errors.AsType[doc.Skip](err)
 			if !isSkip || skip.Reason != test.want {
 				t.Fatalf("got %v, want a doc.Skip for %q", err, test.want)
@@ -413,7 +430,7 @@ func TestLabelsComeFromTheConfiguredNamespace(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewBuilder: %v", err)
 			}
-			d, err := builder.Doc(event)
+			d, err := docOf(t, builder, event)
 			if err != nil {
 				t.Fatalf("got %v, want a doc", err)
 			}
