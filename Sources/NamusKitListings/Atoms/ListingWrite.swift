@@ -29,8 +29,8 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
         self.creationDate = creationDate
     }
 
-    /// What the change is about: the draft, listing, offer, saved search, report or photo it changes, so a screen can
-    /// show it's on its way beside that thing. Saving a listing, or unsaving it, is about the listing.
+    /// What the change is about: the draft, listing, offer, saved search or photo it changes, so a screen can show
+    /// it's on its way beside that thing. Saving a listing, or unsaving it, is about the listing.
     public var target: Target {
         switch request {
         case .create(let draftID, _, _): .draft(draftID)
@@ -40,7 +40,7 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
         case .offer(let step): .offer(step.offerID)
         case .saveSearch(let search): .savedSearch(search.id)
         case .deleteSearch(let searchID), .viewSearch(let searchID, _): .savedSearch(searchID)
-        case .report(let report): .report(report.listingID)
+        case .report(let report): .deprecatedReport(report.listingID)
         case .uploadPhoto(let photoID): .photo(photoID)
         case .deletePhoto(let photo): .photo(photo.id)
         }
@@ -84,7 +84,11 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
         case deleteSearch(SavedSearch.ID)
         /// Note that the person looked at a saved search's results at a date.
         case viewSearch(SavedSearch.ID, at: Date)
-        /// Report a listing.
+        /// Report a listing: a change the kit no longer makes, since a listing is reported through NamusKitModeration's
+        /// report desk as its ``Listing/reportSubject``. The centre queues none, and drops one version 1 queued unsent.
+        @available(
+            *, deprecated, message: "Use NamusKitModeration's ReportDesk.file(_:) on Listing.reportSubject instead."
+        )
         case report(ListingReport)
         /// Save a listing among the person's saved listings, or unsave it.
         case setSaved(Bool, for: Listing.ID)
@@ -105,7 +109,10 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
         case offer(ListingOffer.ID)
         /// A saved search.
         case savedSearch(SavedSearch.ID)
-        /// A report of a listing.
+        /// A report of a listing: no change is about one any more, since the centre queues no report.
+        @available(
+            *, deprecated, message: "Use NamusKitModeration's ReportDesk.file(_:) on Listing.reportSubject instead."
+        )
         case report(Listing.ID)
         /// A photo added on this device: its upload, and the deletion of its uploaded copy once nothing shows it.
         case photo(Listing.Photo.ID)
@@ -121,5 +128,15 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
         case applied
         /// Not done: the backend refused it, or it couldn't be sent, for this reason.
         case failed(ListingsError)
+    }
+}
+
+extension ListingWrite.Target {
+    /// ``report(_:)`` about the listing `id`: the deprecated case, named in this one place, for the target of a change
+    /// that reports a listing. Its deprecation is ignored here alone, so the kit builds without the warning until the
+    /// case goes.
+    @diagnose(DeprecatedDeclaration, as: ignored)
+    fileprivate static func deprecatedReport(_ id: Listing.ID) -> Self {
+        .report(id)
     }
 }

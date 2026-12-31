@@ -24,7 +24,7 @@ extension ListingCenter {
     }
 
     /// Reads every file the centre keeps: each cache part, the drafts and the changes on their way. A file in a newer
-    /// version is left as it is, and one that can't be read is removed.
+    /// version is left as it is, and one that can't be read is removed, as is a report version 1 queued.
     ///
     /// - Throws: The store's error when a file can't be read now.
     func loadKept() throws -> Kept {
@@ -84,7 +84,7 @@ extension ListingCenter {
         case .newer(let version)?:
             log.notice("The cached \(public: file.rawValue) is in version \(version), newer than the kit reads: kept")
             heldBack.cacheFiles.insert(file)
-        case .malformed?:
+        case .malformed?, .retired?:
             log.warning("Couldn't read the cached \(public: file.rawValue): removed")
             try files.remove(from: .cache, named: file.rawValue)
         case nil:
@@ -109,6 +109,9 @@ extension ListingCenter {
                 heldBack.keepsEveryPhoto = true
             case .malformed?:
                 log.warning("Couldn't read a file of \(public: folder.rawValue): removed")
+                try files.remove(from: folder, named: name)
+            case .retired?:
+                log.notice("Dropped a report version 1 queued: reports go to a report desk")
                 try files.remove(from: folder, named: name)
             case nil:
                 break

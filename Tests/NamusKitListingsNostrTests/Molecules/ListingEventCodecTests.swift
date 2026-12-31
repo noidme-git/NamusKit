@@ -9,8 +9,7 @@ import NamusKitTesting
 import Testing
 
 /// A listing's own part of a classified listing's event (NIP-99, kind 30402 by default): the tags it's written with,
-/// checked against the forms NIP-99 and NIP-40 spell, what reads back, other clients' listings, and the moderators'
-/// labels (NIP-32).
+/// checked against the forms NIP-99 and NIP-40 spell, what reads back, and other clients' listings.
 struct ListingEventCodecTests {
     let codec: ListingEventCodec
 
@@ -221,46 +220,5 @@ struct ListingEventCodecTests {
         #expect(codec.address(of: Samples.listingID) == address)
         #expect(codec.address(of: .sample("30403:\(Samples.seller.publicKey.hexEncodedString()):write-1")) == nil)
         #expect(codec.address(of: .sample(Samples.postKey)) == nil)
-    }
-
-    // MARK: Moderation labels
-
-    @Test func aModeratorsLabelIsWrittenAsANIP32Label() throws {
-        let decision = ModerationDecision(
-            outcome: .removed,
-            reasons: [.init(id: "prohibited-item", title: "Prohibited item", details: "Weapons aren't allowed.")],
-            decisionDate: Samples.now
-        )
-
-        let label = try codec.label(decision, for: Samples.listingID, by: Samples.moderator.publicKey)
-
-        #expect(label.kind.rawValue == 1985)
-        #expect(label.author == Samples.moderator.publicKey)
-        #expect(label.createdAt == Samples.now)
-        #expect(label.tags.map(\.fields) == [
-            ["L", "moderation"],
-            ["l", "removed", "moderation"],
-            ["a", Samples.listingID.rawValue],
-            ["reason", "prohibited-item", "Prohibited item", "Weapons aren't allowed."]
-        ])
-        let read = try #require(codec.decision(from: label.signed(with: Samples.moderator)))
-        #expect(read.listingID == Samples.listingID)
-        #expect(read.decision == decision)
-    }
-
-    @Test func aLabelInAnotherNamespaceOrOfAnotherOutcomeIsntADecision() throws {
-        let listing = Samples.listingID.rawValue
-        let tags: [[Event.Tag]] = [
-            [Event.Tag("L", ["other"]), Event.Tag("l", ["removed", "other"]), Event.Tag("a", [listing])],
-            [Event.Tag("L", ["moderation"]), Event.Tag("l", ["liked", "moderation"]), Event.Tag("a", [listing])],
-            [Event.Tag("L", ["moderation"]), Event.Tag("l", ["removed", "moderation"])]
-        ]
-        for tags in tags {
-            let label = UnsignedEvent(
-                author: Samples.moderator.publicKey, kind: .label, tags: tags, createdAt: Samples.now
-            )
-            let signed = try label.signed(with: Samples.moderator)
-            #expect(codec.decision(from: signed) == nil)
-        }
     }
 }

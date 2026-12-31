@@ -46,7 +46,7 @@ extension ListingCenter {
     public func ownerMoves(for id: Listing.ID) -> [Listing.Move] {
         guard let listing = current.ownListings.first(where: { $0.id == id }) else { return [] }
         let date = now()
-        let isAppealOpen = listing.moderation?.appeal?.isOpen(at: date) ?? false
+        let isAppealOpen = listing.moderation?.decision.appeal?.isOpen(at: date) ?? false
         let states = expectedStates(of: listing, at: date)
         return Listing.Move.allCases.filter { move in
             move.mover == .owner && (move != .appeal || isAppealOpen)
@@ -54,11 +54,14 @@ extension ListingCenter {
         }
     }
 
-    /// Reports a listing to the marketplace's moderators.
+    /// Queues no report: a listing is reported through NamusKitModeration's report desk now, as an item with
+    /// ``Listing/reportSubject``.
     ///
-    /// - Returns: The change's key.
+    /// - Throws: ``ListingsError/unsupported``, always.
+    @available(*, deprecated, message: "Use NamusKitModeration's ReportDesk.file(_:) on Listing.reportSubject instead.")
     public func report(_ report: ListingReport) async throws(ListingsError) -> ListingWrite.ID {
-        try await enqueue(.report(report))
+        log.notice("Asked to report a listing through the centre: reports go through a report desk, so none is queued")
+        throw .unsupported
     }
 
     // MARK: Changes
@@ -251,11 +254,10 @@ extension ListingWrite.Target {
 }
 
 extension ListingWrite.Request {
-    /// How urgent the change is: what the person waits for first, a report after it, and noting a search viewed and
-    /// deleting a photo nothing shows last.
+    /// How urgent the change is: what the person waits for first, and noting a search viewed and deleting a photo
+    /// nothing shows last.
     var priority: Outbox.Priority {
         switch self {
-        case .report: .normal
         case .viewSearch, .deletePhoto: .low
         default: .high
         }

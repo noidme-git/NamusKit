@@ -1,7 +1,5 @@
 import Foundation
 import NamusKitListings
-import NamusKitUI
-import SwiftUI
 
 // The kit's own words for what's wrong with a listing: each problem with a field, and the reasons to report one.
 extension ListingWords.Standard {
@@ -89,50 +87,60 @@ extension ListingWords.Standard {
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
 
-    /// The reasons a listing may be reported for; "Something else" asks for details.
-    @usableFromInline
+    /// The reasons a listing may be reported for, by the identifiers reports name, in order; "Something else" asks for
+    /// details.
     static let reportReasons = [
-        ReportForm.Reason(
+        ReportReason(
             id: "scam",
-            title: Text(LocalizedStringResource(
+            title: LocalizedStringResource(
                 "Scam or fraud", bundle: #bundle, comment: "A reason to report a listing: it's a scam."
-            ))
+            )
         ),
-        ReportForm.Reason(
+        ReportReason(
             id: "prohibited",
-            title: Text(LocalizedStringResource(
+            title: LocalizedStringResource(
                 "Not allowed on the marketplace", bundle: #bundle,
                 comment: "A reason to report a listing: what it offers isn't allowed."
-            ))
+            )
         ),
-        ReportForm.Reason(
+        ReportReason(
             id: "offensive",
-            title: Text(LocalizedStringResource(
+            title: LocalizedStringResource(
                 "Offensive or inappropriate", bundle: #bundle,
                 comment: "A reason to report a listing: its words or photos are offensive."
-            ))
+            )
         ),
-        ReportForm.Reason(
+        ReportReason(
             id: "wrong-category",
-            title: Text(LocalizedStringResource(
+            title: LocalizedStringResource(
                 "Wrong category", bundle: #bundle,
                 comment: "A reason to report a listing: it's posted in the wrong category."
-            ))
+            )
         ),
-        ReportForm.Reason(
+        ReportReason(
             id: "unavailable",
-            title: Text(LocalizedStringResource(
+            title: LocalizedStringResource(
                 "No longer available", bundle: #bundle,
                 comment: "A reason to report a listing: what it offers has gone, but it's still shown."
-            ))
+            )
         ),
-        ReportForm.Reason(
+        ReportReason(
             id: "other",
-            title: Text(LocalizedStringResource(
+            title: LocalizedStringResource(
                 "Something else", bundle: #bundle,
                 comment: "A reason to report a listing, after which the person writes what's wrong."
-            )),
+            ),
             requiresDetails: true
         )
     ]
+
+    /// A reason a listing may be reported for, in the kit's words.
+    struct ReportReason: Sendable {
+        /// The identifier a report names it by.
+        let id: String
+        /// Its title, from the kit's catalogue.
+        let title: LocalizedStringResource
+        /// Whether a report for it must say what's wrong in the person's own words.
+        var requiresDetails = false
+    }
 }

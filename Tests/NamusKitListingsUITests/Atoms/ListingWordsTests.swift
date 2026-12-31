@@ -1,12 +1,14 @@
 import Foundation
 import NamusKitListings
 import NamusKitListingsUI
+import NamusKitModeration
 import NamusKitUI
 import SwiftUI
 import Testing
 
 /// The listings kits' words: every state, owner's move, field, problem, alert frequency and price period has an
-/// English default from the kit's own catalogue, and an app's words replace each group.
+/// English default from the kit's own catalogue, and an app's words replace each group. The reasons a listing is
+/// reported for are the item reasons of the kit's report catalogue, the fallback an app gives its report desk.
 struct ListingWordsTests {
     /// What `resource` says in English, with numbers in the en_US style.
     static func english(_ resource: LocalizedStringResource) -> String {
@@ -128,11 +130,42 @@ struct ListingWordsTests {
         #expect(Self.english(ListingWords.standard.period(period)) == word)
     }
 
-    @Test("The report's reasons end with something else, which asks for details; no other does")
-    func reportReasons() {
-        let reasons = ListingWords.standard.reportReasons
-        #expect(reasons.map(\.id) == ["scam", "prohibited", "offensive", "wrong-category", "unavailable", "other"])
+    @Test("The report catalogue lists the six reasons for items alone; something else, last, alone asks for details")
+    func reportCatalogue() throws {
+        let catalogue = try ListingWords.reportCatalogue(locale: Locale(identifier: "en_US")).validated()
+        let reasons = catalogue.reasons
+
+        #expect(reasons.map(\.id.rawValue) == [
+            "scam", "prohibited", "offensive", "wrong-category", "unavailable", "other"
+        ])
+        #expect(reasons.map(\.title) == [
+            "Scam or fraud", "Not allowed on the marketplace", "Offensive or inappropriate", "Wrong category",
+            "No longer available", "Something else"
+        ])
         #expect(reasons.map(\.requiresDetails) == [false, false, false, false, false, true])
+        #expect(reasons.allSatisfy { $0.subjects == [.item] })
+        #expect(catalogue.reasons(for: .item).first == reasons)
+        for kind in [ReportSubject.Kind.person, .message, .media] {
+            #expect(catalogue.reasons(for: kind).first.isEmpty, "\(kind)")
+        }
+    }
+
+    @Test(
+        "The report catalogue's titles are the kit's words in the locale it's made for",
+        .enabled(if: StringCatalogTests.stringsAreCompiled, "Only builds that compile String Catalogs translate")
+    )
+    func reportCatalogueLocale() throws {
+        let strings = try StringCatalogTests.strings()
+        let english = ListingWords.reportCatalogue(locale: Locale(identifier: "en_US")).reasons.map(\.title)
+        let hindi = ListingWords.reportCatalogue(locale: Locale(identifier: "hi")).reasons.map(\.title)
+
+        let translated = try english.map { key in
+            let entry = try #require(strings[key], "\(key) is one of the kit's words")
+            let localization = try #require(StringCatalogTests.localizations(of: entry)["hi"], "\(key) in Hindi")
+            return StringCatalogTests.forms(of: localization)[""] ?? ""
+        }
+        #expect(hindi == translated)
+        #expect(hindi != english)
     }
 
     @Test(
@@ -160,7 +193,6 @@ struct ListingWordsTests {
         words.problem = { _ in "Wrong" }
         words.alerts = { _ in "Sometimes" }
         words.period = { _ in "Now and then" }
-        words.reportReasons = [ReportForm.Reason(id: "spam", title: Text(verbatim: "Spam"))]
         words.savingFailed = { _, _ in "Not now" }
 
         #expect(Self.english(words.state(.paused, nil)) == "Reserved")
@@ -170,7 +202,6 @@ struct ListingWordsTests {
         #expect(Self.english(words.problem(ListingProblem(.title, .missing))) == "Wrong")
         #expect(Self.english(words.alerts(.daily)) == "Sometimes")
         #expect(Self.english(words.period(.day)) == "Now and then")
-        #expect(words.reportReasons.map(\.id) == ["spam"])
         #expect(Self.english(words.savingFailed(true, .limitReached)) == "Not now")
     }
 
@@ -179,6 +210,5 @@ struct ListingWordsTests {
         let words = ListingWords(alerts: { _ in "Sometimes" })
         #expect(Self.english(words.alerts(.weekly)) == "Sometimes")
         #expect(Self.english(words.state(.expired, nil)) == "Expired")
-        #expect(words.reportReasons.map(\.id) == ListingWords.standard.reportReasons.map(\.id))
     }
 }

@@ -250,13 +250,6 @@ extension InMemoryListingService {
         }
     }
 
-    /// Takes the report of a listing it holds.
-    public func report(_ report: ListingReport, key: ListingWrite.ID) async throws(ListingsError) {
-        try await change(.report(report.listingID, key: key)) { () throws(ListingsError) in
-            guard listings.contains(where: { $0.id == report.listingID }) else { throw .notFound }
-        }
-    }
-
     /// The account's allowances once the package is granted.
     ///
     /// - Throws: ``ListingsError/notFound`` for a package it doesn't sell, and ``ListingsError/notAllowed`` for one

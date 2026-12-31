@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitModeration
 
 /// A listing on a marketplace: something for sale, a home to rent, a job or a service, as its owner wrote it and as
 /// the marketplace holds it now.
@@ -32,8 +33,12 @@ public struct Listing: Sendable, Hashable, Identifiable, Codable {
     public var expirationDate: Date?
     /// How the listing was closed; nil while it's open.
     public var closing: Closing?
-    /// The marketplace's latest decision about the listing; nil when it made none.
-    public var moderation: ModerationDecision?
+    /// The marketplace's latest decision about the listing, with the fields at fault and the category it was moved
+    /// from; nil when it made none.
+    public var moderation: ListingModeration?
+    /// The warning to show before the listing, as the person's ``ListingVisibility`` decided when it was read; nil to
+    /// show it as it is.
+    public var warning: ContentWarning?
     /// The placements that show the listing above others, paid or free, past and present.
     public var placements: [Placement]
     /// How many people viewed, saved and asked about the listing; nil when the backend doesn't say.
@@ -57,6 +62,7 @@ public struct Listing: Sendable, Hashable, Identifiable, Codable {
     ///   - expirationDate: When it leaves the results unless renewed; nil when it never expires.
     ///   - closing: How it was closed; nil while it's open.
     ///   - moderation: The marketplace's latest decision; nil when it made none.
+    ///   - warning: The warning to show before it; nil, the default, to show it as it is.
     ///   - placements: The placements that show it above others.
     ///   - statistics: Its views, saves and inquiries; nil when unknown.
     ///   - revision: The backend's version of it; nil when the backend keeps none.
@@ -70,7 +76,8 @@ public struct Listing: Sendable, Hashable, Identifiable, Codable {
         modificationDate: Date,
         expirationDate: Date? = nil,
         closing: Closing? = nil,
-        moderation: ModerationDecision? = nil,
+        moderation: ListingModeration? = nil,
+        warning: ContentWarning? = nil,
         placements: [Placement] = [],
         statistics: Statistics? = nil,
         revision: String? = nil
@@ -85,6 +92,7 @@ public struct Listing: Sendable, Hashable, Identifiable, Codable {
         self.expirationDate = expirationDate
         self.closing = closing
         self.moderation = moderation
+        self.warning = warning
         self.placements = placements
         self.statistics = statistics
         self.revision = revision
@@ -104,6 +112,16 @@ public struct Listing: Sendable, Hashable, Identifiable, Codable {
     /// The one rule for a listing that takes offers and shows as an ad, whatever lifecycle the app follows.
     func isLive(at date: Date) -> Bool {
         state == .live && expirationDate.map { date < $0 } ?? true
+    }
+
+    /// The listing as NamusKitModeration names what's reported, labelled or hidden: an item, by the listing's
+    /// identifier, owned by its owner. File a report on it through the report desk, and decide whether to show it with
+    /// a `VisibilityPolicy`.
+    public var reportSubject: ReportSubject {
+        guard let id = ContentID(rawValue: id.rawValue) else {
+            preconditionFailure("A listing's identifier takes 1 to 128 bytes of UTF-8, as a ContentID does.")
+        }
+        return .item(id, owner: owner)
     }
 }
 

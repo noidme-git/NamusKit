@@ -4,8 +4,9 @@ import NamusKitUI
 import SwiftUI
 
 /// Every word the listings kits show that the backend doesn't give: a listing's states, the owner's moves, what the
-/// fields a listing always has are called, what each problem with a field says, the reasons a listing is reported
-/// for, how often a saved search alerts, the price's periods, and what a saved heart says when it couldn't change.
+/// fields a listing always has are called, what each problem with a field says, how often a saved search alerts, the
+/// price's periods, and what a saved heart says when it couldn't change. The reasons a listing is reported for are the
+/// item reasons of ``reportCatalogue(locale:)``, the report desk's fallback catalogue.
 ///
 /// ``standard`` has them all, in the kit's own catalogue, in every language the kits ship. An app replaces any group
 /// with its own words, and keeps the rest:
@@ -37,11 +38,6 @@ public struct ListingWords: Sendable {
     /// refused with a message of its own shows that message instead.
     public var problem: @Sendable (ListingProblem) -> LocalizedStringResource
 
-    /// The reasons a person may report a listing for, in order, each identified by the
-    /// ``NamusKitListings/ListingReport/reasonID`` the backend receives; one that needs words written as well, such
-    /// as "Something else", says so with `requiresDetails`.
-    public var reportReasons: [ReportForm.Reason]
-
     /// How often a saved search alerts, as its setting offers it.
     public var alerts: @Sendable (SavedSearch.Alerts) -> LocalizedStringResource
 
@@ -52,6 +48,9 @@ public struct ListingWords: Sendable {
     /// What a saved heart says when it couldn't change: whether it was saving, and why.
     public var savingFailed: @Sendable (_ isSaving: Bool, ListingsError) -> LocalizedStringResource
 
+    /// The report reasons the deprecated `reportReasons` was given; nil for the catalogue's.
+    var replacedReportReasons: [ReportForm.Reason]?
+
     /// Creates the words, taking the standard ones for any group not given.
     ///
     /// - Parameters:
@@ -59,7 +58,6 @@ public struct ListingWords: Sendable {
     ///   - move: What each move's button says; nil for a move with no word.
     ///   - fieldName: What each field a listing always has is called.
     ///   - problem: What each problem says.
-    ///   - reportReasons: The reasons a listing may be reported for.
     ///   - alerts: How often a saved search alerts.
     ///   - period: A price's period, as an option.
     ///   - savingFailed: What a saved heart that couldn't change says.
@@ -69,7 +67,6 @@ public struct ListingWords: Sendable {
         move: @escaping @Sendable (Listing.Move) -> LocalizedStringResource? = Standard.move,
         fieldName: @escaping @Sendable (ListingField) -> LocalizedStringResource = Standard.fieldName,
         problem: @escaping @Sendable (ListingProblem) -> LocalizedStringResource = Standard.problem,
-        reportReasons: [ReportForm.Reason] = Standard.reportReasons,
         alerts: @escaping @Sendable (SavedSearch.Alerts) -> LocalizedStringResource = Standard.alerts,
         period: @escaping @Sendable (Listing.Pricing.Period) -> LocalizedStringResource = Standard.period,
         savingFailed: @escaping @Sendable (Bool, ListingsError) -> LocalizedStringResource = Standard.savingFailed
@@ -78,7 +75,6 @@ public struct ListingWords: Sendable {
         self.move = move
         self.fieldName = fieldName
         self.problem = problem
-        self.reportReasons = reportReasons
         self.alerts = alerts
         self.period = period
         self.savingFailed = savingFailed

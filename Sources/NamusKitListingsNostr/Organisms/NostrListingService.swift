@@ -9,7 +9,8 @@ import NamusKitPlacesNostr
 /// NamusKitListings' service over Nostr relays, with photos on Blossom servers, composed from the generic parts: an
 /// `AreaListingService` over a NamusKitPlacesNostr `NostrAreaPostService` that writes each listing in a
 /// ``ListingEventCodec``'s format, a NamusKitMediaNostr `BlossomPhotoHost` for the photos, the person's saved listings
-/// as their private bookmark list, and the app's moderators' labels as decisions.
+/// as their private bookmark list, and the operator's labels, through NamusKitModerationNostr's `OperatorFeed`, as
+/// decisions.
 ///
 /// ```swift
 /// let service = NostrListingService(
@@ -19,11 +20,11 @@ import NamusKitPlacesNostr
 ///     configuration: .init(
 ///         relay: appRelay,
 ///         indexing: ListingIndexing(currencyCode: currencyCode),
-///         mirrorRelays: [publicRelay],
-///         moderators: moderatorKeys
+///         mirrorRelays: [publicRelay]
 ///     ),
 ///     store: files,
 ///     photos: BlossomClient(servers: [photoServer]),
+///     moderation: .init(policy: policy, feed: operatorFeed, blocks: blockList.reader),
 ///     log: log
 /// )
 /// let center = ListingCenter(service: service, account: service.owner, store: files, log: log)
@@ -62,18 +63,25 @@ import NamusKitPlacesNostr
 /// - **Saved listings** are the person's private bookmark list (NIP-51, kind 10003) on the app's relay, sealed to their
 ///   own key: the relay sees a list but not what's in it. A list that doesn't open is never replaced, and one holds
 ///   about 450 listings.
-/// - **Moderation.** The newest label (NIP-32) one of the app's moderators signed about a listing is its
-///   `Listing.moderation`, and a listing they rejected or removed is in that state, on each listing read by its
-///   identifier and on the person's own.
+/// - **Moderation**, when the service is given its ``Moderation``: a search leaves out each listing its
+///   `VisibilityPolicy` hides, for what the person blocks or what the operator removed or holds, and so does a read of
+///   another person's listing; one behind the operator's warning comes with it. The coarse word the operator put on a
+///   listing (NIP-32), as the `OperatorFeed` follows it and ``ListingModerationLabels`` reads it, is the listing's
+///   `Listing.moderation` on the person's own listings, which all show to them, and on each listing read that shows,
+///   so one the operator removed is in the removed state. A public label carries no reasons, so the decision has
+///   none. The relay's answers to a change mean what they always did: one it holds for review is in review, and a
+///   refusal is a `ListingsError` or a `ListingProblem`.
+/// - **Reports** go through NamusKitModeration's `ReportDesk`, on a listing's `Listing.reportSubject`, over
+///   NamusKitModerationNostr's `NostrReportService`: none goes through this service.
 /// - **Unsupported.** Offers travel in the chat between buyer and seller, and saved searches stay on the device; with
-///   reports, allowances and packages, they're `ListingsError.unsupported`, so nothing of them goes to a relay.
+///   allowances and packages, they're `ListingsError.unsupported`, so nothing of them goes to a relay.
 ///
 /// It writes under "listings-nostr.saved" and "listings-nostr.moderation", and its parts under their own categories:
 /// "listings.area", "places-nostr.posts", "nostr.transport", "media-nostr" and "media.photos"; each by counts, codes
 /// and redacted identifiers, never a listing's words, price or place, nor a key.
 public struct NostrListingService: ListingService {
-    /// Where the service publishes and reads listings, in which currency, whose answers and labels it trusts, and how
-    /// it files them.
+    /// Where the service publishes and reads listings, in which currency, whose answers it trusts, and how it files
+    /// them.
     public struct Configuration: Sendable, Hashable {
         /// The app's relay: where listings are published and read, and whose answer decides each change.
         public var relay: URL
@@ -84,14 +92,14 @@ public struct NostrListingService: ListingService {
         /// Public relays each listing is copied to once the app's relay has it. A listing's deletion reaches those that
         /// took a version of it, even once they're no longer listed here.
         public var mirrorRelays: Set<URL>
-        /// The keys of the app's moderators, whose labels are listings' decisions.
-        public var moderators: Set<PublicKey>
         /// The answer that means the app's relay holds a listing for review rather than shows it; nil for a relay
         /// that holds none.
         public var heldAnswer: RelayReason.Pattern?
         /// How the marketplace reads and keeps listings: its pages, its listings' lifetimes and how photos are
         /// prepared.
         public var policy: AreaListingService.Policy
+        /// The keys the deprecated `moderators` holds, which nothing reads.
+        var unreadModerators: Set<PublicKey> = []
 
         /// Creates a configuration.
         ///
@@ -100,7 +108,6 @@ public struct NostrListingService: ListingService {
         ///   - indexing: The marketplace's currency and its price bands, such as
         ///     `ListingIndexing(currencyCode: "EUR")`, with `ListingIndexing`'s standard bands.
         ///   - mirrorRelays: Public relays listings are copied to; none by default.
-        ///   - moderators: The keys of the app's moderators; none by default.
         ///   - heldAnswer: The answer that means the app's relay holds a listing for review; by default
         ///     `restricted: held …`, the answer the relays' reason grammar gives.
         ///   - policy: How the marketplace reads and keeps listings; `AreaListingService.Policy.standard` by default.
@@ -108,14 +115,12 @@ public struct NostrListingService: ListingService {
             relay: URL,
             indexing: ListingIndexing,
             mirrorRelays: Set<URL> = [],
-            moderators: Set<PublicKey> = [],
             heldAnswer: RelayReason.Pattern? = RelayReason.Pattern(code: .restricted, wordsStartingWith: "held"),
             policy: AreaListingService.Policy = .standard
         ) {
             self.relay = relay
             self.indexing = indexing
             self.mirrorRelays = mirrorRelays.subtracting([relay])
-            self.moderators = moderators
             self.heldAnswer = heldAnswer
             self.policy = policy
         }
@@ -150,6 +155,9 @@ public struct NostrListingService: ListingService {
     ///     store. Protect it as the app's other records.
     ///   - photos: The Blossom servers photos are kept on, the first of them the one they're published to; nil for a
     ///     marketplace without photos, whose uploads are unsupported.
+    ///   - moderation: Which listings the person sees, and the operator's word on each, from the app's policy, the
+    ///     person's blocks and the operator's feed, which the app shares with its other lists; nil, the default, for
+    ///     a marketplace where every listing shows as its owner published it.
     ///   - now: Today's date, which dates changes and says what's live.
     ///   - log: Where the service and its parts write, each under its own category.
     /// - Precondition: `people` knows the person the signer's key belongs to.
@@ -161,12 +169,13 @@ public struct NostrListingService: ListingService {
         configuration: Configuration,
         store: some FileStore,
         photos: BlossomClient? = nil,
+        moderation: Moderation? = nil,
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
     ) {
         self.init(
             relays: pool, signer: signer, people: people, codec: codec, configuration: configuration, store: store,
-            photos: photos, now: now, log: log
+            photos: photos, moderation: moderation, now: now, log: log
         )
     }
 
@@ -179,6 +188,7 @@ public struct NostrListingService: ListingService {
         configuration: Configuration,
         store: some FileStore,
         photos: BlossomClient?,
+        moderation: Moderation?,
         now: @escaping @Sendable () -> Date,
         log: Log
     ) {
@@ -204,11 +214,6 @@ public struct NostrListingService: ListingService {
                 client: client, servers: client.servers, signer: signer, log: log
             )
         }
-        let moderators = ModeratorLabels(
-            relays: relays, relay: configuration.relay, moderators: configuration.moderators, codec: codec, log: log
-        )
-        let moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])? =
-            configuration.moderators.isEmpty ? nil : { @Sendable ids in await moderators.decisions(for: ids) }
         let savedListings = SavedListingsBookmarks(
             relays: relays, relay: configuration.relay, signer: signer, codec: codec, now: now, log: log
         )
@@ -222,7 +227,8 @@ public struct NostrListingService: ListingService {
             photos: photoHost,
             store: store,
             listingsCarryRegionCodes: false,
-            moderation: moderation,
+            visibility: moderation?.visibility,
+            moderation: moderation?.decisions(log: log),
             savedListings: savedListings,
             policy: configuration.policy,
             now: now,
@@ -251,12 +257,12 @@ public struct NostrListingService: ListingService {
         try await listings.search(query, page: page)
     }
 
-    /// The listing `id`, with the moderators' decision on it.
+    /// The listing `id`, with the operator's decision on it, unless the moderation hides it from the person.
     public func listing(_ id: Listing.ID) async throws(ListingsError) -> Listing {
         try await listings.listing(id)
     }
 
-    /// A page of the person's own listings, with the moderators' decisions on them.
+    /// A page of the person's own listings, with the operator's decisions on them, all shown to the person.
     public func ownListings(page: String?) async throws(ListingsError) -> ListingResults {
         try await listings.ownListings(page: page)
     }

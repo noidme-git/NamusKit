@@ -19,7 +19,7 @@ over it, so they name no backend.
 | ``ListingEventCodec`` | NamusKitListingsNostr | a listing's own part of its event, a classified listing (NIP-99) by default, within the app's relay's limits, and the field of the listing each field of the event carries |
 | `BlossomPhotoHost` | NamusKitMediaNostr | photos on the app's Blossom servers, each upload signed with the person's key |
 | saved listings | NamusKitListingsNostr, over NamusKitNostr's `ListEvent` | the person's private bookmark list (NIP-51), sealed to their own key |
-| moderators' labels | NamusKitListingsNostr | the newest label (NIP-32) one of the app's moderators signed about a listing, as its decision |
+| the operator's labels | NamusKitModerationNostr's `OperatorFeed`, read by ``ListingModerationLabels`` | the coarse word (NIP-32) the operator put on a listing, "removed", "held" or "warning", as its decision, and with NamusKitModeration's `VisibilityPolicy` and the person's blocks, which listings a person sees |
 | ``SavedSearchRelayAlerts`` | NamusKitListingsNostr, over NamusKitPlacesNostr's `AreaWatchRegistrar` | the person's saved searches whose alerts are on, each kept as a watch with a matcher beside the relay, so they alert while the app is closed |
 
 One signer, the person's, signs all they send: their listings, their list and their photo uploads, so what they post is
@@ -40,12 +40,12 @@ Each choice that belongs to an app comes in as a parameter, and the kits' defaul
 |---|---|---|
 | its relay, whose answer decides each change | ``NostrListingService/Configuration/relay`` | none: it's required |
 | public relays each listing is copied to | ``NostrListingService/Configuration/mirrorRelays`` | none |
-| its moderators' keys | ``NostrListingService/Configuration/moderators`` | none |
+| which listings show, and the operator's word on each | the service's `moderation`, a ``NostrListingService/Moderation``: the app's `VisibilityPolicy`, the person's blocks, and the `OperatorFeed` with the operator's pinned keys and namespace | none: every listing shows as its owner published it |
 | who people are by their keys: the service's owner, each listing's owner and whose listings are the person's own | the service's `people`, NamusKitNostr's `PersonKeys`, the mapping the app's other kits take | `PersonKeys.npub`: a person's ID is their key's `npub` |
 | the answer for a listing held for review | ``NostrListingService/Configuration/heldAnswer`` | `restricted: held …` |
 | the marketplace's currency, the only one prices are searched and ordered in, and its price bands | ``NostrListingService/Configuration/indexing`` | none: it's required; `ListingIndexing`'s standard bands unless the app gives its own |
 | lifetimes, pages and how photos are prepared | ``NostrListingService/Configuration/policy`` | `AreaListingService.Policy.standard` |
-| the listings' kind and label namespaces, and the relay's limits | ``ListingEventFormat`` | kind 30402, "ugc" and "moderation", 32 KiB |
+| the listings' kind and label namespace, and the relay's limits | ``ListingEventFormat`` | kind 30402, "ugc", 32 KiB |
 | the catalogue | ``ListingEventCodec/categories`` | none: it's required |
 | the photo servers | the `BlossomClient` | none: a marketplace without photos |
 | a matcher that alerts while the app is closed, the watches' key, and the pass it pushes with | a ``SavedSearchRelayAlerts`` and its `AreaWatchRegistrar` | none: saved searches alert only from the app's background refresh |
@@ -104,28 +104,37 @@ finds only the kind it asks for.
 
 The service and the centre keep their files in directories of their own, so they share one store, protected and kept out
 of backups as the person's data. Make the centre as the service's ``NostrListingService/owner``, the person it posts as,
-so the person's own listings are theirs to change:
+so the person's own listings are theirs to change. Give the service the app's moderation: the `VisibilityPolicy` its
+other lists use, the person's `BlockList` reader, and the app's one `OperatorFeed`, with the operator's keys pinned and
+its namespace as the operator's configuration names it:
 
 ```swift
+import NamusKitModeration
+import NamusKitModerationNostr
+
 let files = DiskFileStore(
     directory: .applicationSupportDirectory.appending(path: "Listings"),
     protection: .completeUntilFirstUserAuthentication,
     isExcludedFromBackup: true,
     log: log
 )
+let feed = OperatorFeed(
+    pool: pool, operators: operatorKeys, namespace: operatorNamespace, keys: .npub, store: files, log: log
+)
+let moderation = NostrListingService.Moderation(
+    policy: VisibilityPolicy(operators: feed.issuers, namespace: operatorNamespace),
+    feed: feed,
+    blocks: blockList.reader
+)
 let indexing = ListingIndexing(currencyCode: currencyCode)
 let service = NostrListingService(
     pool: pool,
     signer: signer,
     codec: codec,
-    configuration: .init(
-        relay: relayURL,
-        indexing: indexing,
-        mirrorRelays: [mirrorURL],
-        moderators: moderatorKeys
-    ),
+    configuration: .init(relay: relayURL, indexing: indexing, mirrorRelays: [mirrorURL]),
     store: files,
     photos: BlossomClient(servers: [photoServerURL], log: log),
+    moderation: moderation,
     log: log
 )
 let center = ListingCenter(service: service, account: service.owner, store: files, log: log)
@@ -133,14 +142,35 @@ let center = ListingCenter(service: service, account: service.owner, store: file
 var registry = Registry()
 service.register(into: &registry)  // the listings posted here, the events being sent and where each went
 center.register(into: &registry)   // drafts, photos waiting to upload, and changes on their way
+feed.register(into: &registry)     // the operator's deny list, kept across launches
+await feed.start()
 try await center.start()
 ```
+
+The service only reads the feed: the app follows what it shows, the listings among it as their
+`Listing.reportSubject`, the person's own too, and reads them again when the feed's labels change. A search leaves out
+each listing the policy hides, and a listing behind the operator's warning comes with it, for the screen to show first.
+The coarse word the operator put on a listing, as ``ListingModerationLabels`` reads it, is its `Listing.moderation`,
+with no reason, as a public label carries none.
+
+```swift
+await feed.follow(Set(shown.map(\.reportSubject)))
+for await change in await feed.updates() { refresh(change) }
+```
+
+### Report a listing
+
+A listing is reported through the app's `ReportDesk`, over NamusKitModerationNostr's `NostrReportService`, on its
+`Listing.reportSubject`: `ReportSubject.item`, by the listing's address, owned by its owner. None goes through the
+service. NamusKitListingsUI's `ListingWords.reportCatalogue()` lists the kit's reasons for items, the catalogue the app
+falls back on when the operator publishes none, and NamusKitModerationUI's `ReportFiling` files what the person chose
+from the listing's menu.
 
 ### Saved searches and offers
 
 Neither reaches the app's relay. Saved searches stay on the phone, and the centre checks them for new listings from the
 app's background refresh, as NamusKitListings' Getting Started shows; offers travel in the chat between buyer and
-seller. The service answers both `ListingsError.unsupported`, as it answers reports, allowances and packages.
+seller. The service answers both `ListingsError.unsupported`, as it answers allowances and packages.
 <doc:RelaySide> says what the app's relay and photo host do for the marketplace.
 
 ### Alerts while the app is closed
@@ -206,7 +236,9 @@ need no relay, photo host or network.
 
 ### Logs
 
-The service writes under "listings-nostr.saved" and "listings-nostr.moderation", and each part under its own:
+The service writes under "listings-nostr.saved", and the operator's decisions it reads under
+"listings-nostr.moderation", and each part under its own, the operator's feed under "moderation-nostr.feed" with the
+log the app gives it:
 "listings.area" for the marketplace, with "media.photos" as photos are prepared; "places-nostr.posts" for the posts,
 with "nostr.transport" as they're sent; and "media-nostr" for the photo host. The relays, the pool, the fetcher and the
 Blossom client write with the log the app gives them, under "nostr.relay", "nostr.pool", "nostr.relay-information" and

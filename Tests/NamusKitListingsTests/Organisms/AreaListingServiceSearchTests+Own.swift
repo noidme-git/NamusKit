@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitListings
+import NamusKitModeration
 import NamusKitPlaces
 import Testing
 
@@ -10,23 +11,27 @@ import Testing
 extension AreaListingServiceSearchTests {
     /// The marketplace's decisions: `decision` on the listing `id`, when it's among those asked about.
     static func decisions(
-        _ decision: ModerationDecision,
+        _ decision: ListingModeration,
         for id: String,
         among ids: Set<Listing.ID>
-    ) -> [Listing.ID: ModerationDecision] {
+    ) -> [Listing.ID: ListingModeration] {
         ids.filter { $0.rawValue == id }.reduce(into: [:]) { decisions, id in decisions[id] = decision }
     }
 
-    @Test("A listing is read at its address, unless the app hides it, with the marketplace's decision on it")
-    func listingReadsTheAreaThenHidingThenModeration() async throws {
-        let removal = ModerationDecision(outcome: .removed, decisionDate: Samples.now)
+    @Test("A listing is read at its address, unless the person may not see it, with the marketplace's decision on it")
+    func listingReadsTheAreaThenVisibilityThenModeration() async throws {
+        let removal = ListingModeration(decision: ModerationDecision(outcome: .removed, decisionDate: Samples.now))
+        let visibility = try await VisibilityFixture.visibility(labels: [
+            VisibilityFixture.label("warning", on: "other-address-1"),
+            VisibilityFixture.label("held", on: "other-address-2")
+        ])
         let fixture = AreaListingFixture(
             posts: [
                 AreaListingFixture.post(1),
-                AreaListingFixture.post(2, title: "Hidden bicycle"),
+                AreaListingFixture.post(2),
                 AreaListingFixture.post(3)
             ],
-            hiding: { $0.content.title.hasPrefix("Hidden") },
+            visibility: visibility,
             moderation: { ids in Self.decisions(removal, for: "other-address-3", among: ids) }
         )
 
@@ -35,6 +40,7 @@ extension AreaListingServiceSearchTests {
         #expect(listing.owner == Samples.stranger)
         #expect(listing.revision == "other-post-1")
         #expect(listing.postedDate == Samples.now.addingTimeInterval(-60))
+        #expect(listing.warning == ContentWarning(source: .operator))
         let removed = try await fixture.service.listing(.sample("other-address-3"))
         #expect(removed.state == .removed)
         #expect(removed.moderation == removal)
@@ -44,9 +50,31 @@ extension AreaListingServiceSearchTests {
         await #expect(throws: ListingsError.notFound) { try await fixture.service.listing(.sample("nowhere")) }
     }
 
+    @Test("The person's own listing shows to them, read by its address too, with its decision, though searches hide it")
+    func ownListingsShowWhatVisibilityHides() async throws {
+        let removal = ListingModeration(decision: ModerationDecision(outcome: .removed, decisionDate: Samples.now))
+        let visibility = try await VisibilityFixture.visibility(denying: ["other-address-1"])
+        let fixture = AreaListingFixture(
+            posts: [AreaListingFixture.post(1, by: Samples.seller)],
+            visibility: visibility,
+            moderation: { ids in Self.decisions(removal, for: "other-address-1", among: ids) }
+        )
+
+        let own = try await fixture.service.ownListings(page: nil)
+        let found = try await fixture.service.search(ListingQuery(sort: .newest), page: nil)
+        let read = try await fixture.service.listing(.sample("other-address-1"))
+
+        #expect(own.listings.map(\.id.rawValue) == ["other-address-1"])
+        #expect(found.listings.isEmpty)
+        #expect(read.owner == Samples.seller)
+        #expect(read.state == .removed)
+        #expect(read.moderation == removal)
+        #expect(read.warning == nil)
+    }
+
     @Test("The person's own listings are those the area serves, and those the journal keeps that it doesn't")
     func ownListingsMergeJournal() async throws {
-        let removal = ModerationDecision(outcome: .removed, decisionDate: Samples.now)
+        let removal = ListingModeration(decision: ModerationDecision(outcome: .removed, decisionDate: Samples.now))
         var elsewhere = AreaListingFixture.post(1, by: Samples.seller)
         elsewhere.expirationDate = Samples.day(60)
         let fixture = AreaListingFixture(

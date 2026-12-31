@@ -13,7 +13,7 @@ The values here are a marketplace's, whatever backend holds it: a ``Listing`` wi
 let an app show what's allowed, and what's wrong, before the person tries. A listing a paid placement lifts is an ad,
 and ``Listing/isSponsored(at:)`` is the one rule that says so, with no switch to show it without the sponsored mark.
 
-Every word a person sees comes from the backend, such as category, attribute and option titles and the moderators'
+Every word a person sees comes from the backend, such as category, attribute and option titles and the operator's
 reasons, or from the app, such as field names, state names and what each problem means. So the kit ships no strings:
 NamusKitListingsUI's `ListingWords` has default words for those, which an app replaces as it likes.
 Identifiers are checked where they come in, people are NamusKitCore's `PersonID`s, and code that logs writes an
@@ -85,6 +85,18 @@ to a day; one the host refuses five times is given up, and stays on the host. Sa
 ``SavedListingsSync``, such as a private list on relays, or stay on the device with the centre; saved searches stay on
 the device too, and offers travel in the conversation about a listing. Its data wipe step removes the journal.
 
+### Moderation and reports
+
+A listing is NamusKitModeration's subject as its ``Listing/reportSubject``: `ReportSubject.item`, by the listing's
+identifier, owned by its owner. A person reports one through the app's `ReportDesk`, for one of the reasons the desk's
+`ReportCatalogue` lists for items, never through the listing service, so a report on a listing travels as a report on
+anything else in the app does. The operator's word on a listing arrives as its ``ListingModeration``, in
+``Listing/moderation``: NamusKitModeration's `ModerationDecision`, with the fields it points at and the category a
+listing it moved was in; a listing it rejected or removed is in that state. Which listings a person sees is a
+``ListingVisibility``: NamusKitModeration's `VisibilityPolicy`, from what the person blocks and what the operator
+denies and labels, so a marketplace hides what every other list in the app hides, and a listing behind a warning
+carries it in ``Listing/warning``.
+
 ### An adapter over Nostr
 
 An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's, follows these rules:
@@ -105,9 +117,11 @@ An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's,
   `status` tag, and a listing its owner deletes goes with a NIP-09 deletion, sent to every relay it was posted to,
   and then its photos are deleted from the Blossom server.
 - **Moderation and limits.** The relay's answers map onto the kit's: `rate-limited:` is
-  ``ListingsError/rateLimited(retryAfter:)``, `restricted:` a listing held for review or refused, and the newest label
-  (NIP-32) the app's moderators signed about a listing is its ``ModerationDecision``. Allowances follow the relay's
-  write policy; an adapter with none to report leaves ``ListingService/allowances()`` unsupported.
+  ``ListingsError/rateLimited(retryAfter:)``, and `restricted:` a listing held for review or refused. The coarse word
+  the operator put on a listing (NIP-32), "removed", "held" or "warning", followed through NamusKitModerationNostr's
+  `OperatorFeed`, is its ``ListingModeration``, with no reason, as a public label carries none; reports go through the
+  report desk. Allowances follow the relay's write policy; an adapter with none to report leaves
+  ``ListingService/allowances()`` unsupported.
 - **Offers and saved searches** stay off the relays, unsupported: offers travel in the chat between buyer and seller,
   and saved searches stay on the device.
 
@@ -164,9 +178,10 @@ An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's,
 - ``SavedSearchSchedule``
 - ``SavedSearchAlert``
 
-### Moderation and reports
+### Moderation
 
-- ``ModerationDecision``
+- ``ListingModeration``
+- ``ListingVisibility``
 - ``ListingReport``
 
 ### Drafts and changes

@@ -91,9 +91,9 @@ public struct ListingLifecycle: Sendable, Hashable {
 
     /// The moves `listing`'s owner may make at `date`, from its state then (``Listing/state(at:lifecycle:)``), in
     /// the order ``Listing/Move`` lists them. Appeal is among them only while the latest decision's appeal is open
-    /// (``ModerationDecision/Appeal/isOpen(at:)``).
+    /// (`ModerationDecision.Appeal.isOpen(at:)`, in NamusKitModeration).
     public func ownerMoves(for listing: Listing, at date: Date) -> [Listing.Move] {
-        let isAppealOpen = listing.moderation?.appeal?.isOpen(at: date) ?? false
+        let isAppealOpen = listing.moderation?.decision.appeal?.isOpen(at: date) ?? false
         return moves(from: listing.state(at: date, lifecycle: self), by: .owner).filter { move in
             move != .appeal || isAppealOpen
         }

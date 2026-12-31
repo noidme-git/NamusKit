@@ -29,7 +29,7 @@ struct ListingCenterRelaunchTests {
         try await fixture.start()
         let draft = try await fixture.draft()
         let path = try #require(try Self.files(in: "listings/drafts", of: fixture.store).first)
-        let newer = try Self.inVersion(2, try #require(try fixture.store.load(path)))
+        let newer = try Self.inVersion(3, try #require(try fixture.store.load(path)))
         try fixture.store.save(newer, to: path)
 
         let relaunched = fixture.relaunched()
@@ -45,7 +45,7 @@ struct ListingCenterRelaunchTests {
         let fixture = CenterFixture(listings: [Samples.bicycle()])
         try await fixture.start()
         let path = "listings/cache/own-listings"
-        let newer = try Self.inVersion(2, try #require(try fixture.store.load(path)))
+        let newer = try Self.inVersion(3, try #require(try fixture.store.load(path)))
         try fixture.store.save(newer, to: path)
 
         let relaunched = fixture.relaunched()
@@ -75,6 +75,8 @@ struct ListingCenterRelaunchTests {
         #expect(await relaunched.snapshot == .empty)
 
         fixture.store.stopFailing()
+        // The relaunch sends the submit again at once: held, so the draft is read before the answer removes it.
+        await fixture.service.hold(.create)
         try await relaunched.start()
         #expect(await relaunched.snapshot.drafts.map(\.id) == [draft.id])
         await fixture.service.release(.create)
@@ -193,10 +195,10 @@ struct ListingCenterRelaunchTests {
         try store.contentsOfDirectory(at: directory).map { "\(directory)/\($0)" }
     }
 
-    /// `file`, a file the centre wrote in version 1, as a later version would label it: the version number, one byte
-    /// below 128, then the same payload.
+    /// `file`, a file the centre wrote in its current version, 2, as a later version would label it: the version
+    /// number, one byte below 128, then the same payload.
     static func inVersion(_ version: UInt8, _ file: Data) throws -> Data {
-        try #require(file.first == 1)
+        try #require(file.first == 2)
         return Data([version]) + file.dropFirst()
     }
 }

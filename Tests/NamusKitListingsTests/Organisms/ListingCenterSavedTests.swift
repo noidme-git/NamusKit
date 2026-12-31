@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitListings
+import NamusKitModeration
 import Testing
 
 /// What the person keeps to find again: saved listings, shown at once and sent through the outbox, and saved
@@ -168,7 +169,7 @@ struct ListingCenterSavedTests {
         }
 
         let removal = ModerationDecision(outcome: .removed, decisionDate: Samples.now)
-        try await fixture.service.decide(removal, for: bikes[0].id)
+        try await fixture.service.decide(ListingModeration(decision: removal), for: bikes[0].id)
         _ = try await fixture.center.listing(bikes[0].id)
         await fixture.service.setError(.notFound, for: .listing)
         await #expect(throws: ListingsError.notFound) { try await fixture.center.listing(bikes[1].id) }

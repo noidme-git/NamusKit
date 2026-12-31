@@ -8,7 +8,7 @@ import NamusKitTesting
 import Testing
 
 /// What the service reads: listings found by category around a place, by price and in price order in the
-/// marketplace's currency, and the app's moderators' labels as their decisions.
+/// marketplace's currency.
 extension NostrListingServiceTests {
     @Test func aSearchFindsAListingInItsCategoryAroundItsPlace() async throws {
         let service = market.service()
@@ -61,40 +61,5 @@ extension NostrListingServiceTests {
 
         #expect(cheapestFirst.listings.compactMap(\.content.pricing?.amount) == [120, 450, 900])
         #expect(dearestFirst.listings.compactMap(\.content.pricing?.amount) == [900, 450, 120])
-    }
-
-    @Test func theModeratorsNewestLabelIsTheListingsDecision() async throws {
-        let service = market.service()
-        let id = try await service.create(in: Samples.bicycles, Samples.content(), key: Samples.write).id
-        let approval = ModerationDecision(outcome: .approved, decisionDate: Samples.now.addingTimeInterval(30))
-        let removal = ModerationDecision(
-            outcome: .removed,
-            reasons: [.init(id: "prohibited", title: "Prohibited item")],
-            decisionDate: Samples.now.addingTimeInterval(60)
-        )
-        let stranger = ModerationDecision(outcome: .reinstated, decisionDate: Samples.now.addingTimeInterval(120))
-        let codec = market.codec
-        let labels = [(approval, Samples.moderator), (removal, Samples.moderator), (stranger, Samples.buyer)]
-        for (decision, key) in labels {
-            let label = try codec.label(decision, for: id, by: key.publicKey).signed(with: key)
-            try await market.keep(label, on: market.app)
-        }
-
-        let listing = try await service.listing(id)
-
-        #expect(listing.state == .removed)
-        #expect(listing.moderation?.outcome == .removed)
-        #expect(listing.moderation?.reasons.map(\.id) == ["prohibited"])
-        #expect(try await service.ownListings(page: nil).listings.map(\.state) == [.removed])
-    }
-
-    @Test func withoutTheModeratorsLabelsAListingShowsAsItsOwnerPublishedIt() async throws {
-        let service = market.service()
-        let id = try await service.create(in: Samples.bicycles, Samples.content(), key: Samples.write).id
-
-        let listing = try await service.listing(id)
-
-        #expect(listing.state == .live)
-        #expect(listing.moderation == nil)
     }
 }

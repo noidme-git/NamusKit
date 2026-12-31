@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitModeration
 
 /// A marketplace backend that lives in memory, for tests and previews: it answers as a backend would, for one person,
 /// records what it was asked, and fails or holds calls as a test scripts them.
@@ -163,22 +164,31 @@ public actor InMemoryListingService: ListingService {
     }
 
     /// Makes the moderators' decision about a listing: the move its outcome stands for, through the lifecycle, with
-    /// the decision kept on the listing. Recategorizing keeps the listing's state.
+    /// the decision kept on the listing. An amendment, a restriction or a dismissal keeps the listing's state.
     ///
     /// - Throws: ``ListingsError/notFound`` when it holds no such listing, and ``ListingsError/notAllowed`` when the
     ///   lifecycle doesn't allow the move from the listing's state.
-    public func decide(_ decision: ModerationDecision, for id: Listing.ID) throws(ListingsError) {
+    public func decide(_ moderation: ListingModeration, for id: Listing.ID) throws(ListingsError) {
         guard let index = listings.firstIndex(where: { $0.id == id }) else { throw .notFound }
         var listing = listings[index]
         let date = now()
         var state = listing.state(at: date, lifecycle: lifecycle)
-        if let move = decision.outcome.move {
+        if let move = moderation.decision.outcome.move {
             guard let next = nextState(after: move, from: state) else { throw .notAllowed }
             state = next
         }
-        listing.moderation = decision
+        listing.moderation = moderation
         settle(&listing, in: state, at: date)
         listings[index] = listing
+    }
+
+    /// Makes the moderators' decision about a listing, with no field at fault and no earlier category: the same as
+    /// deciding with a ``ListingModeration`` that holds only `decision`.
+    ///
+    /// - Throws: As deciding with that ``ListingModeration`` throws.
+    @available(*, deprecated, message: "Use decide(_:for:) with a ListingModeration instead.")
+    public func decide(_ decision: ModerationDecision, for id: Listing.ID) throws(ListingsError) {
+        try decide(ListingModeration(decision: decision), for: id)
     }
 
     /// Takes a step of an offer as `person`, the other side of it, through the negotiation.
@@ -335,7 +345,7 @@ extension ModerationDecision.Outcome {
         case .rejected: .reject
         case .removed: .remove
         case .reinstated: .reinstate
-        case .recategorized: nil
+        case .restricted, .amended, .dismissed: nil
         }
     }
 }

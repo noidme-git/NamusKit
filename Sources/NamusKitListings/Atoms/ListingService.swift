@@ -19,9 +19,12 @@ import Foundation
 /// the adapter's to say.
 ///
 /// **Parts a backend may not have.** Attribute options loaded on demand, packages, offers, saved searches, saved
-/// listings, reports, allowances, redeeming a package and deleting a photo have default implementations that throw
+/// listings, allowances, redeeming a package and deleting a photo have default implementations that throw
 /// ``ListingsError/unsupported``, which means "this marketplace has none": the part stays empty, and no error is
 /// shown.
+///
+/// **Reports** aren't the service's: a listing is reported as an item through NamusKitModeration's report desk, with
+/// ``Listing/reportSubject``, so they reach the operator however the listings are kept.
 public protocol ListingService: Sendable {
     // MARK: The catalogue
 
@@ -194,13 +197,6 @@ public protocol ListingService: Sendable {
     ///   - key: The change's key, which the backend applies once.
     func setSaved(_ isSaved: Bool, for id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError)
 
-    /// Reports a listing to the marketplace's moderators.
-    ///
-    /// - Parameters:
-    ///   - report: The report.
-    ///   - key: The change's key, which the backend applies once.
-    func report(_ report: ListingReport, key: ListingWrite.ID) async throws(ListingsError)
-
     /// Grants what a package bought, once the person has paid for it, once for the order's key.
     ///
     /// - Parameter order: The package bought, the listing it's for when it's for one, and the proof of payment.
@@ -274,7 +270,9 @@ extension ListingService {
         throw .unsupported
     }
 
-    /// Throws ``ListingsError/unsupported``: the marketplace takes no reports through the kit.
+    /// Throws ``ListingsError/unsupported``: a listing is reported through NamusKitModeration's report desk now, as an
+    /// item with ``Listing/reportSubject``, and no backend takes a report through this service.
+    @available(*, deprecated, message: "Use NamusKitModeration's ReportDesk.file(_:) on Listing.reportSubject instead.")
     public func report(_ report: ListingReport, key: ListingWrite.ID) async throws(ListingsError) {
         throw .unsupported
     }

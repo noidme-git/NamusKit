@@ -144,10 +144,6 @@ actor LateReads: ListingService {
         try await base.setSaved(isSaved, for: id, key: key)
     }
 
-    func report(_ report: ListingReport, key: ListingWrite.ID) async throws(ListingsError) {
-        try await base.report(report, key: key)
-    }
-
     func redeem(_ order: PackageOrder) async throws(ListingsError) -> [Allowance] {
         try await base.redeem(order)
     }

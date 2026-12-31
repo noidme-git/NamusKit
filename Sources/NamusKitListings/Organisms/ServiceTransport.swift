@@ -21,6 +21,10 @@ import Synchronization
 ///   `.unavailable`, so the write waits for the backoff or a retry;
 /// - any other error: `.refused`, so the write fails.
 ///
+/// A report of a listing that version 1 queued, which this version doesn't send, goes back as `.unavailable`, and the
+/// centre takes it out of the outbox. A report read any other way, though nothing in the kit queues one, is refused
+/// as ``ListingsError/unsupported``, as the service's own report is: a listing is reported through a report desk.
+///
 /// It logs each send under "listings.writes": the request's kind, the write's identifier, redacted, and the outcome.
 final class ServiceTransport: Outbox.Transport {
     /// What happened to a write the outbox handed over.
@@ -32,6 +36,9 @@ final class ServiceTransport: Outbox.Transport {
         case waiting(ListingWrite.ID)
         /// The backend answered the write, which went to `destination`.
         case answered(ListingWrite.ID, destination: String, Result<Answer, ListingsError>)
+        /// The write, for `destination`, is a report of a listing version 1 queued, which this version doesn't send:
+        /// a listing is reported through a report desk now. It waits, unsent, for the centre to take it out.
+        case retired(ListingWrite.ID, destination: String)
     }
 
     /// What the backend did, with all the centre needs to apply it.
@@ -52,8 +59,6 @@ final class ServiceTransport: Outbox.Transport {
         case deletedSearch(SavedSearch.ID)
         /// It keeps no saved searches, so the device notes alone that the person looked at one's results at a date.
         case viewedSearch(SavedSearch.ID, date: Date)
-        /// It took a report.
-        case reported
         /// It saved a listing among the person's saved listings, or unsaved it; or it keeps no saved listings, so
         /// the device keeps them alone.
         case savedListing(Listing.ID, isSaved: Bool)
@@ -122,7 +127,15 @@ final class ServiceTransport: Outbox.Transport {
             log.error("Couldn't read a write's identifier: refused")
             return .refused
         }
-        guard case .value(let request) = ListingFiles.decode(ListingWrite.Request.self, from: item.payload) else {
+        let request: ListingWrite.Request
+        switch ListingFiles.decode(ListingWrite.Request.self, from: item.payload) {
+        case .value(let read):
+            request = read
+        case .retired:
+            log.notice("Holding back the report \(redacted: id) version 1 queued: reports go to a report desk")
+            continuation.yield(.retired(id, destination: item.destination))
+            return .unavailable
+        case .newer, .malformed:
             log.error("Couldn't read the write \(redacted: id): refused")
             continuation.yield(.answered(id, destination: item.destination, .failure(.malformed)))
             return .refused
@@ -199,12 +212,11 @@ final class ServiceTransport: Outbox.Transport {
             return .deletedSearch(id)
         case .viewSearch(let id, let date):
             return .savedSearch(try await service.markViewed(id, at: date, key: key))
-        case .report(let report):
-            try await service.report(report, key: key)
-            return .reported
         case .setSaved(let isSaved, let id):
             try await service.setSaved(isSaved, for: id, key: key)
             return .savedListing(id, isSaved: isSaved)
+        case .report:
+            throw ListingsError.unsupported
         case .uploadPhoto(let id):
             return .uploadedPhoto(try await upload(id, key: key))
         case .deletePhoto(let photo):

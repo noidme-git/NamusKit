@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitListings
+import NamusKitModeration
 import NamusKitPlaces
 import Testing
 
@@ -15,13 +16,15 @@ struct CodableTests {
         var listing = Samples.bicycle(
             expirationDate: Samples.day(20),
             placements: [Samples.placement(endDate: Samples.day(3))],
-            moderation: ModerationDecision(
-                outcome: .recategorized,
-                reasons: [.init(id: "wrong-category", title: "Listed in the wrong category", details: "Moved.")],
+            moderation: ListingModeration(
+                decision: ModerationDecision(
+                    outcome: .amended,
+                    reasons: [.init(id: "wrong-category", title: "Listed in the wrong category", details: "Moved.")],
+                    decisionDate: Samples.day(-2),
+                    isAutomated: true,
+                    appeal: .init(deadlineDate: Samples.day(5), state: .open)
+                ),
                 fields: [.category, .attribute(Samples.frameSize)],
-                decisionDate: Samples.day(-2),
-                isAutomated: true,
-                appeal: .init(endDate: Samples.day(5), state: .open),
                 previousCategoryID: .sample("sports")
             )
         )
@@ -38,6 +41,7 @@ struct CodableTests {
         listing.closing = Listing.Closing(outcome: .completed, counterparty: Samples.buyer, closedDate: Samples.now)
         listing.statistics = Listing.Statistics(views: 120, saves: 9, inquiries: 4)
         listing.revision = "7"
+        listing.warning = ContentWarning(reason: "Shows an injury", source: .operator)
         return listing
     }()
 

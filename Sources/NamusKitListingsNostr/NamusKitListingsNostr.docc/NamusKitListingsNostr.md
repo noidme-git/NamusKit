@@ -2,14 +2,15 @@
 
 NamusKitListings' service seam over Nostr relays, composed from the kits' generic parts: listings as classified
 listings in an area of posts, their photos on Blossom hosts, saved listings as a private list, and decisions as the
-moderators' labels.
+operator's labels, through NamusKitModerationNostr's operator feed.
 
 ## Overview
 
 A ``NostrListingService`` is a `ListingService` for an app whose marketplace lives on its own Nostr relay. It adds no
 publishing, paging or deletion of its own: it's NamusKitListings' `AreaListingService` over NamusKitPlacesNostr's
 `NostrAreaPostService`, with a ``ListingEventCodec`` for the events, NamusKitMediaNostr's `BlossomPhotoHost` for the
-photos and the person's bookmark list for their saved listings.
+photos, the person's bookmark list for their saved listings, and the app's moderation, the operator's feed among it,
+for which listings show and the operator's word on each.
 
 ```swift
 let pool = RelayPool(relays: relays, makeRelay: { url in Relay(url: url, connector: connector) })
@@ -24,19 +25,19 @@ let service = NostrListingService(
     configuration: .init(
         relay: appRelay,
         indexing: ListingIndexing(currencyCode: currencyCode),
-        mirrorRelays: publicRelays,
-        moderators: moderatorKeys
+        mirrorRelays: publicRelays
     ),
     store: DiskFileStore(
         directory: .applicationSupportDirectory.appending(path: "Listings"),
         protection: .completeUntilFirstUserAuthentication
     ),
-    photos: BlossomClient(servers: [photoHost])
+    photos: BlossomClient(servers: [photoHost]),
+    moderation: .init(policy: visibilityPolicy, feed: operatorFeed, blocks: blockList.reader)
 )
 ```
 
 <doc:ListingsOverNostr> says what each part does, and sets the marketplace up step by step: the relays, the person's
-key, the codec sized to the relay's limits, and the app's centre over the service.
+key, the codec sized to the relay's limits, the moderation, and the app's centre over the service.
 
 ### A listing as an event
 
@@ -69,15 +70,26 @@ same deletion. The app's relay's answer decides each change, as
 `NostrAreaPostService` reads it and `AreaListingService` names it: an `invalid:` answer whose rule names a listing's
 tag as its field is that field's problem, as ``ListingEventCodec`` lists.
 
-### Photos, saved listings and moderation
+### Photos, saved listings, moderation and reports
 
 - **Photos** go to the first of the `BlossomClient`'s hosts as the person adds them, and a deleted listing's photos are
   deleted from it.
 - **Saved listings** are the person's private bookmark list (NIP-51, kind 10003) on the app's relay, made with
   NamusKitNostr's `ListEvent`. A list that doesn't open is never replaced, nor one whose private items another client
   sealed with NIP-04.
-- **Moderation.** The newest label (NIP-32) the app's moderators signed about a listing is its `ModerationDecision`
-  when the listing is read by its identifier or among its owner's.
+- **Moderation.** The service is given the app's ``NostrListingService/Moderation``: NamusKitModeration's
+  `VisibilityPolicy`, what the person blocks, and NamusKitModerationNostr's `OperatorFeed`, which the app shares with
+  its other lists. A search leaves out each listing the policy hides, a read of another person's that it hides finds
+  none, and one behind the operator's warning comes with the warning; the person's own listings all show to them. The
+  coarse word the operator put on a listing (NIP-32), "removed", "held" or "warning", as the feed follows it and
+  ``ListingModerationLabels`` reads it in the operator's namespace, is the listing's `ListingModeration`, on the
+  person's own listings and each listing read that shows: a removal takes the listing down, and held and a warning
+  restrict it. A public label carries no reasons, so the decision has none. The relay's answers to a change keep their
+  meaning: one it holds for review is in review, and a refusal is a `ListingsError` or a `ListingProblem`, never a
+  decision.
+- **Reports** go through the app's `ReportDesk` over NamusKitModerationNostr's `NostrReportService`, on a listing's
+  `Listing.reportSubject`, `ReportSubject.item` by the listing's address and owned by its owner: none goes through
+  the listing service.
 
 ### Offers and saved searches
 
@@ -93,7 +105,7 @@ relay watching each saved search whose alerts are on, with only the areas, categ
 needs, as <doc:ListingsOverNostr#Alerts-while-the-app-is-closed> sets up and <doc:RelaySide> describes from the relay's
 side.
 
-Reports, allowances and packages are unsupported too, so their parts of the marketplace stay empty. <doc:RelaySide>
+Allowances and packages are unsupported too, so their parts of the marketplace stay empty. <doc:RelaySide>
 says what the app's relay and photo host do.
 
 ## Topics
@@ -104,6 +116,11 @@ says what the app's relay and photo host do.
 - ``NostrListingService``
 - ``NostrListingService/Configuration``
 - <doc:RelaySide>
+
+### Moderation
+
+- ``NostrListingService/Moderation``
+- ``ListingModerationLabels``
 
 ### Alerts while the app is closed
 

@@ -1,8 +1,8 @@
 # Chats about listings
 
 Build the chat between someone and a listing's owner: one thread for each listing, the listing pinned over the
-timeline with where it stands, the owner's Mark as Sold in its menu, and offers made and answered under the listing's
-rules.
+timeline with where it stands, the owner's Mark as Sold or the other person's Report in its menu, and offers made and
+answered under the listing's rules.
 
 ## Overview
 
@@ -16,6 +16,7 @@ and its offers. The words a person reads beyond the kits', such as quick replies
 | One thread for each person and listing | ``NamusKitChatUI/ConversationRecord/Subject/init(_:form:)``, ``NamusKitListings/Listing/ID/init(_:form:)``, in the app's ``ListingSubjectForm`` |
 | The listing over the timeline | ``NamusKitUI/ProductSummary/init(conversationAbout:at:words:lifecycle:subtitle:notes:highlights:)``, in NamusKitUI's `ProductCard` in its list style |
 | Mark as Sold | ``ListingConversationActions``' menu items, in the card's menu |
+| Report the listing | the app's Report in the card's menu, opening NamusKitUI's `reportSheet(item:)` for the listing's ``NamusKitListings/Listing/reportSubject``, filed through NamusKitModerationUI's `ReportFiling` |
 | Offers under the listing's rules | ``ListingOfferPolicy/answers(to:by:)`` as the conversation model's offer policy, and ``ListingOfferPolicy/receive(_:)`` for each message the conversation service brings |
 | A step taken outside the chat | ``NamusKitChatUI/MessageRecord/Offer/init(_:on:answering:expirationDate:)`` and ``NamusKitListings/ListingOffer/Step/init(_:on:answering:)`` |
 | Quick replies and safety tips | NamusKitUI's `SuggestionChips` and `Banner`, in the app's own words |
@@ -101,6 +102,35 @@ The centre queues the close, so it's sent once the backend can be reached, after
 offering it once it's on its way. The card reads Sold once the backend applies it. A move the backend refuses leaves
 ``ListingConversationActions/failure`` once, with the move and why, and the move is offered again; the app says so in
 its own words.
+
+## Report the listing
+
+The person talking to the owner reports the listing from the same card's menu, as an item: the listing's
+``NamusKitListings/Listing/reportSubject``, owned by its owner. Reporting the person goes through the conversation's
+safety menu instead, as NamusKitModerationUI's landing page shows under Getting started. The owner's own listing has no
+Report, and someone else's has no owner's moves, so the menu holds one or the other:
+
+```swift
+@State private var reporting: Listing?
+
+let report = MenuAction(id: "listing-report", "Report", systemImage: "flag") { reporting = listing }
+ProductCard(ProductSummary(conversationAbout: listing, at: now, words: words),
+            menuItems: listing.owner == me ? actions.menuItems : [report], onOpen: open) { EmptyView() }
+    .productCardStyle(.list)
+    .reportSheet(
+        item: $reporting,
+        title: Text("Report listing"),
+        question: Text("Why are you reporting this listing?"),
+        reasons: filing.reasons(catalogue, for: .item)
+    ) { listing, reasonID, details in
+        try await filing.file(listing.reportSubject, reasonID: reasonID, details: details)
+    }
+```
+
+`me` is the person on the phone, by the ``NamusKitCore/PersonID`` the listings backend names a listing's owner by, and
+`filing` and `catalogue` are made as the landing page's "Reporting a listing" says: the report goes to the app's
+NamusKitModeration `ReportDesk`, with the reasons its catalogue lists for items, and the centre and the listing
+service send none. The words, the menu item's among them, are the app's.
 
 ## Offers under the listing's rules
 

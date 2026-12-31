@@ -46,9 +46,12 @@ import NamusKitPlaces
 ///   published or changed: the area no longer serves one paused, closed without a deal, or past its post's expiry,
 ///   sold or not, nor yet one held for review, so the person's own listings merge them in. Its data wipe step
 ///   removes the journal; the area keeps serving what it serves.
-/// - **Moderation and hiding.** `hiding` keeps listings out of every search and every read, such as those an
-///   operator's deny list names; `moderation` gives the marketplace's decisions on the listings read one by one and
-///   on the person's own.
+/// - **Moderation and visibility.** A ``ListingVisibility`` keeps out of every search, and every read of another
+///   person's listing, those the person may not see: a seller or a listing they blocked, or a word they blocked in its
+///   title or details, and what the operator denies or labels hidden; one the operator labels with a warning comes with
+///   it, in ``Listing/warning``. The person's own listings show to them whatever it hides, as ``ownListings(page:)``
+///   reads them and one by one; a search shows them as it shows everyone's. `moderation` gives the marketplace's
+///   decisions on the listings read one by one and on the person's own.
 /// - **Errors.** What the area refuses or can't do is said as a marketplace would: a field it names as malformed is a
 ///   ``ListingProblem`` on that field, when it's "category", "title", "details", "price", "photos" or "locality"; a
 ///   post too large is a problem with the photos; a refusal by the area's rules is ``ListingsError/notAllowed``; its
@@ -77,7 +80,7 @@ import NamusKitPlaces
 ///   them on the device.
 ///
 /// Offers travel in the conversation about a listing, not here; options load from the schema; saved searches stay on
-/// the device, with the centre; and there are no packages, allowances or reports: those parts are
+/// the device, with the centre; and there are no packages or allowances: those parts are
 /// ``ListingsError/unsupported``.
 ///
 /// It logs under "listings.area" by counts, sizes, cases and redacted identifiers: never a listing's words, price,
@@ -157,10 +160,10 @@ public actor AreaListingService: ListingService {
     let regions: @Sendable (String) -> AreaCover?
     /// Whether the area's listings keep their region codes, so the device can check a listing's region.
     let listingsCarryRegionCodes: Bool
-    /// Whether a listing is kept out of the results.
-    let hiding: @Sendable (Listing) -> Bool
+    /// Which listings the person sees; nil when every listing shows.
+    let visibility: ListingVisibility?
     /// The marketplace's decisions on listings.
-    let moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])?
+    let moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ListingModeration])?
     /// Where the person's saved listings are kept; nil when the device keeps them.
     let savedListingsSync: (any SavedListingsSync)?
     /// Where photos are published; nil when the service keeps none.
@@ -192,7 +195,8 @@ public actor AreaListingService: ListingService {
     ///     filed in, of length 3 to 6.
     ///   - listingsCarryRegionCodes: Whether the area's listings keep their region codes; true by default. When false,
     ///     a search by a region with no cells listings are filed in is ``ListingsError/unsupported``.
-    ///   - hiding: Whether a listing is kept out of every search and read; none is by default.
+    ///   - visibility: Which listings the person sees, and the warnings before them; nil, the default, shows every
+    ///     listing the area serves.
     ///   - moderation: The marketplace's decisions on the listings with these identifiers; nil for none.
     ///   - savedListings: Where the person's saved listings are kept, across their devices; nil, the default, leaves
     ///     them to the device.
@@ -209,8 +213,8 @@ public actor AreaListingService: ListingService {
         directory: String = "area-listings",
         regions: @escaping @Sendable (String) -> AreaCover? = ListingIndexing.cells(ofRegion:),
         listingsCarryRegionCodes: Bool = true,
-        hiding: @escaping @Sendable (Listing) -> Bool = { _ in false },
-        moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])? = nil,
+        visibility: ListingVisibility? = nil,
+        moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ListingModeration])? = nil,
         savedListings: (any SavedListingsSync)? = nil,
         policy: Policy = .standard,
         now: @escaping @Sendable () -> Date = { Date() },
@@ -226,7 +230,7 @@ public actor AreaListingService: ListingService {
         self.journal = Journal(store: store, directory: directory)
         self.regions = regions
         self.listingsCarryRegionCodes = listingsCarryRegionCodes
-        self.hiding = hiding
+        self.visibility = visibility
         self.moderation = moderation
         self.savedListingsSync = savedListings
         self.photos = photos
@@ -337,24 +341,6 @@ extension AreaListingService {
             closing: isSold ? body.closing : nil,
             revision: post.id.rawValue
         )
-    }
-
-    /// The listings with the marketplace's decisions on them: each with its decision, and rejected or removed when
-    /// the decision says so.
-    func moderated(_ listings: [Listing]) async -> [Listing] {
-        guard let moderation, !listings.isEmpty else { return listings }
-        let decisions = await moderation(Set(listings.map(\.id)))
-        return listings.map { listing in
-            guard let decision = decisions[listing.id] else { return listing }
-            var listing = listing
-            listing.moderation = decision
-            switch decision.outcome {
-            case .rejected: listing.state = .rejected
-            case .removed: listing.state = .removed
-            case .approved, .reinstated, .recategorized: break
-            }
-            return listing
-        }
     }
 
     /// What `work` gives, its area's error mapped onto the kit's and logged by its case.

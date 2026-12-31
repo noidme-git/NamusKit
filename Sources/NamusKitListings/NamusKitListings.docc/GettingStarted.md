@@ -284,5 +284,5 @@ try await center.start()
 Offers travel in the chat between buyer and seller, and saved searches stay on the phone, so the service answers them
 ``ListingsError/unsupported``; the centre's saved-search alerts work as above. NamusKitListingsNostr's "Listings over
 Nostr" article sets the marketplace up step by step: the relay pool and the person's key, the codec, the public relays
-listings are copied to and the moderators. To share a listing, NamusKitListingsNostr's `ListingShareLink` gives its
-`naddr`, for the app to put in a link of its own.
+listings are copied to and the operator's moderation. To share a listing, NamusKitListingsNostr's `ListingShareLink`
+gives its `naddr`, for the app to put in a link of its own.
