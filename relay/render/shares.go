@@ -35,11 +35,11 @@ func (u use) writes() bool {
 // uses is what each module that opens a folder does there.
 type uses map[instance.ModuleKind]use
 
-// folder is a folder the instance keeps on its host: where it is, the user it's kept for alone, and what each module
-// that opens it does there.
+// folder is a folder the instance keeps on its host: where it is, whose it is and with which permissions, as tmpfiles.d
+// takes them, and what each module that opens it does there.
 type folder struct {
-	path, user string
-	uses       uses
+	path, user, mode string
+	uses             uses
 	// byProcessID says the processes that write there are told apart by their IDs, so each has to count processes as
 	// the host does.
 	byProcessID bool
@@ -76,11 +76,13 @@ func (l layout) shared() []folder {
 }
 
 // folders are the folders the instance keeps on its host, each before those in it: each module's data folder, which
-// that module alone opens, or, of the relay's, only the folders in it that its modules share; and those they share.
+// that module alone opens, or, of the relay's, only the folders in it that its modules share; those they share; and the
+// secrets'. Each is its user's alone but the last, which a service passes through to a secret of its own user's.
 func (l layout) folders() []folder {
+	const ownersAlone, passedThrough = "0700", "0711"
 	var all []folder
 	for _, module := range slices.Sorted(maps.Keys(l.running)) {
-		data := folder{path: l.running[module].Data, user: l.user(module)}
+		data := folder{path: l.running[module].Data, user: l.user(module), mode: ownersAlone}
 		if module != instance.Relay {
 			data.uses = uses{module: keeps}
 		}
@@ -88,11 +90,12 @@ func (l layout) folders() []folder {
 	}
 	for _, each := range l.shared() {
 		if each.path != "" {
-			each.user = l.servicesUser()
+			each.user, each.mode = l.servicesUser(), ownersAlone
 			all = append(all, each)
 		}
 	}
-	return all
+	return append(all, folder{path: secretsFolder, user: "root", mode: passedThrough,
+		uses: uses{instance.Moderation: reads, instance.Push: reads}})
 }
 
 // sandbox is what a unit gives its service of the instance's: the user it runs as and, of the folders the instance

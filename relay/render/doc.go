@@ -67,6 +67,8 @@
 //   - /etc/relay/<name> is the instance's folder as its operator keeps it: the instance file, as <name>.json, its
 //     profiles and their lists, and the catalogue in force, which the deploy step puts there, so each sits at
 //     /etc/relay/<name>/<its path in the instance>;
+//   - /etc/relay/secrets, the secrets' folder, holds the file of each of the instance's secrets, and nothing else of
+//     the instance's (ErrSecretsFolder);
 //   - /run/<name>-<module> is the runtime folder of a module that serves a socket, as the search relay, the blob server
 //     and the moderation worker do.
 //
@@ -116,12 +118,17 @@
 //     write policy and the blob server put drafts in, and the worker removes each as it takes it;
 //   - each runtime folder, where one module makes the sockets it serves: the search relay's and the blob server's take
 //     the moderation worker's orders, which the worker needs no write to their folders to give, and the worker's own
-//     takes those of the operator's staff.
+//     takes those of the operator's staff;
+//   - the secrets' folder, which alone is root's: a service passes through it to a secret of its own user's, but can't
+//     list it. The moderation worker and the push relay read their keys there. Each secret is a file of the user's
+//     whose service reads it, as package keyfile takes one, and not a link to one kept elsewhere, as the units hide
+//     this folder alone.
 //
 // A sysusers.d file makes the users and a tmpfiles.d file the folders, with the ban list, empty until the moderation
-// worker bans anything. The deploy step applies them (systemd-sysusers, then systemd-tmpfiles --create) before it
-// starts the units, and the host makes the runtime folders again each time it starts. The instance's name must name
-// those users: a lower-case letter, then lower-case letters, digits, "_" and "-", 20 at most.
+// worker bans anything. The deploy step applies them (systemd-sysusers, then systemd-tmpfiles --create), and puts each
+// secret in its folder, before it starts the units, and the host makes the runtime folders again each time it starts.
+// The instance's name must name those users: a lower-case letter, then lower-case letters, digits, "_" and "-", 20 at
+// most.
 //
 // What no unit runs, but calls a socket, runs as the services' user too: the bridge that carries a member of staff's
 // session to the moderation worker (cmd/mod-worker), and a monitor that asks a service how it is.
@@ -132,11 +139,11 @@
 // relay's above all, which reads what strangers send:
 //
 //   - It may write only the folders it writes in (ReadWritePaths=), and can't see one it doesn't open
-//     (InaccessiblePaths=): so the relay's service sees neither the moderation worker's cases and evidence nor any
-//     socket, and only the relay, its prune and the moderation worker see the relay's database. A unit whose folder to
-//     hide isn't there doesn't start, rather than start without that wall, and tmpfiles.d makes the runtime folders,
-//     rather than each unit (RuntimeDirectory=), so they're there before any service starts and stay when one stops.
-//     Both settings came with systemd 231.
+//     (InaccessiblePaths=): so the relay's service sees neither the moderation worker's cases, evidence and keys nor
+//     any socket, and only the relay, its prune and the moderation worker see the relay's database. A unit whose folder
+//     to hide isn't there doesn't start, rather than start without that wall, and tmpfiles.d makes the runtime
+//     folders, rather than each unit (RuntimeDirectory=), so they're there before any service starts and stay when one
+//     stops. Both settings came with systemd 231.
 //   - It has a user namespace of its own (PrivateUsers=, systemd 232), so no other service, not even one of the same
 //     user, can trace it, read its memory or reach what it sees through /proc. Its unit refuses the calls that would
 //     too (SystemCallFilter=): a command's takes them out of the list of those the command may make, and strfry's
@@ -161,10 +168,10 @@
 //     than a read gives is read short there too. With no relay in the instance there's no ban list to name, and with
 //     no moderation worker no spool: bans is then a file its operator makes, empty, in the module's data folder, and
 //     drafts a folder in it, where each draft stays;
-//   - moderation.json gives as instance the instance file, which names the module's data folder; as bans, the relay's
-//     ban list; as drafts, the spool; as store, /opt/relay/<name>/bin/strfry with
-//     --config=/opt/relay/<name>/strfry.conf; as its relay's scan, the same with scan after them; and as control's
-//     socket, /run/<name>-moderation/staff.sock;
+//   - moderation.json gives as instance the instance file, which names the module's data folder and the files of the
+//     keys its profile names by their secrets; as bans, the relay's ban list; as drafts, the spool; as store,
+//     /opt/relay/<name>/bin/strfry with --config=/opt/relay/<name>/strfry.conf; as its relay's scan, the same with
+//     scan after them; and as control's socket, /run/<name>-moderation/staff.sock;
 //   - gate.json and push.json name nothing another module keeps, only what's in their own module's data folder.
 //
 // Level: molecule.

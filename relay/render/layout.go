@@ -45,6 +45,11 @@ func (l layout) inInstanceFolder(path string) string {
 	return "/etc/relay/" + l.name + "/" + path
 }
 
+// secretsFolder is the folder the instance's secrets are kept in, all of them and nothing else (checkSecretsFolder), so
+// the units can hide them from a service that reads none. Each secret in it is its reader's user's, as package keyfile
+// takes one, so the folder is root's.
+const secretsFolder = "/etc/relay/secrets"
+
 // servicesUser is the services' user: the one user the modules that share the relay's files run as, as the packages
 // they share them through take each other's files (banfile, spool, control).
 func (l layout) servicesUser() string {

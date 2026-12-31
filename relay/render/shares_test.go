@@ -2,11 +2,13 @@ package render_test
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 
+	"github.com/noidme-git/NamusKit/relay/instance"
 	"github.com/noidme-git/NamusKit/relay/policy/content"
 	"github.com/noidme-git/NamusKit/relay/render"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -17,6 +19,10 @@ type opening struct {
 	folder string
 	writes bool
 }
+
+// secretsFolder is the folder an instance's secrets are kept in, as the sample instance names them: root's, as each
+// secret in it is the user's whose service reads it.
+const secretsFolder = "/etc/relay/secrets"
 
 // openings are the folders each service opens on the host of an instance called name that runs every module and keeps
 // each one's data in the folder data gives for it. They're written out here from the services' commands (relay/cmd) and
@@ -32,7 +38,9 @@ type opening struct {
 //     from the spool as it takes it, has strfry delete from the relay's database, by the command its configuration
 //     names as the store's, and makes its staff's socket in its runtime folder; it's the moderation that the search
 //     relay's and the blob server's control sockets take orders from, which it gives without writing in their folders;
-//   - the gate and the push relay keep their own state, and open nothing another service keeps.
+//     and it reads its keys, each a secret its profile names;
+//   - the gate and the push relay keep their own state, and open nothing another service keeps; and the push relay
+//     reads the key it signs with, a secret each of its apps' profiles names (package push).
 func openings(name string, data map[string]string) map[string][]opening {
 	database, bans, drafts := data["relay"]+"/db", data["relay"]+"/bans", data["relay"]+"/drafts"
 	sockets := func(module string) string { return "/run/" + name + "-" + module }
@@ -42,9 +50,9 @@ func openings(name string, data map[string]string) map[string][]opening {
 		"search": {{data["search"], true}, {bans, false}, {sockets("search"), true}},
 		"blob":   {{data["blob"], true}, {bans, false}, {drafts, true}, {sockets("blob"), true}},
 		"moderation": {{data["moderation"], true}, {bans, true}, {drafts, true}, {database, true},
-			{sockets("moderation"), true}, {sockets("search"), false}, {sockets("blob"), false}},
+			{sockets("moderation"), true}, {sockets("search"), false}, {sockets("blob"), false}, {secretsFolder, false}},
 		"gate": {{data["gate"], true}},
-		"push": {{data["push"], true}},
+		"push": {{data["push"], true}, {secretsFolder, false}},
 	}
 }
 
@@ -129,6 +137,15 @@ func sandboxOf(t *testing.T, files map[string]render.File, name, service string)
 	return got
 }
 
+// foldersOf lists the folders of openings.
+func foldersOf(openings []opening) []string {
+	var folders []string
+	for _, each := range openings {
+		folders = append(folders, each.folder)
+	}
+	return folders
+}
+
 // isWithin reports whether path is one of folders, or in one.
 func isWithin(folders []string, path string) bool {
 	return slices.ContainsFunc(folders, func(folder string) bool {
@@ -137,7 +154,8 @@ func isWithin(folders []string, path string) bool {
 }
 
 // ownersOf are the folders and files the tmpfiles.d file of the instance called name makes, each with the user it
-// gives it to; it fails the test for one that its owner's alone doesn't hold.
+// gives it to; it fails the test for one that isn't its owner's alone, but for the secrets' folder, which a service
+// passes through to its own.
 func ownersOf(t *testing.T, files map[string]render.File, name string) map[string]string {
 	t.Helper()
 	owners := map[string]string{}
@@ -146,10 +164,16 @@ func ownersOf(t *testing.T, files map[string]render.File, name string) map[strin
 			continue
 		}
 		words := strings.Fields(line)
-		if len(words) != 6 || words[3] != words[4] || words[0] == "d" && words[2] != "0700" ||
-			words[0] == "f" && words[2] != "0600" {
-			t.Errorf("tmpfiles.d has the line %q; want a folder at 0700 or a file at 0600, its owner's alone", line)
+		if len(words) != 6 {
+			t.Errorf("tmpfiles.d has the line %q; want six words", line)
 			continue
+		}
+		mode := map[string]string{"d": "0700", "f": "0600"}[words[0]]
+		if words[1] == secretsFolder {
+			mode = "0711"
+		}
+		if words[2] != mode || words[3] != words[4] {
+			t.Errorf("tmpfiles.d has the line %q; want its mode %q and its group its user's", line, mode)
 		}
 		owners[words[1]] = words[3]
 	}
@@ -157,8 +181,9 @@ func ownersOf(t *testing.T, files map[string]render.File, name string) map[strin
 }
 
 // TestWhoeverOpensAFolderOwnsItAndWritesItWhenItsCommandDoes: a folder is its owner's alone, so whichever services
-// open one run as the user tmpfiles.d gives it to; and a service's unit lets it write a folder exactly when its
-// command writes there, so a service that only reads the ban list can't change it.
+// open one run as the user tmpfiles.d gives it to, but for the secrets', which is root's, as each secret in it is its
+// own reader's; and a service's unit lets it write a folder exactly when its command writes there, so a service that
+// only reads the ban list can't change it.
 func TestWhoeverOpensAFolderOwnsItAndWritesItWhenItsCommandDoes(t *testing.T) {
 	for _, full := range fullInstances(t) {
 		t.Run(full.name, func(t *testing.T) {
@@ -167,8 +192,13 @@ func TestWhoeverOpensAFolderOwnsItAndWritesItWhenItsCommandDoes(t *testing.T) {
 			for service, opens := range openings(full.name, full.data) {
 				unit := sandboxOf(t, files, full.name, service)
 				for _, each := range opens {
-					if owner := owners[each.folder]; owner != unit.user {
-						t.Errorf("the %s runs as %s, and opens %s, which is %q's", service, unit.user, each.folder, owner)
+					want := unit.user
+					if each.folder == secretsFolder {
+						want = "root"
+					}
+					if owner := owners[each.folder]; owner != want {
+						t.Errorf("the %s, which runs as %s, opens %s, which is %q's, want %s's", service, unit.user,
+							each.folder, owner, want)
 					}
 					if mayWrite := isWithin(unit.writes, each.folder); mayWrite != each.writes {
 						t.Errorf("the %s's unit lets it write %s: %t, want %t", service, each.folder, mayWrite, each.writes)
@@ -180,28 +210,60 @@ func TestWhoeverOpensAFolderOwnsItAndWritesItWhenItsCommandDoes(t *testing.T) {
 }
 
 // TestNoServiceSeesAFolderItDoesntOpen: the services that share a user could each open whatever another keeps, so a
-// service's unit hides from it every folder the render makes but those it opens and those that hold one: from the
-// relay's, which reads what strangers send, the moderation worker's cases and evidence and every control socket. No
-// unit takes such a folder's absence for granted, with systemd's "-", as one that started without its folder would
-// hide nothing.
+// service's unit hides from it every folder another opens or the render makes, but those it opens and those that hold
+// one: from the relay's, which reads what strangers send, the moderation worker's cases, evidence and keys and every
+// control socket. No unit takes such a folder's absence for granted, with systemd's "-", as one that started without
+// its folder would hide nothing.
 func TestNoServiceSeesAFolderItDoesntOpen(t *testing.T) {
 	for _, full := range fullInstances(t) {
 		t.Run(full.name, func(t *testing.T) {
 			files := rendered(t, parsed(t, full.folder, full.name+".json"), full.folder)
-			made := ownersOf(t, files, full.name)
+			kept := slices.Collect(maps.Keys(ownersOf(t, files, full.name)))
+			for _, opens := range openings(full.name, full.data) {
+				kept = append(kept, foldersOf(opens)...)
+			}
 			for service, opens := range openings(full.name, full.data) {
-				var opened []string
-				for _, each := range opens {
-					opened = append(opened, each.folder)
-				}
-				unit := sandboxOf(t, files, full.name, service)
-				for path := range made {
+				opened, unit := foldersOf(opens), sandboxOf(t, files, full.name, service)
+				for _, path := range slices.Compact(slices.Sorted(slices.Values(kept))) {
 					isSeen := isWithin(opened, path) ||
 						slices.ContainsFunc(opened, func(folder string) bool { return isWithin([]string{path}, folder) })
 					if isHidden := isWithin(unit.hidden, path); isHidden == isSeen {
 						t.Errorf("the %s's unit hides %s: %t, want %t", service, path, isHidden, !isSeen)
 					}
 				}
+			}
+		})
+	}
+}
+
+// TestTheSecretsFolderHoldsEverySecretAndNothingElse: the units hide the secrets' folder from the services that read
+// none, so the render refuses, by its path in the instance file, a secret kept elsewhere, which none of them would
+// hide; a data folder in it or that holds it, which a service would see it by; and an instance whose own folder, with
+// the profiles its services read, it would be.
+func TestTheSecretsFolderHoldsEverySecretAndNothingElse(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(in *instance.Instance)
+		names  string
+	}{
+		{"a secret kept elsewhere", func(in *instance.Instance) {
+			in.Secrets = map[string]instance.SecretPath{"audit": secretsFolder + "/audit.key", "worker": "/srv/worker.key"}
+		}, "$.secrets.worker"},
+		{"a data folder in the secrets' folder", func(in *instance.Instance) {
+			in.Modules[0].Data = secretsFolder + "/relay"
+		}, "$.modules[0].data"},
+		{"a data folder that holds it", func(in *instance.Instance) { in.Modules[0].Data = "/etc/relay" },
+			"$.modules[0].data"},
+		{"an instance whose own folder it is", func(in *instance.Instance) { in.Name = "secrets" }, "$.name"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			folder := miniFolder(relayOnly, nil)
+			in := parsed(t, folder, "mini.json")
+			test.change(&in)
+			files, err := render.Render(in, folder)
+			if !errors.Is(err, render.ErrSecretsFolder) || !strings.HasSuffix(err.Error(), ": "+test.names) {
+				t.Errorf("Render gave %d files and %v; want %v at %s", len(files), err, render.ErrSecretsFolder, test.names)
 			}
 		})
 	}

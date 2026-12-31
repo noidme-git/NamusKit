@@ -267,13 +267,13 @@ func users(where layout, in instance.Instance) File {
 	return File{Path: onHost("/etc/sysusers.d/" + where.name + ".conf"), Mode: readable, Data: []byte(out.String())}
 }
 
-// folderFile renders the tmpfiles.d file that makes the folders the instance keeps on its host, each its user's
-// alone, and the relay's ban list in its own, empty until the moderation worker bans anything.
+// folderFile renders the tmpfiles.d file that makes the folders the instance keeps on its host, and the relay's ban
+// list in its own, empty until the moderation worker bans anything.
 func folderFile(where layout) File {
 	var out strings.Builder
-	out.WriteString(fileHeader("The folders the instance's services keep, each its user's alone"))
+	out.WriteString(fileHeader("The folders the instance's services keep, each its user's alone, and its secrets'"))
 	for _, each := range where.folders() {
-		out.WriteString("d " + each.path + " 0700 " + each.user + " " + each.user + " -\n")
+		out.WriteString("d " + each.path + " " + each.mode + " " + each.user + " " + each.user + " -\n")
 		if each.path == where.banFolder() {
 			out.WriteString("f " + where.bans() + " 0600 " + each.user + " " + each.user + " -\n")
 		}
