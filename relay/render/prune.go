@@ -10,7 +10,7 @@ import (
 )
 
 // pruneTemplate is the service that runs the relay's prunes: strfry deletes, on its own database, the events of each
-// prune's kinds older than its age, one prune after another, as the relay's user, slowly and off the network.
+// prune's kinds older than its age, one prune after another, slowly and off the network.
 const pruneTemplate = `# The relay's prunes of the instance {{.Instance}}, rendered from the instance.
 # Render it again rather than edit it: the next render replaces it.
 
@@ -20,34 +20,16 @@ After={{.After}}
 
 [Service]
 Type=oneshot
-User={{.User}}
-Group={{.User}}
+User={{.Sandbox.User}}
+Group={{.Sandbox.User}}
 {{- range .Prunes}}
 ExecStart={{.}}
 {{- end}}
 Nice=10
 IOSchedulingClass=idle
 UMask=0077
-ReadWritePaths={{.Writes}}
-NoNewPrivileges=yes
-CapabilityBoundingSet=
-ProtectSystem=strict
-ProtectHome=yes
-PrivateTmp=yes
-PrivateDevices=yes
 PrivateNetwork=yes
-ProtectKernelTunables=yes
-ProtectKernelModules=yes
-ProtectKernelLogs=yes
-ProtectControlGroups=yes
-ProtectClock=yes
-ProtectHostname=yes
-RestrictNamespaces=yes
-RestrictRealtime=yes
-RestrictSUIDSGID=yes
-LockPersonality=yes
-SystemCallArchitectures=native
-`
+` + sandboxSettings
 
 // pruneTimerTemplate is the timer that starts the relay's prunes each hour, at a moment of its own within five minutes
 // of it, and on start when the host was off when one was due.
@@ -68,8 +50,9 @@ WantedBy=timers.target
 
 // pruneValues are the values pruneTemplate and pruneTimerTemplate take.
 type pruneValues struct {
-	Instance, After, User, Writes string
-	Prunes                        []string
+	Instance, After string
+	Sandbox         sandbox
+	Prunes          []string
 }
 
 // prunes renders the service and the timer that run the relay's prunes, or nothing when it prunes nothing.
@@ -77,8 +60,8 @@ func prunes(where layout, relay instance.Module) []File {
 	if len(relay.Retention.Events) == 0 {
 		return nil
 	}
-	values := pruneValues{Instance: where.name, After: where.unit(instance.Relay), User: where.user(instance.Relay),
-		Writes: relay.Data}
+	values := pruneValues{Instance: where.name, After: where.unit(instance.Relay),
+		Sandbox: where.sandboxOf(instance.Relay)}
 	for _, prune := range relay.Retention.Events {
 		values.Prunes = append(values.Prunes, strfryCommand(where)+" delete --age="+
 			strconv.FormatInt(int64(time.Duration(prune.After)/time.Second), 10)+" '--filter="+kindsFilter(prune.Kinds)+"'")

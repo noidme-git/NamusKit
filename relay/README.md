@@ -58,10 +58,22 @@ below. The layout tests check this on every run.
   past their held events' bytes (`MaxHeldBytes`), they refuse an event to hold. A blob namespace (`maxStoredBlobs`),
   the case journal (`MaxCases`, `MaxTraces`) and the evidence store (`MaxObjects`) refuse past theirs.
 - **Private control sockets.** Only `control` listens on a Unix socket: the socket is mode 0600 in a mode 0700
-  folder, and both belong to the program's own user, so a service and the commands that give it orders refuse a
+  folder, and both belong to the one user the service and the commands that give it orders run as, so each refuses a
   socket or a folder another user made, even as root. The layout tests refuse a Unix socket in any other package.
 - **Private.** Nothing logs personal data or an event's contents.
 - **Documented.** A doc comment on every exported name; `gofmt` and `go vet` clean.
+
+## Who runs as whom
+
+`render` gives the units, the users and the folders an instance's services run with on its host. The modules that
+share the relay's files run as one user, the services' user, as the ban list (`banfile`), a ticket's draft (`spool`)
+and a control socket (`control`) are each their owner's alone. A module that shares none of them, as the gate and the
+push relay today, runs as a user of its own.
+
+What keeps the services of one user apart is each unit's sandbox. A service can't see a folder it doesn't open, so the
+relay's, which reads what strangers send, sees none of the moderation worker's cases, evidence or keys; and none can
+trace another or read its memory. The package's documentation says what each may open and what the walls leave, and
+gives the paths each command's configuration must name.
 
 ## Tests
 

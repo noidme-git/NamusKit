@@ -107,11 +107,11 @@ type strfryValues struct {
 	FiltersPerRequest, MaxLimit, Subscriptions         int
 }
 
-// strfryConf renders strfry.conf for the relay module relay of an instance running modules, with the caps on a read
-// and the bounds on an event the render worked out.
-func strfryConf(where layout, relay instance.Module, running modules, caps readCaps, events eventLimits) File {
+// strfryConf renders strfry.conf for relay, the instance's relay module, with the caps on a read and the bounds on an
+// event the render worked out.
+func strfryConf(where layout, relay instance.Module, caps readCaps, events eventLimits) File {
 	values := strfryValues{
-		Bind: configString(instance.Loopback(relay.Port).Addr().String()), Database: configString(database(relay) + "/"),
+		Bind: configString(instance.Loopback(relay.Port).Addr().String()), Database: configString(where.database() + "/"),
 		Port:                relay.Port,
 		ClientAddressHeader: configString(relay.ClientAddressHeader), Name: configString(""),
 		Description: configString(""), Contact: configString(""), Plugin: configString(""),
@@ -124,7 +124,7 @@ func strfryConf(where layout, relay instance.Module, running modules, caps readC
 		values.Name, values.Description, values.Contact =
 			configString(text.Name), configString(text.Description), configString(text.Contact)
 	}
-	if running.has(instance.Policy) {
+	if where.running.has(instance.Policy) {
 		values.Plugin = configString(where.policyPlugin())
 	}
 	return File{Path: onHost(where.strfryConf()), Mode: readable, Data: filled(strfryTemplate, values)}
@@ -153,19 +153,22 @@ func configString(s string) string {
 }
 
 // policyPlugin renders the program strfry runs as its write-policy plugin, which runs the instance's write policy,
-// relay-policy, as strfry runs a plugin by its path alone, and as relay's user: with policy's profile, its state
-// folder, relay's ban list and, when policy names one, the catalogue in force. It names no spool of ticket drafts, so
-// a profile whose content rule flags doesn't build (readPolicyProfile).
-func policyPlugin(where layout, policy, relay instance.Module) File {
+// relay-policy, as strfry runs a plugin by its path alone, and in the relay's service: with policy's profile, its
+// state folder, the relay's ban list, when policy names one, the catalogue in force, and, when the instance runs a
+// moderation worker, the spool it takes ticket drafts from.
+func policyPlugin(where layout, policy instance.Module) File {
 	script := "#!/bin/sh\n" +
 		"# The relay's write-policy plugin, rendered from the instance.\n" +
 		"# Render it again rather than edit it: the next render replaces it.\n" +
 		"exec " + shellWord(where.program("relay-policy")) +
 		" --profile " + shellWord(where.inInstanceFolder(policy.Profile)) +
 		" --state " + shellWord(policy.Data) +
-		" --bans " + shellWord(bans(relay))
+		" --bans " + shellWord(where.bans())
 	if policy.Catalogue != "" {
 		script += " --catalogue " + shellWord(where.inInstanceFolder(policy.Catalogue))
+	}
+	if spool := where.drafts(); spool != "" {
+		script += " --drafts " + shellWord(spool)
 	}
 	return File{Path: onHost(where.policyPlugin()), Mode: executable, Data: []byte(script + "\n")}
 }

@@ -44,6 +44,8 @@ func TestRenderRefuses(t *testing.T) {
 		{name: "a search relay with no relay to follow",
 			modules: `{"module":"search","data":"/var/lib/mini/search","port":7779,"profile":"search.json",` +
 				`"clientAddressHeader":"x-client-address"}`, is: render.ErrSearchWithoutRelay},
+		{name: "a moderation worker with no relay to moderate",
+			modules: strings.TrimPrefix(moderationOn, ","), is: render.ErrModerationWithoutRelay},
 		{name: "a data folder with a space, which systemd and tmpfiles.d read as the end of a path",
 			modules: `{"module":"relay","data":"/var/lib/mini/a relay","port":7777}`, is: render.ErrDataFolderNotPlain,
 			names: "$.modules[0].data"},
@@ -86,7 +88,7 @@ func TestRenderRefuses(t *testing.T) {
 		{name: "a catalogue rule, and no catalogue in force", modules: relayWithPolicy,
 			profiles: map[string]string{"policy.json": policyOf(checkedListings)},
 			refusal:  &strict.Error{Path: "$.rules[1].options", Problem: listing.NoCatalogue}, names: "policy.json"},
-		{name: "a flag, as the plugin takes no ticket drafts", modules: relayWithPolicy,
+		{name: "a flag, with no moderation worker to take its ticket drafts", modules: relayWithPolicy,
 			profiles: map[string]string{"policy.json": policyOf(acceptOneAndSeven + `,{"rule":"content","options":` +
 				`{"screen":"@lists/screen.json","fields":[{"kinds":[1],"content":true}],` +
 				`"on":[{"classes":["link"],"action":"flag","clock":"review"}]}}`),

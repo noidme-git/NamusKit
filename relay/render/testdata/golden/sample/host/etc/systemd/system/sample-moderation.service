@@ -9,8 +9,8 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-User=sample-moderation
-Group=sample-moderation
+User=sample-services
+Group=sample-services
 Environment=GOTRACEBACK=none
 ExecStart=/opt/relay/sample/bin/mod-worker -config /opt/relay/sample/moderation.json
 Restart=always
@@ -20,7 +20,22 @@ UMask=0077
 MemorySwapMax=0
 LimitNOFILE=65536
 LimitCORE=0
-ReadWritePaths=/var/lib/sample/moderation
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+ProtectProc=invisible
+ProcSubset=pid
+RemoveIPC=yes
+PrivateIPC=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/lib/sample/moderation /var/lib/sample/relay/db /var/lib/sample/relay/bans /var/lib/sample/relay/drafts /run/sample-moderation
+# What this service doesn't open, it can't see.
+InaccessiblePaths=/var/lib/sample/blob
+InaccessiblePaths=/var/lib/sample/gate
+InaccessiblePaths=/var/lib/sample/policy
+InaccessiblePaths=/var/lib/sample/push
+InaccessiblePaths=/var/lib/sample/search
+# Its user namespace is its own: no other service of the instance's, even as this user, can trace it or read its memory.
+PrivateUsers=yes
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict
@@ -33,19 +48,13 @@ ProtectKernelLogs=yes
 ProtectControlGroups=yes
 ProtectClock=yes
 ProtectHostname=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 RestrictNamespaces=yes
 RestrictRealtime=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
 SystemCallArchitectures=native
-MemoryDenyWriteExecute=yes
-SystemCallFilter=@system-service
+SystemCallFilter=~@debug process_vm_readv process_vm_writev
 SystemCallErrorNumber=EPERM
-ProtectProc=invisible
-ProcSubset=pid
-RemoveIPC=yes
-PrivateIPC=yes
 
 [Install]
 WantedBy=multi-user.target
