@@ -33,7 +33,8 @@ type controlConfig struct {
 	// Socket is the socket's absolute path, such as "/run/mod-worker/staff.sock".
 	Socket string `json:"socket"`
 	// Members are the members of staff the channel serves: each by their identity, as their bridge's -staff names
-	// them, mapped to the npub of the key that signs their requests, which their own machine holds.
+	// them, mapped to the npub of the key that signs their requests, which their own machine holds and no other
+	// member has: two members with one key could each sign as the other, and the records would name either.
 	//
 	// Bound: fixed, the configuration's, read as the worker starts.
 	Members map[string]string `json:"members"`
@@ -45,6 +46,7 @@ const (
 	notAMember        strict.Problem = "not a member of staff: an identity of ASCII letters, digits, and - _ . or :"
 	noMembers         strict.Problem = "no members: name each member of staff, mapped to the npub of their key"
 	notAnNPub         strict.Problem = "not an npub: a member's key is the npub of the key that signs their requests"
+	sharedKey         strict.Problem = "one key for two members, who could each sign as the other: give each their own"
 	notListed         strict.Problem = "not a member the staff channel lists: the configuration gives no key for them"
 )
 
@@ -56,17 +58,26 @@ func (c controlConfig) check(path string, refusals *strict.Collector) {
 	if len(c.Members) == 0 {
 		refusals.Refuse(path+".members", noMembers)
 	}
-	isEachMember, isEachNPub := true, true
+	isEachMember, isEachNPub, isEachTheirOwn := true, true, true
+	given := make(map[string]bool, len(c.Members)) // the members' keys, decoded: one key's npub may be in either case
 	for identity, npub := range c.Members {
 		isEachMember = isEachMember && isMember(identity)
-		_, err := seal.DecodeNPub(npub)
-		isEachNPub = isEachNPub && err == nil
+		key, err := seal.DecodeNPub(npub)
+		if err != nil {
+			isEachNPub = false
+			continue
+		}
+		isEachTheirOwn = isEachTheirOwn && !given[key]
+		given[key] = true
 	}
 	if !isEachMember {
 		refusals.Refuse(path+".members", notAMember)
 	}
 	if !isEachNPub {
 		refusals.Refuse(path+".members", notAnNPub)
+	}
+	if !isEachTheirOwn {
+		refusals.Refuse(path+".members", sharedKey)
 	}
 }
 

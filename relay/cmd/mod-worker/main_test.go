@@ -39,7 +39,8 @@ func TestTheCommandTakesOneConfiguration(t *testing.T) {
 // profile with no catalogue, a time zone that isn't one, alerts that name no webhook or no rota, so no clock is
 // missed with no one told, a relay with no way to read its stored events, a staff channel's socket on a relative
 // path, which its bridge wouldn't find, and a staff channel that lists no member, a member by an identity the case
-// journal's rule doesn't take, or a member's key that isn't an npub, each refused without naming the member.
+// journal's rule doesn't take, a member's key that isn't an npub, or one key for two members, who could each sign as
+// the other, each refused without naming the member.
 func TestTheSettingIsReadStrictly(t *testing.T) {
 	npub := npubOf(t, staffSeed)
 	tests := []struct {
@@ -73,6 +74,10 @@ func TestTheSettingIsReadStrictly(t *testing.T) {
 			"$.control.members", notAMember},
 		{"a member's key that isn't an npub", controlWith(`"/run/mw/s.sock"`, `{"7f3a": "npub1x"}`),
 			"$.control.members", notAnNPub},
+		{"two members with one key", controlWith(`"/run/mw/s.sock"`, `{"7f3a": "`+npub+`", "9b2c": "`+npub+`"}`),
+			"$.control.members", sharedKey},
+		{"two members with one key, written in another case", controlWith(`"/run/mw/s.sock"`,
+			`{"7f3a": "`+npub+`", "9b2c": "`+strings.ToUpper(npub)+`"}`), "$.control.members", sharedKey},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
