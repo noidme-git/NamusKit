@@ -24,6 +24,8 @@ func TestClientAddressHeaderIsRead(t *testing.T) {
 
 func TestClientAddressHeaderIsChecked(t *testing.T) {
 	const relay = `{"module":"relay","data":"/var/lib/sample/relay","port":7777,"clientAddressHeader":`
+	const search = `{"module":"search","data":"/var/lib/sample/search","port":7779,"profile":"search.json",` +
+		`"clientAddressHeader":`
 	refused := func(problem strict.Problem) strict.Errors {
 		return strict.Errors{{Path: "$.modules[0].clientAddressHeader", Problem: problem}}
 	}
@@ -41,8 +43,14 @@ func TestClientAddressHeaderIsChecked(t *testing.T) {
 		{"a caret, which the relay reads as a tilde", relay + `"x-client^address"}`, refused(instance.BadHeaderName)},
 		{"an underscore, which the relay reads as DEL", relay + `"x_client_address"}`,
 			refused(instance.BadHeaderName)},
-		{"on a module other than the relay", `{"module":"gate","data":"/var/lib/sample/gate","port":7778,` +
-			`"profile":"gate.json","clientAddressHeader":"x-client-address"}`, refused(instance.NotTaken)},
+		{"on a module other than the relay and the search relay", `{"module":"gate","data":"/var/lib/sample/gate",` +
+			`"port":7778,"profile":"gate.json","clientAddressHeader":"x-client-address"}`, refused(instance.NotTaken)},
+		// The search relay budgets each client's reads by its address, so it runs only with the header its front
+		// gives it in: an instance that names none is refused, rather than run with every client as one.
+		{"on the search relay", search + `"x-client-address"}`, nil},
+		{"none on the search relay", search + `""}`, refused(instance.Missing)},
+		{"a search relay's that the relay can't match", search + `"x_client_address"}`,
+			refused(instance.BadHeaderName)},
 		{"an upper-case letter, which no header's name the relay reads holds", relay + `"X-Client-Address"}`,
 			refused(instance.BadHeaderName)},
 		{"a space", relay + `"x-client address"}`, refused(instance.BadHeaderName)},

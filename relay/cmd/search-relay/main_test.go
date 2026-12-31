@@ -75,7 +75,7 @@ func fakeScan(path, filter string) int {
 // searchModule is the tests' instance's search relay: the test profile, in profiles/, on port 7779 at /search, with
 // the instance's account of it, as the tests' opener gives it.
 const searchModule = `{"module":"search","data":"/var/lib/sample/search","profile":"profiles/search.json",
- "port":7779,"route":{"hostname":"relay.example.org","path":"/search"},
+ "port":7779,"route":{"hostname":"relay.example.org","path":"/search"},"clientAddressHeader":"x-client-address",
  "nip11":{"name":"Search","description":"Finds listings.","contact":"mailto:operator@example.org"}}`
 
 // relayModule is the tests' instance's relay, on port on loopback.

@@ -1,6 +1,7 @@
 package instance
 
 import (
+	"net/netip"
 	"slices"
 	"strings"
 
@@ -60,6 +61,8 @@ type shape struct {
 	pins       bool // it runs software built elsewhere, which the instance may pin to one release
 	logs       bool // it may keep a connection log
 	keepsCases bool // it keeps case material and evidence, which are personal data
+	counts     bool // it counts what each client does by the address its front gives (clientAddressHeader)
+	needsFront bool // it runs only with that header named: it budgets each client by its address
 }
 
 // shape is what the module takes. One relay per app is the recommended deployment, so a module serves the
@@ -67,11 +70,11 @@ type shape struct {
 func (k ModuleKind) shape() shape {
 	switch k {
 	case Relay:
-		return shape{listens: true, publishes: true, prunes: true, pins: true}
+		return shape{listens: true, publishes: true, prunes: true, pins: true, counts: true}
 	case Gate:
 		return shape{listens: true, profiled: true, logs: true}
 	case Search:
-		return shape{listens: true, profiled: true, publishes: true}
+		return shape{listens: true, profiled: true, publishes: true, counts: true, needsFront: true}
 	case Policy:
 		return shape{profiled: true}
 	case Moderation:
@@ -82,6 +85,12 @@ func (k ModuleKind) shape() shape {
 		return shape{listens: true, shared: true}
 	}
 	return shape{}
+}
+
+// Loopback is where a module that listens takes its port on the host: the host's IPv6 loopback, which nothing but the
+// host reaches. The modules reach each other there, and the instance's tunnel reaches those it routes to there.
+func Loopback(port int) netip.AddrPort {
+	return netip.AddrPortFrom(netip.IPv6Loopback(), uint16(port))
 }
 
 // Module is one module an instance runs.
@@ -98,8 +107,8 @@ type Module struct {
 	// Apps lists the apps a shared module, the blob server or the push relay, serves: one or more, each with its
 	// namespace's profile.
 	Apps []App `json:"apps"`
-	// Port is the port on the host's loopback a module that listens takes: the relay, the gate, the search relay,
-	// the blob server and the push relay.
+	// Port is the port a module that listens takes on the host's loopback (Loopback): the relay, the gate, the search
+	// relay, the blob server and the push relay.
 	Port int `json:"port"`
 	// Route is where the instance's tunnel sends requests to a module that listens, or nil when nothing outside
 	// the host reaches it.
@@ -116,12 +125,13 @@ type Module struct {
 	Retention Retention `json:"retention"`
 	// Resources are the most of its host the module's service may take, or nil to leave it unbounded.
 	Resources *Resources `json:"resources"`
-	// ClientAddressHeader names the header in which the relay's front, the gate or the tunnel that brings each client
-	// to it on the host, gives the client's address; or is empty when its front gives none, and the relay then sees
-	// every client at the host's own address. It's an HTTP field's name in lower case, with no "^" or "_", which the
-	// relay can't match, and only the relay takes it.
-	// Name only a header the front sets on every request, in place of any a client sent: one it passes on as a client
-	// wrote it lets each client choose the address the relay counts its writes by.
+	// ClientAddressHeader names the header in which the module's front, the gate or the tunnel that brings each client
+	// to it on the host, gives the client's address. It's an HTTP field's name in lower case, with no "^" or "_",
+	// which the relay can't match. The relay and the search relay take it. The relay may leave it empty, when its
+	// front gives none, and then sees every client at the host's own address; the search relay, which budgets each
+	// client's reads by its address, needs it, so it never serves every client as one. Name only a header the front
+	// sets on every request, in place of any a client sent: one it passes on as a client wrote it lets each client
+	// choose the address it's counted by.
 	ClientAddressHeader string `json:"clientAddressHeader"`
 }
 

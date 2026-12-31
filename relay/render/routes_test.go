@@ -33,7 +33,8 @@ func TestRoutesByHostnameThenTheLongestPath(t *testing.T) {
 			`{"module":"relay","data":"/var/lib/mini/relay","port":7777,`+
 				`"route":{"hostname":"relay.example.org","path":"/"}},`+
 				`{"module":"search","data":"/var/lib/mini/search","port":7779,"profile":"search.json",`+
-				`"route":{"hostname":"relay.example.org","path":"/search"}},`+
+				`"route":{"hostname":"relay.example.org","path":"/search"},`+
+				`"clientAddressHeader":"x-client-address"},`+
 				`{"module":"push","data":"/var/lib/mini/push","port":7781,`+
 				`"apps":[{"name":"chat","profile":"push.json"}],`+
 				`"route":{"hostname":"relay.example.org","path":"/push/v1"}},`+

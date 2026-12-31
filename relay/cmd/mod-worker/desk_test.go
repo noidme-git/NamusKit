@@ -46,7 +46,8 @@ func withBlobs() edit {
 // withSearch runs the search relay beside the worker, which a takedown evicts what it removes from.
 func withSearch() edit {
 	return edit{"instance.json", []string{`"modules": [`,
-		`"modules": [{"module": "search", "data": "/srv/relay/search", "profile": "search.json", "port": 7780}, `}}
+		`"modules": [{"module": "search", "data": "/srv/relay/search", "profile": "search.json", "port": 7780, ` +
+			`"clientAddressHeader": "x-client-address"}, `}}
 }
 
 // fakePlans stands in for the worker's executor as the desk uses it: it records each plan it's given to run, gives

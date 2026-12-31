@@ -143,7 +143,7 @@ func writeFiles(t *testing.T, canaries string) files {
    "route":`+route("relay.example.org", "/")+`},
   {"module":"policy","data":"/var/lib/sample/policy","profile":"profiles/policy.json"},
   {"module":"search","data":"/var/lib/sample/search","profile":"profiles/search.json","port":7779,
-   "route":`+route("relay.example.org", "/search")+`},
+   "route":`+route("relay.example.org", "/search")+`,"clientAddressHeader":"x-client-address"},
   {"module":"blob","data":"/var/lib/sample/blob","port":7780,"route":`+route("blobs.example.org", "/")+`,
    "apps":`+apps+`},
   {"module":"push","data":"/var/lib/sample/push","port":7781,"route":`+route("relay.example.org", "/push/v1")+`,

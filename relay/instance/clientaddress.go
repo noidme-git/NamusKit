@@ -17,16 +17,17 @@ const BadHeaderName strict.Problem = "not a header's name: lower-case letters, d
 // "~" and "_" as DEL, so a name holding either never matches the header its front sends.
 const fieldNameMarks = "!#$%&'*+-.`|~"
 
-// checkClientAddressHeader checks the header a module names for its clients' addresses: only the relay takes one,
-// and it's an HTTP field's name (RFC 9110, section 5.1) in lower case, the only case the relay reads a header's name
-// in, that the relay can match.
+// checkClientAddressHeader checks the header a module names for its clients' addresses: only the relay and the
+// search relay take one, and the search relay needs it; and it's an HTTP field's name (RFC 9110, section 5.1) in
+// lower case, the only case the relay reads a header's name in, that the relay can match.
 func (m Module) checkClientAddressHeader(c *checker, at string) {
-	if m.ClientAddressHeader == "" {
-		return
-	}
+	takes := m.Module.shape()
 	at += ".clientAddressHeader"
 	switch {
-	case m.Module != Relay:
+	case m.ClientAddressHeader == "" && takes.needsFront:
+		c.refuse(at, Missing)
+	case m.ClientAddressHeader == "":
+	case !takes.counts:
 		c.refuse(at, NotTaken)
 	case !isLowerCaseFieldName(m.ClientAddressHeader):
 		c.refuse(at, BadHeaderName)

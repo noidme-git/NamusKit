@@ -146,7 +146,8 @@ func TestModuleRefusals(t *testing.T) {
 		{"a route on a module that doesn't listen", `{"module":"policy","data":"/var/lib/policy","profile":"policy.json",
 			"route":{"hostname":"relay.example.org","path":"/"}}`,
 			strict.Errors{{Path: "$.modules[0].route", Problem: instance.NotTaken}}},
-		{"NIP-11 on the search relay", `{"module":"search","data":"/var/lib/search","profile":"search.json","port":7781,"nip11":{"name":"Search"}}`, nil},
+		{"NIP-11 on the search relay", `{"module":"search","data":"/var/lib/search","profile":"search.json","port":7781,` +
+			`"clientAddressHeader":"x-client-address","nip11":{"name":"Search"}}`, nil},
 		{"NIP-11 on a module that isn't a relay", `{"module":"gate","data":"/var/lib/gate","profile":"gate.json","port":7778,"nip11":{"name":"Gate"}}`,
 			strict.Errors{{Path: "$.modules[0].nip11", Problem: instance.NotTaken}}},
 		{"a shared module beside an app's", push + `,{"module":"policy","data":"/var/lib/policy","profile":"policy.json"}`, nil},
@@ -234,5 +235,13 @@ func TestTheRelaysSoftwarePin(t *testing.T) {
 				t.Fatalf("pinned to %+v", got.Modules[0].Software)
 			}
 		})
+	}
+}
+
+// Loopback is where a module that listens takes its port: the host's IPv6 loopback, which nothing but the host
+// reaches, where the modules and the instance's tunnel reach it.
+func TestAModuleListensOnTheHostsIPv6Loopback(t *testing.T) {
+	if got := instance.Loopback(7779); !got.Addr().IsLoopback() || !got.Addr().Is6() || got.String() != "[::1]:7779" {
+		t.Errorf("Loopback(7779) = %v, want [::1]:7779", got)
 	}
 }

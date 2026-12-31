@@ -43,7 +43,8 @@
       "data": "/var/lib/sample/search",
       "profile": "profiles/search.json",
       "port": 7779,
-      "route": { "hostname": "relay.example.org", "path": "/search" }
+      "route": { "hostname": "relay.example.org", "path": "/search" },
+      "clientAddressHeader": "x-client-address"
     },
     {
       "module": "blob",
