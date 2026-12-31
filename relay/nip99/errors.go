@@ -20,7 +20,7 @@ type Problem string
 const (
 	// NotAddressable is an event of a kind that isn't addressable, so it has no listing's address.
 	NotAddressable Problem = "not an addressable kind"
-	// Repeated is a field NIP-99 gives once, given more than once.
+	// Repeated is a field NIP-99, or the kits for price_max, gives once, given more than once.
 	Repeated Problem = "given more than once"
 	// Empty is a topic, a namespace or a label with an empty value, or a label with an empty mark.
 	Empty Problem = "an empty value"
@@ -28,6 +28,8 @@ const (
 	NotADate Problem = "not a date in seconds"
 	// NotAPrice is a price that isn't an amount, a currency and perhaps a frequency.
 	NotAPrice Problem = "not an amount, a currency and perhaps a frequency"
+	// NotAnAmount is a price_max that isn't one amount (ParseAmount).
+	NotAnAmount Problem = "not an amount"
 	// NotAWord is a status that isn't a word in lowercase.
 	NotAWord Problem = "not a word in lowercase"
 	// NotACell is a g that isn't a geohash cell.

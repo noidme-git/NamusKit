@@ -4,9 +4,10 @@
 // listing says and on which listings are malformed.
 //
 // Read gives every field NIP-99 names (title, summary, published_at, location, price, status), the topics (t), the
-// geohash cells (g), the labels (NIP-32's L and l) and the photos (image, and NIP-92's imeta), and the event's
-// content as the description. It checks each field's shape, and nothing a relay's operator chooses: which kinds,
-// currencies, cells or photo hosts a relay takes is its policy's to say.
+// geohash cells (g), the labels (NIP-32's L and l) and the photos (image, and NIP-92's imeta), the event's content as
+// the description, and two tags the kits write beside NIP-99's: a price's upper amount (price_max) and the values of
+// its attributes (spec). It checks each field's shape, and nothing a relay's operator chooses: which kinds,
+// currencies, cells, photo hosts or attributes a relay takes is its policy's to say.
 //
 // Pure value code: it keeps no state, does no I/O and logs nothing, and its errors name fields, never what they hold.
 //
@@ -55,6 +56,9 @@ type Listing struct {
 	// the other addresses it gives, in the event's order: a photo given by both comes twice. image and imeta are two
 	// fields: when one is malformed, only its photos are left out.
 	Images []Image
+	// Specs are the values the spec tags give the listing's attributes, in the event's order: a choice of several
+	// options gives one spec for each.
+	Specs []Spec
 }
 
 // Price is a listing's price: an amount, its currency, and how often it's due when it recurs.
@@ -65,6 +69,10 @@ type Price struct {
 	Currency string
 	// Frequency is how often the amount is due, such as "month"; empty for a price paid once.
 	Frequency string
+	// UpTo is the price's upper amount, for a price that's a range, from Amount up to UpTo, as its price_max tag
+	// gives it; the zero Amount when it's none. The kits write it beside NIP-99's price, and it's read only beside a
+	// price.
+	UpTo Amount
 }
 
 // IsZero reports whether p is the zero Price, which no listing gives: a price read always has a currency.
@@ -82,6 +90,15 @@ type Label struct {
 
 // unmarkedNamespace is the namespace of a label with no mark (NIP-32).
 const unmarkedNamespace = "ugc"
+
+// Spec is one spec tag: an attribute's name, and its value, as ["spec", name, value…] gives it. The kits write a
+// value in its attribute's own form: a number, a day, an amount and its currency, an option, or true and false.
+type Spec struct {
+	// Name is the attribute's name, such as "frame".
+	Name string
+	// Values are its value's parts, one or more: "50" and "XYZ" for an amount.
+	Values []string
+}
 
 // Image is one photo's address, and the tag that gave it.
 type Image struct {
@@ -107,11 +124,12 @@ const longestWord = 32
 // names each such field once, with the first problem found in it, in the order the event first gives them:
 //
 //   - kind: not an addressable kind (NotAddressable);
-//   - d, title, summary, published_at, location, price and status: given more than once (Repeated);
+//   - d, title, summary, published_at, location, price, price_max and status: given more than once (Repeated);
 //   - published_at: not a date in seconds, in decimal, with no sign and no leading zero, up to 2^53 − 1
 //     (NotADate);
 //   - price: not an amount (ParseAmount), a currency (ValidCurrency), and perhaps a frequency (ValidFrequency)
 //     (NotAPrice);
+//   - price_max: not an amount (NotAnAmount);
 //   - status: not a status (ValidStatus), a word of 1 to 32 lowercase ASCII letters, digits and hyphens (NotAWord);
 //   - t, L and l: an empty value, or an l's empty mark (Empty);
 //   - g: not a geohash cell (NotACell);
@@ -120,7 +138,8 @@ const longestWord = 32
 //     image and fallback fields each such a URL (NotMediaInfo).
 //
 // A tag with only its name gives nothing, as relays read tags; values after those NIP-99 names are left unread, but
-// for a price's, which has at most three.
+// for a price's, which has at most three. As the kits read them, a price_max gives nothing beside no price, and is
+// left out with a malformed one; and a spec with no attribute's name or no value gives nothing.
 func Read(event nostr.Event) (Listing, error) {
 	r := reader{listing: Listing{Description: event.Content}}
 	if event.Kind.Class() == nostr.Addressable {
@@ -142,6 +161,7 @@ func Read(event nostr.Event) (Listing, error) {
 type reader struct {
 	listing Listing
 	seen    map[string]bool // the single fields a tag has given
+	upTo    Amount          // price_max's amount, which joins the price once every tag is read
 	faults  Errors
 }
 
@@ -163,6 +183,14 @@ func (r *reader) read(name, value string, rest []string) {
 	case "price":
 		if r.once(name) {
 			r.price(value, rest)
+		}
+	case "price_max":
+		if r.once(name) {
+			r.upperAmount(value)
+		}
+	case "spec":
+		if value != "" && len(rest) > 0 {
+			r.listing.Specs = append(r.listing.Specs, Spec{Name: value, Values: slices.Clone(rest)})
 		}
 	case "status":
 		if !r.once(name) {
@@ -247,6 +275,16 @@ func (r *reader) price(amountText string, rest []string) {
 	}
 }
 
+// upperAmount reads price_max's value.
+func (r *reader) upperAmount(value string) {
+	amount, err := ParseAmount(value)
+	if err != nil {
+		r.fault("price_max", NotAnAmount)
+		return
+	}
+	r.upTo = amount
+}
+
 // label reads an l tag: its value, and its mark in rest when it has one.
 func (r *reader) label(value string, rest []string) {
 	namespace := unmarkedNamespace
@@ -306,6 +344,9 @@ func (r *reader) fault(field string, problem Problem) {
 
 // result is the listing, with every field that had a fault left out, and the faults; no error when there are none.
 func (r *reader) result() (Listing, error) {
+	if _, bad := r.faults.Of("price_max"); !bad && !r.listing.Price.IsZero() {
+		r.listing.Price.UpTo = r.upTo
+	}
 	if len(r.faults) == 0 {
 		return r.listing, nil
 	}

@@ -38,11 +38,11 @@ type kitListing struct {
 	Expiration json.RawMessage `json:"expiration"`
 }
 
-// kitPrice is a listing's price as the kit reads it. Read gives NIP-99's amount, currency and frequency; it reads no
-// upper amount and no word on offers, which no relay part reads either.
+// kitPrice is a listing's price as the kit reads it. Read gives NIP-99's amount, currency and frequency, and the
+// upper amount the kits write as price_max; it reads no word on offers, which no relay part reads.
 type kitPrice struct {
 	Amount     string          `json:"amount"`
-	UpTo       json.RawMessage `json:"upTo"`
+	UpTo       string          `json:"upTo"`
 	Currency   string          `json:"currency"`
 	Period     string          `json:"period"`
 	Negotiable json.RawMessage `json:"negotiable"`
@@ -95,9 +95,9 @@ func checkKitListing(t *testing.T, event nostr.Event, want kitListing) {
 	case want.Price == nil && !l.Price.IsZero():
 		t.Errorf("Price = %+v, want none", l.Price)
 	case want.Price != nil && (l.Price.Amount.String() != want.Price.Amount || l.Price.Currency != want.Price.Currency ||
-		l.Price.Frequency != want.Price.Period):
-		t.Errorf("Price = %s %s %q, want %s %s %q", l.Price.Amount, l.Price.Currency, l.Price.Frequency,
-			want.Price.Amount, want.Price.Currency, want.Price.Period)
+		l.Price.Frequency != want.Price.Period || l.Price.UpTo.String() != want.Price.UpTo):
+		t.Errorf("Price = %s up to %q %s %q, want %s up to %q %s %q", l.Price.Amount, l.Price.UpTo, l.Price.Currency,
+			l.Price.Frequency, want.Price.Amount, want.Price.UpTo, want.Price.Currency, want.Price.Period)
 	}
 	// The kit files a listing in its chain coarsest first, and writes its g tags in that order.
 	if !slices.Equal(l.Cells, want.Cells) {
