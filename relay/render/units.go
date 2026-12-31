@@ -1,6 +1,7 @@
 package render
 
 import (
+	"encoding/json"
 	"slices"
 	"strconv"
 	"strings"
@@ -199,16 +200,20 @@ func units(where layout, in instance.Instance, events eventLimits) []File {
 
 // searchCommand is the command line search's unit runs search-relay with, as its flags take it: the instance file;
 // its control socket, in its runtime folder; the relay's ban list; the relay's longest message, as strfry.conf
-// sets it; -socket-only, as the unit hides the relay's database, so the search relay reads the relay over its socket,
-// where a second dated with more events than a read gives is read short; and the header the search module's front gives
+// sets it; the relay's scan, strfry's of its database, which gives a second's events whole, however many an author
+// dates into it, where a read over the relay's socket stops at its cap; and the header the search module's front gives
 // each client's address in, which the instance requires of it.
 func searchCommand(where layout, search instance.Module, events eventLimits) string {
+	scan, err := json.Marshal([]string{where.program("strfry"), "--config=" + where.strfryConf(), "scan"})
+	if err != nil {
+		panic("render: a list of strings fails to encode: " + err.Error()) // one always encodes
+	}
 	return strings.Join([]string{where.program("search-relay"),
 		"-instance", execWord(where.instanceFile()),
 		"-control", execWord(where.controlSocket(instance.Search)),
 		"-bans", execWord(where.bans()),
 		"-relay-max-message", strconv.FormatInt(events.messageBytes, 10),
-		"-socket-only",
+		"-scan", execWord(string(scan)),
 		"-client-address-header", execWord(search.ClientAddressHeader)}, " ")
 }
 

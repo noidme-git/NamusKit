@@ -12,7 +12,7 @@ Type=simple
 User=sample-services
 Group=sample-services
 Environment=GOTRACEBACK=none
-ExecStart=/opt/relay/sample/bin/search-relay -instance /etc/relay/sample/sample.json -control /run/sample-search/control.sock -bans /var/lib/sample/relay/bans/bans.jsonl -relay-max-message 131072 -socket-only -client-address-header x-client-address
+ExecStart=/opt/relay/sample/bin/search-relay -instance /etc/relay/sample/sample.json -control /run/sample-search/control.sock -bans /var/lib/sample/relay/bans/bans.jsonl -relay-max-message 131072 -scan "[\"/opt/relay/sample/bin/strfry\",\"--config=/opt/relay/sample/strfry.conf\",\"scan\"]" -client-address-header x-client-address
 Restart=always
 RestartSec=3
 TimeoutStopSec=20
@@ -27,22 +27,19 @@ ProcSubset=pid
 RemoveIPC=yes
 PrivateIPC=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
-ReadWritePaths=/var/lib/sample/search /run/sample-search
+ReadWritePaths=/var/lib/sample/search /var/lib/sample/relay/db /run/sample-search
 # What this service doesn't open, it can't see.
 InaccessiblePaths=/var/lib/sample/blob
 InaccessiblePaths=/var/lib/sample/gate
 InaccessiblePaths=/var/lib/sample/moderation
 InaccessiblePaths=/var/lib/sample/policy
 InaccessiblePaths=/var/lib/sample/push
-InaccessiblePaths=/var/lib/sample/relay/db
 InaccessiblePaths=/var/lib/sample/relay/drafts
 InaccessiblePaths=/run/sample-blob
 InaccessiblePaths=/run/sample-moderation
 InaccessiblePaths=/etc/relay/secrets
 # Its user namespace is its own: no other service of the instance's, even as this user, can trace it or read its memory.
 PrivateUsers=yes
-# Its process IDs are its own: it can't name another service's process, to signal it.
-PrivatePIDs=yes
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict

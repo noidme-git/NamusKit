@@ -42,10 +42,10 @@
 // <name>-<module>.service, which runs the module's program within the resources the instance gives it, and hardened as
 // a service that only listens on its port and talks to the network. The relay's unit runs strfry. The search relay's
 // runs search-relay with the flags it takes: the instance file; its control socket, /run/<name>-search/control.sock;
-// the relay's ban list; the relay's longest message, as strfry.conf sets it; -socket-only, as the unit hides the
-// relay's database from it, so the search relay reads the relay over its socket, where a second dated with more events
-// than a read gives is read short; and the header the search module's front gives each client's address in, which the
-// instance requires of a search module. Each other unit runs one of these packages' commands with -config and its
+// the relay's ban list; the relay's longest message, as strfry.conf sets it; the relay's scan, strfry's of its
+// database, which gives a second's events whole, however many an author dates into it, where a read over the relay's
+// socket stops at its cap; and the header the search module's front gives each client's address in, which the instance
+// requires of a search module. Each other unit runs one of these packages' commands with -config and its
 // configuration, /opt/relay/<name>/<module>.json, in the command's own format, which the render doesn't write yet.
 //
 // When the relay prunes kinds of event, it renders <name>-prune.service, which has strfry delete, off the network, the
@@ -112,6 +112,9 @@
 //     the relay's service, which runs it;
 //   - the relay's database, in the db folder of the relay's data folder: strfry writes it, as the relay and as its
 //     prune, and as the moderation worker's store, which its configuration names, to delete events and put them back;
+//     and the search relay, the blob server and the moderation worker read the relay's stored events through its scan,
+//     which writes there too, as strfry opens its database to write whichever of its commands it runs, and marks each
+//     reader in the database's lock file;
 //   - the relay's ban list, bans.jsonl, in the bans folder beside the database, which holds nothing else: the
 //     moderation worker appends to it, under a lock it makes beside it, and the write policy, the search relay and the
 //     blob server read it;
@@ -142,10 +145,10 @@
 //
 //   - It may write only the folders it writes in (ReadWritePaths=), and can't see one it doesn't open
 //     (InaccessiblePaths=): so the relay's service sees neither the moderation worker's cases, evidence and keys nor
-//     any socket, and only the relay, its prune and the moderation worker see the relay's database. A unit whose folder
-//     to hide isn't there doesn't start, rather than start without that wall, and tmpfiles.d makes the runtime
-//     folders, rather than each unit (RuntimeDirectory=), so they're there before any service starts and stay when one
-//     stops. Both settings came with systemd 231.
+//     any socket, and the gate and the push relay see nothing the relay keeps. A unit whose folder to hide isn't there
+//     doesn't start, rather than start without that wall, and tmpfiles.d makes the runtime folders, rather than each
+//     unit (RuntimeDirectory=), so they're there before any service starts and stay when one stops. Both settings came
+//     with systemd 231.
 //   - It has a user namespace of its own (PrivateUsers=, systemd 232), so none of the others, though one runs as the
 //     same user, can trace it, read its memory or reach what it sees through /proc. Its unit refuses the calls that
 //     would too (SystemCallFilter=): a command's takes them out of the list of those the command may make, and
@@ -153,30 +156,34 @@
 //   - It has process IDs of its own (PrivatePIDs=, systemd 257), so it can't signal another service, unless it writes
 //     the relay's database or the spool. Those tell the processes that use them apart by process ID, the one by the
 //     byte of its lock file each process locks and the other by its temporary files' names, so each of those services
-//     counts processes as the host does. That leaves the search relay, the gate and the push relay with their own. An
-//     older systemd logs that it doesn't know the setting, and starts the service without it (systemd.unit(5)).
+//     counts processes as the host does: beside a relay, every one that runs as the services' user. That leaves the
+//     gate and the push relay with their own. An older systemd logs that it doesn't know the setting, and starts the
+//     service without it (systemd.unit(5)).
 //
 // systemd 249 has every other setting of the units.
 //
-// What the walls leave is what a user's services may do to each other all the same. One can change or remove what
-// another put in a folder both write in; it can hold the lock the ban list's writer waits for, where it reads the list,
-// as a lock takes no write; and, with the host's process IDs, it can stop another by a signal, after which systemd
-// starts that one again.
+// What the walls leave is what a user's services may do to each other all the same:
+//
+//   - One can change or remove what another put in a folder both write in. The search relay and the blob server write
+//     the relay's database, for their scans, so either of them, once someone has taken it over, could change or delete
+//     the events the relay holds, the blob server even where its configuration names no relay.
+//   - One that reads the ban list can hold the lock the list's writer waits for, as a lock takes no write.
+//   - One can stop another by a signal, as each has the host's process IDs, after which systemd starts that one again.
 //
 // # What the configurations name
 //
-// The configurations the render doesn't write yet name what their units let the commands open, and nothing else:
+// The configurations the render doesn't write yet name what their units let the commands open, and nothing else. Two of
+// them name strfry, which is /opt/relay/<name>/bin/strfry with --config=/opt/relay/<name>/strfry.conf, and the relay's
+// scan, which is the same with scan after them, as the search relay's -scan is:
 //
 //   - blob.json gives each app a store in the module's data folder; as bans, the relay's ban list; as drafts, the
-//     spool; as control, a socket of its own, /run/<name>-blob/<app>.sock; and as relay, when it names one, the relay
-//     by socketOnly, as the unit hides the relay's database from the blob server, so a second dated with more events
-//     than a read gives is read short there too. With no relay in the instance there's no ban list to name, and with
-//     no moderation worker no spool: bans is then a file its operator makes, empty, in the module's data folder, and
-//     drafts a folder in it, where each draft stays;
+//     spool; as control, a socket of its own, /run/<name>-blob/<app>.sock; and as its relay's scan, when it names the
+//     instance's relay, the relay's scan, never socketOnly, which is for a relay that has none (package relaylink).
+//     With no relay in the instance there's no ban list to name, and with no moderation worker no spool: bans is then
+//     a file its operator makes, empty, in the module's data folder, and drafts a folder in it, where each draft stays;
 //   - moderation.json gives as instance the instance file, which names the module's data folder and the files of the
-//     keys its profile names by their secrets; as bans, the relay's ban list; as drafts, the spool; as store,
-//     /opt/relay/<name>/bin/strfry with --config=/opt/relay/<name>/strfry.conf; as its relay's scan, the same with
-//     scan after them; and as control's socket, /run/<name>-moderation/staff.sock;
+//     keys its profile names by their secrets; as bans, the relay's ban list; as drafts, the spool; as store, strfry;
+//     as its relay's scan, the relay's scan; and as control's socket, /run/<name>-moderation/staff.sock;
 //   - gate.json and push.json name nothing another module keeps: only what's in their own module's data folder, and the
 //     push relay's keys, in the secrets' folder.
 //

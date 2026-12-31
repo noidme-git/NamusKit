@@ -16,6 +16,7 @@ type use int
 const (
 	reads   use = iota + 1 // reads what the folder holds
 	keeps                  // keeps its state there, or changes what another keeps
+	scans                  // reads the relay's events through strfry's scan of its database, which writes there too
 	appends                // adds to the ban list, under the lock it makes beside it (package banfile)
 	puts                   // puts the drafts of tickets in the spool (package spool)
 	takes                  // reads the spool's drafts, and removes each it has taken
@@ -26,7 +27,7 @@ const (
 // writes reports whether a module that uses a folder so writes there.
 func (u use) writes() bool {
 	switch u {
-	case keeps, appends, puts, takes, serves:
+	case keeps, scans, appends, puts, takes, serves:
 		return true
 	}
 	return false
@@ -59,10 +60,12 @@ func (f folder) usedBy(modules []instance.ModuleKind) (opens, writes bool) {
 // place in the row.
 func (l layout) shared() []folder {
 	return []folder{
-		// strfry keeps it. The moderation worker runs strfry too, by its configuration's store, to delete events and put
-		// them back. LMDB, which strfry keeps it in, has each process that reads it lock the byte of its lock file its
-		// ID gives.
-		{path: l.database(), uses: uses{instance.Relay: keeps, instance.Moderation: keeps}, byProcessID: true},
+		// strfry keeps it, and opens it to write whichever of its commands it runs. The moderation worker runs strfry
+		// too, by its configuration's store, to delete events and put them back; and it, the search relay and the blob
+		// server read the relay's stored events through strfry's scan. LMDB, which strfry keeps it in, has each process
+		// that reads it lock the byte of its lock file its ID gives.
+		{path: l.database(), uses: uses{instance.Relay: keeps, instance.Search: scans, instance.Blob: scans,
+			instance.Moderation: keeps}, byProcessID: true},
 		{path: l.banFolder(), uses: uses{instance.Policy: reads, instance.Search: reads, instance.Blob: reads,
 			instance.Moderation: appends}},
 		// A spool names each draft's temporary file for the process that writes it.

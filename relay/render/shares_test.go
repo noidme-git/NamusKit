@@ -28,12 +28,16 @@ const secretsFolder = "/etc/relay/secrets"
 // each one's data in the folder data gives for it. They're written out here from the services' commands (relay/cmd) and
 // from strfry, not from the render, so the render's own table is held to them:
 //
-//   - strfry writes the relay's database, as the relay's service and as its prune's;
+//   - strfry writes the relay's database, as the relay's service and as its prune's; and it opens the database to write
+//     whichever of its commands it runs, and marks each reader in the database's lock file, so a service that runs its
+//     scan writes there too;
 //   - relay-policy, the plugin strfry runs, keeps its state, reads the ban list, and puts the drafts of the tickets its
 //     rules open in the spool;
-//   - search-relay keeps its index, reads the ban list, and makes its control socket in its runtime folder;
+//   - search-relay keeps its index, reads the ban list, makes its control socket in its runtime folder, and reads the
+//     events the relay stores through strfry's scan, which -scan names;
 //   - blob-server keeps its blobs, reads the ban list, puts the drafts of the tickets its screen opens in the spool,
-//     and makes each app's control socket in its runtime folder;
+//     makes each app's control socket in its runtime folder, and reads the events that name its blobs, and the keys
+//     that may upload, through strfry's scan, which its configuration names as its relay's;
 //   - mod-worker keeps its cases and their evidence, appends to the ban list, with a lock beside it, removes each
 //     draft from the spool as it takes it, has strfry delete events from the relay's database and import them back, by
 //     the command its configuration names as the store's, and makes its staff's socket in its runtime folder; it's the
@@ -47,8 +51,8 @@ func openings(name string, data map[string]string) map[string][]opening {
 	return map[string][]opening{
 		"relay":  {{database, true}, {data["policy"], true}, {bans, false}, {drafts, true}},
 		"prune":  {{database, true}},
-		"search": {{data["search"], true}, {bans, false}, {sockets("search"), true}},
-		"blob":   {{data["blob"], true}, {bans, false}, {drafts, true}, {sockets("blob"), true}},
+		"search": {{data["search"], true}, {bans, false}, {database, true}, {sockets("search"), true}},
+		"blob":   {{data["blob"], true}, {bans, false}, {drafts, true}, {database, true}, {sockets("blob"), true}},
 		"moderation": {{data["moderation"], true}, {bans, true}, {drafts, true}, {database, true},
 			{sockets("moderation"), true}, {sockets("search"), false}, {sockets("blob"), false}, {secretsFolder, false}},
 		"gate": {{data["gate"], true}},

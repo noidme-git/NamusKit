@@ -27,14 +27,13 @@ ProcSubset=pid
 RemoveIPC=yes
 PrivateIPC=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
-ReadWritePaths=/var/lib/sample/blob /var/lib/sample/relay/drafts /run/sample-blob
+ReadWritePaths=/var/lib/sample/blob /var/lib/sample/relay/db /var/lib/sample/relay/drafts /run/sample-blob
 # What this service doesn't open, it can't see.
 InaccessiblePaths=/var/lib/sample/gate
 InaccessiblePaths=/var/lib/sample/moderation
 InaccessiblePaths=/var/lib/sample/policy
 InaccessiblePaths=/var/lib/sample/push
 InaccessiblePaths=/var/lib/sample/search
-InaccessiblePaths=/var/lib/sample/relay/db
 InaccessiblePaths=/run/sample-search
 InaccessiblePaths=/run/sample-moderation
 InaccessiblePaths=/etc/relay/secrets
