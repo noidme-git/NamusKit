@@ -134,9 +134,14 @@
 // The instance's name must name those users: a lower-case letter, then lower-case letters, digits, "_" and "-", 20 at
 // most.
 //
-// What no unit runs, but calls a socket, runs as the services' user too, with no unit's walls around it: the bridge
-// that carries a member of staff's session to the moderation worker, so SSH must let a member's key run that alone, as
-// its documentation says (cmd/mod-worker); and a monitor that asks a service how it is.
+// What no unit runs, but opens what the services keep, runs as the services' user too, with no unit's walls around it:
+//
+//   - the bridge that carries a member of staff's session to the moderation worker, so SSH must let a member's key run
+//     that alone, as its documentation says (cmd/mod-worker). SSH runs it in the user's login shell, and sysusers.d
+//     gives the user none, so an operator whose staff use the bridge gives the user one;
+//   - relay-backup, which copies the ban list and the case journal, reads the backup's secrets and exports the relay's
+//     database through strfry, and whose restore leaves each file it puts back to the user it runs as;
+//   - a monitor that asks a service how it is, on its control socket.
 //
 // # What keeps them apart
 //

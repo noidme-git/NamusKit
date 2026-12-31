@@ -15,8 +15,8 @@ import (
 const ErrNameNotAUser Error = `render: the instance's name can't name its services' users: a lower-case letter, then ` +
 	`lower-case letters, digits, "_" and "-", 20 at most`
 
-// longestUserName is the longest name systemd takes for a user; the longest a module may have of its own,
-// "-moderation", leaves 20 characters of it for the instance's name, and the services' user takes fewer.
+// longestUserName is the longest name systemd takes for a user. An instance's name of 20 characters, the most it may
+// have, leaves room in it for "-" and any module's name, "moderation" the longest, and for "-services".
 const longestUserName = 31
 
 // checkUserNames refuses an instance whose name can't name its services' users.
