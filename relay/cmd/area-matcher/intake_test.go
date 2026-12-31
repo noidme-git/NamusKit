@@ -180,23 +180,44 @@ func TestTheIntakeTellsOfEachWatchAListingMatches(t *testing.T) {
 
 // followListings runs a follower of the listings, made as the matcher makes it, from live and stored, keeping its
 // resume point in points, for the watches f's store keeps, on f's clock, into f's intake, until the returned stop is
-// called; stop waits for it to return.
+// called; stop waits for it to return. It returns once the follower is live: it has handed on the listings stored,
+// and saved its resume point after them. It fails the test when a read fails first.
 func (f *intakeFixture) followListings(t *testing.T, live, stored follow.Source,
 	points *journal.Journal[follow.ResumePoint]) (stop func()) {
 	t.Helper()
-	follower, err := newFollower(live, stored, []nostr.Kind{30402}, points, f.store, follow.Options{Clock: f.clock})
+	settled := make(chan follow.State, 1) // the first state past the backfill: live, or reconnecting after a failure
+	var once sync.Once
+	o := follow.Options{Clock: f.clock, OnState: func(s follow.State) {
+		if s == follow.Live || s == follow.Reconnecting {
+			once.Do(func() { settled <- s })
+		}
+	}}
+	follower, err := newFollower(live, stored, []nostr.Kind{30402}, points, f.store, o)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- follower.Run(ctx, f.intake.handle) }()
-	return func() {
+	stop = func() {
 		cancel()
 		if err := <-done; !errors.Is(err, context.Canceled) {
 			t.Errorf("the follower ended with %v, want its context's end", err)
 		}
 	}
+	select {
+	case state := <-settled:
+		if state != follow.Live {
+			stop()
+			t.Fatalf("the follower went %v before it was live: a read failed", state)
+		}
+	case err := <-done:
+		t.Fatalf("the follower ended with %v before it was live", err)
+	case <-time.After(10 * time.Second):
+		stop()
+		t.Fatal("the follower wasn't live in 10 seconds")
+	}
+	return stop
 }
 
 // TestTheMatcherFollowsTheRelaysListings: the matcher reads the listings the relay holds, then those that arrive
