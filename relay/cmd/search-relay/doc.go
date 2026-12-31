@@ -71,13 +71,13 @@
 // SIGINT or SIGTERM stops it: it closes each connection as going away, and exits once they've all ended. It exits 0
 // once stopped, 1 for an instance, a profile, a ban list or a control socket it refuses, an index that can't hold
 // every listing its relay holds, or a server or a control socket that fails, and 2 for a command it can't run as
-// given. It writes to standard error that it's serving and that it stopped, each load of its profile and its ban
-// list, with what refused one, each rebuild, with its counts, a read of its relay or a reconcile that failed, and every
-// hour its counts (package counts): the connections it took, the REQs and COUNTs it answered, each refusal by its
-// rule, such as refused.search.cost or refused.budget.reads, the replies it couldn't write and the HTTP server's
-// errors, which it counts and never writes, as they name clients' addresses; what it did with the events its relay
-// gave it; and the evictions and reconciles it ran. Never a client's address, a key, a query, a place or what an event
-// holds.
+// given. It writes to standard error that it's serving and that it stopped, each load of its profile or its ban list
+// that fails, with what refused it (a load that works writes no line, as package reload says), each rebuild, with
+// its counts, a read of its relay or a reconcile that failed, and every hour its counts (package counts): the
+// connections it took, the REQs and COUNTs it answered, each refusal by its rule, such as refused.search.cost or
+// refused.budget.reads, the replies it couldn't write and the HTTP server's errors, which it counts and never
+// writes, as they name clients' addresses; what it did with the events its relay gave it; and the evictions and
+// reconciles it ran. Never a client's address, a key, a query, a place or what an event holds.
 //
 // Level: organism.
 package main
