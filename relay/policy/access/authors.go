@@ -151,7 +151,7 @@ func ReadKeys(o *profile.Options, path string, list config.Ref) (map[string]bool
 	}
 	keys := make(map[string]bool, len(values))
 	for _, value := range values {
-		if !isKey(value) {
+		if !nostr.IsPublicKey(value) {
 			o.Refuse(path, BadKey)
 			return nil, false
 		}
@@ -170,9 +170,4 @@ func listLines(data []byte) []string {
 		}
 	}
 	return values
-}
-
-// isKey reports whether text is a public key as an event names its author: 64 lowercase hex digits.
-func isKey(text string) bool {
-	return len(text) == 64 && strings.Trim(text, "0123456789abcdef") == ""
 }

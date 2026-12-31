@@ -150,7 +150,7 @@ func (w wireOrder) check(refusals *strict.Collector) {
 	switch {
 	case w.Key == nil:
 		refusals.Refuse("$.key", NoValue)
-	case !isKey(*w.Key):
+	case !nostr.IsPublicKey(*w.Key):
 		refusals.Refuse("$.key", nostr.NotLowercaseHex)
 	}
 	if w.At == nil {

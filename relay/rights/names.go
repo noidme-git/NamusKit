@@ -17,12 +17,6 @@ func isPlainName(text string) bool {
 	return true
 }
 
-// isKey reports whether text is a public key as Nostr writes one: 64 lowercase hex digits.
-func isKey(text string) bool {
-	_, isHex := lowercaseHex(text, 32)
-	return isHex
-}
-
 // lowercaseHex is the size bytes text writes as lowercase hex digits, and whether it writes exactly that.
 func lowercaseHex(text string, size int) ([]byte, bool) {
 	if len(text) != 2*size {
