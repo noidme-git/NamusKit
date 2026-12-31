@@ -221,7 +221,8 @@ func (w *worker) acknowledge(n cases.TicketNumber) (cases.Case, error) {
 
 // hold plans rule's hold of c's subject, given the subject's live events, refers c to the rule's staff queue, and
 // runs the plan, whose last step moves c to held. A hold the instance can't plan, or whose steps' targets the worker
-// wasn't given, is stuck; one whose plan runs already, as one a stop cut short, which the executor resumes, is done.
+// wasn't given, is stuck. One whose plan runs already, as one a stop cut short, which the executor resumes, is done,
+// and so is one of a case staff decided meanwhile, of which the executor runs nothing: their decision stands.
 func (w *worker) hold(ctx context.Context, c cases.Case, rule holds.Rule) error {
 	events, err := w.liveEvents(ctx, c.Subject)
 	if err != nil {
@@ -239,7 +240,7 @@ func (w *worker) hold(ctx context.Context, c cases.Case, rule holds.Rule) error 
 		}
 	}
 	switch err := w.executor.Run(ctx, held.Plan); {
-	case errors.Is(err, executor.ErrBusy):
+	case errors.Is(err, executor.ErrBusy), errors.Is(err, executor.ErrStale):
 		return nil
 	case errors.Is(err, executor.ErrNoTarget), errors.Is(err, executor.ErrFinal), errors.Is(err, executor.ErrOptions):
 		return stuck{fmt.Errorf("the hold: %w", err)}

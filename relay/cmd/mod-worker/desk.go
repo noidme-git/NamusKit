@@ -39,6 +39,7 @@ const (
 	notCatalogued strict.Problem = "not a reason the operator's catalogue gives"
 	notEvidence   strict.Problem = "not a reference the case holds as evidence"
 	busy          strict.Problem = "a plan for the case runs already: show the case, and give the order once it's done"
+	movedOn       strict.Problem = "the case moved on while its plan was made: show the case, and order again if need be"
 	noTarget      strict.Problem = "a plan needing a service the worker has no way to reach yet: nothing of it ran"
 	failedStep    strict.Problem = "a step of the plan failed for good: show the case to see which"
 	notReadable   strict.Problem = "a record the order needs that the worker has no way to read yet: nothing was deleted"
@@ -517,6 +518,8 @@ func wordsOf(err error) error {
 		return noCase
 	case errors.Is(err, executor.ErrBusy):
 		return busy
+	case errors.Is(err, executor.ErrStale):
+		return movedOn
 	case errors.Is(err, executor.ErrNoTarget):
 		return noTarget
 	case errors.Is(err, executor.ErrFinal):

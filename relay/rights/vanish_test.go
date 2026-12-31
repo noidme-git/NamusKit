@@ -308,6 +308,31 @@ func TestARequestToVanishTakenAgainRunsNothingMore(t *testing.T) {
 	}
 }
 
+// TestARequestToVanishTakenTwiceAtOnceIsCarriedOutOnce: a request taken again while it's being carried out, as by the
+// relay's follower and a member of staff at once, is carried out once, and each finds it so: the one whose plan the
+// other's decision overtook runs nothing of it.
+func TestARequestToVanishTakenTwiceAtOnceIsCarriedOutOnce(t *testing.T) {
+	w := newRelayWorld(t)
+	request := vanishRequest(t, thisRelay)
+	var other cases.TicketNumber
+	w.relay.meanwhile = func() {
+		var err error
+		if other, err = w.rights.Vanish(context.Background(), request); err != nil {
+			t.Errorf("Vanish taken beside it: %v", err)
+		}
+	}
+	number, err := w.rights.Vanish(context.Background(), request)
+	if err != nil || number != other {
+		t.Errorf("Vanish = %v, %v; want the case the other taking decided, %v", number, err, other)
+	}
+	if runs := len(w.relay.plansRun()); runs != 1 {
+		t.Errorf("plans run: %d; want 1", runs)
+	}
+	if state := w.cases.get(number).State(); state != cases.Decided {
+		t.Errorf("the request's case stands %s, want decided", state)
+	}
+}
+
 func TestARequestToVanishIsCheckedBeforeAnythingIsOpenedOrKept(t *testing.T) {
 	tampered := func(t *testing.T) nostr.Event {
 		request := vanishRequest(t, thisRelay)

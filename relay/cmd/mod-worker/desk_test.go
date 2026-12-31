@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"iter"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,6 +19,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/casejournal"
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/executor"
+	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
@@ -661,6 +663,51 @@ func TestAPlanOutlastsTheSessionThatOrderedIt(t *testing.T) {
 	runs.Wait()
 	if ran := book.plans(); len(ran) != 1 {
 		t.Errorf("%d plans ran, want the takedown's", len(ran))
+	}
+}
+
+// gatedSource is a source whose every read waits: it says on asked that it was asked, and gives what source has once
+// letGo is closed.
+type gatedSource struct {
+	source follow.Source
+	asked  chan struct{}
+	letGo  chan struct{}
+}
+
+func (g gatedSource) Events(ctx context.Context, f nostr.Filter, live bool) (iter.Seq2[nostr.Event, error], error) {
+	g.asked <- struct{}{}
+	<-g.letGo
+	return g.source.Events(ctx, f, live)
+}
+
+// TestADecisionOnACaseDecidedMeanwhileRunsNothing: a case decided refuses a second decision, even one the desk took
+// while the case still awaited a decision: a takedown that waits for the relay's stored events while another member
+// decides the case is refused, in words, and nothing of it runs, so it bans and tells no one after the decision.
+func TestADecisionOnACaseDecidedMeanwhileRunsNothing(t *testing.T) {
+	r := openTestWorker(t)
+	d, _ := deskOf(t, r, nil)
+	reads := gatedSource{source: r.source, asked: make(chan struct{}, 1), letGo: make(chan struct{})}
+	d.stored = reads
+	file := openCase(t, r, report(t, r, "report-decided-meanwhile", anEvent()), cases.Acknowledged)
+	late := make(chan error, 1)
+	go func() { late <- d.Takedown(t.Context(), member, file.Number, scamReason, false) }()
+	<-reads.asked // the takedown found the case awaiting a decision, and reads what it's about
+	if err := d.Ticket(t.Context(), "staff:9b2c", file.Number, staff.Change{To: cases.Decided}); err != nil {
+		t.Fatalf("the other member's decision: %v", err)
+	}
+	close(reads.letGo)
+	if err := <-late; !errors.Is(err, movedOn) {
+		t.Errorf("the takedown of a case decided meanwhile = %v, want %v", err, movedOn)
+	}
+	if runs, err := r.opened.executor.Times(file.Number); err != nil || len(runs) != 0 {
+		t.Errorf("the executor ran %d plans (%v), want none", len(runs), err)
+	}
+	if data, err := os.ReadFile(filepath.Join(r.dir, "bans")); len(data) > 0 || err != nil &&
+		!errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the ban list holds %q (%v), want nothing", data, err)
+	}
+	if sent := r.publisher.events(); len(sent) != 0 {
+		t.Errorf("%d notices were sent, want none", len(sent))
 	}
 }
 

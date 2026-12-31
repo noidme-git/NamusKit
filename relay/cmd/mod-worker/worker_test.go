@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,10 +17,12 @@ import (
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/contract/contracttest"
 	"github.com/noidme-git/NamusKit/relay/counts"
+	"github.com/noidme-git/NamusKit/relay/executor"
 	"github.com/noidme-git/NamusKit/relay/follow/followtest"
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/plans"
 	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/sealed"
 	"github.com/noidme-git/NamusKit/relay/spool"
@@ -479,17 +482,18 @@ func TestADraftIsCarriedToAnAcknowledgedCase(t *testing.T) {
 	}
 }
 
-// TestAStuckHoldStillDeletesTheWrap: a report an automatic hold rule holds, on an instance whose write policy keeps
-// the hold store, is answered, and its case acknowledged and referred to the rule's queue; the hold's plan needs the
-// hold store, which the worker has no way to reach, so the hold is counted as stuck and nothing of the subject is
-// touched; and the report's wrap is still deleted, as taking it again can't mend the hold: staff see the case in the
-// rule's queue.
-func TestAStuckHoldStillDeletesTheWrap(t *testing.T) {
-	r := openTestWorker(t,
-		edit{"instance.json", []string{`"modules": [`,
-			`"modules": [{"module": "policy", "data": "/srv/relay/policy", "profile": "policy.json"}, `}},
-		edit{"moderation.json", []string{`"catalogue": "catalogue.json",`, `"catalogue": "catalogue.json",
-			"holds": [{"name": "market-scams", "reasons": ["scam"], "reporters": 0, "queue": "market"}],`}})
+// holdingAtOnce gives the worker a rule that holds a report for scam at once, for the queue "market", on an instance
+// whose write policy keeps the hold store.
+func holdingAtOnce() []edit {
+	return []edit{withPolicy(), {"moderation.json", []string{`"catalogue": "catalogue.json",`,
+		`"catalogue": "catalogue.json",
+		"holds": [{"name": "market-scams", "reasons": ["scam"], "reporters": 0, "queue": "market"}],`}}}
+}
+
+// takeHeldReport gives r's worker, which holdingAtOnce edited, a report, under id, about a listing the relay stores,
+// and returns the report's wrap once the worker has taken it.
+func takeHeldReport(t *testing.T, r *running, id string) nostr.Event {
+	t.Helper()
 	ctx := context.Background()
 	listing, err := nostrtest.NewSigner("seller").Sign(ctx, nostr.Event{CreatedAt: start.Add(-time.Hour).Unix(),
 		Kind: 30402, Tags: [][]string{{"d", "bicycle"}}, Content: "A bicycle"})
@@ -498,14 +502,51 @@ func TestAStuckHoldStillDeletesTheWrap(t *testing.T) {
 	}
 	r.source.Store(listing)
 	reporter := contracttest.NewMailbox("reporter", nil, r.clock.Now, wrap.Options{})
-	const reportID = "report-held"
-	report, err := reporter.Wrap(ctx, itemReport(reportID), r.reportKey)
+	report, err := reporter.Wrap(ctx, itemReport(id), r.reportKey)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := r.opened.worker.takeWrap(ctx, report); err != nil {
 		t.Fatalf("takeWrap: %v", err)
 	}
+	return report
+}
+
+// refusingRunner is an executor that refuses each plan with err, running nothing.
+type refusingRunner struct {
+	err error
+}
+
+// Run refuses the plan.
+func (r refusingRunner) Run(context.Context, plans.Plan) error {
+	return r.err
+}
+
+// TestAHoldOfACaseStaffDecidedMeanwhileIsDone: an automatic hold whose case staff decided while its plan was made, so
+// the executor refuses it before anything of it runs, is done, as their decision stands: it counts neither as run nor
+// as stuck, and the report's wrap is deleted.
+func TestAHoldOfACaseStaffDecidedMeanwhileIsDone(t *testing.T) {
+	r := openTestWorker(t, holdingAtOnce()...)
+	r.opened.worker.executor = refusingRunner{fmt.Errorf("%w: %w", executor.ErrStale, cases.NotAMove)}
+	report := takeHeldReport(t, r, "report-decided")
+	tallied := [...]int{r.tally.of("steps.stuck"), r.tally.of("holds.run"), r.tally.of("wraps.deleted")}
+	if tallied != [...]int{0, 0, 1} {
+		t.Errorf("counted %v steps stuck, holds run and wraps deleted; want [0 0 1]", tallied)
+	}
+	if deletes := r.store.deletes(); len(deletes) != 1 || !slices.Equal(deletes[0].IDs, []string{report.ID}) {
+		t.Errorf("the store deleted by %d filters; want the report's wrap alone", len(deletes))
+	}
+}
+
+// TestAStuckHoldStillDeletesTheWrap: a report an automatic hold rule holds, on an instance whose write policy keeps
+// the hold store, is answered, and its case acknowledged and referred to the rule's queue; the hold's plan needs the
+// hold store, which the worker has no way to reach, so the hold is counted as stuck and nothing of the subject is
+// touched; and the report's wrap is still deleted, as taking it again can't mend the hold: staff see the case in the
+// rule's queue.
+func TestAStuckHoldStillDeletesTheWrap(t *testing.T) {
+	r := openTestWorker(t, holdingAtOnce()...)
+	const reportID = "report-held"
+	report := takeHeldReport(t, r, reportID)
 
 	file, found := r.opened.worker.cases.Get(cases.TicketNumberOf(reportID))
 	if !found || file.Case.State() != cases.Acknowledged || file.Queue != "market" {
