@@ -5,11 +5,13 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/nip99"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 func TestParseAmountReadsPlainDecimals(t *testing.T) {
 	for _, text := range []string{"0", "7", "100", "1500.5", "1500.50", "0.05", "0.000001",
 		strings.Repeat("9", 32)} {
+		testkit.CheckSeeds(t, "FuzzParseAmount", []byte(text))
 		amount, err := nip99.ParseAmount(text)
 		if err != nil {
 			t.Errorf("%q: got %v, want an amount", text, err)
@@ -24,6 +26,7 @@ func TestParseAmountReadsPlainDecimals(t *testing.T) {
 func TestParseAmountRefusesAnythingElse(t *testing.T) {
 	for _, text := range []string{"", " ", "1 ", "+1", "-1", "1e3", "1E3", "0x10", "1,000", "1_000", "01", "00.5",
 		".5", "5.", "1.2.3", "Infinity", "NaN", "١٢٣", "1.5e2", strings.Repeat("9", 33)} {
+		testkit.CheckSeeds(t, "FuzzParseAmount", []byte(text))
 		if amount, err := nip99.ParseAmount(text); err != nip99.ErrAmount {
 			t.Errorf("%q: got %v and %v, want ErrAmount", text, amount, err)
 		}

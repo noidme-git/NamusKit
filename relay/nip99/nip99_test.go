@@ -10,6 +10,8 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // seller is the made-up key of every listing here: Read checks no signature.
@@ -59,8 +61,15 @@ func added(tag []string) nostr.Event {
 	return event
 }
 
+// read reads event through Read, as every unit test here does, once the seeds of FuzzRead hold its JSON.
+func read(t *testing.T, event nostr.Event) (nip99.Listing, error) {
+	t.Helper()
+	testkit.CheckSeeds(t, "FuzzRead", nostrtest.JSON(event))
+	return nip99.Read(event)
+}
+
 func TestReadGivesEveryField(t *testing.T) {
-	got, err := nip99.Read(listing())
+	got, err := read(t, listing())
 	if err != nil {
 		t.Fatalf("got %v, want no error", err)
 	}
@@ -86,7 +95,7 @@ func TestReadGivesEveryField(t *testing.T) {
 
 func TestReadLeavesOutWhatTheListingDoesntGive(t *testing.T) {
 	bare := nostr.Event{PubKey: seller, Kind: 30403, Tags: [][]string{{"d", "x"}}}
-	got, err := nip99.Read(bare)
+	got, err := read(t, bare)
 	if err != nil {
 		t.Fatalf("got %v, want no error", err)
 	}
@@ -100,7 +109,7 @@ func TestReadLeavesOutWhatTheListingDoesntGive(t *testing.T) {
 }
 
 func TestReadGivesAFrequencyAndALabelInTheDefaultNamespace(t *testing.T) {
-	got, err := nip99.Read(listing([]string{"price", "15", "XYZ", "month"}, []string{"l", "shared"}))
+	got, err := read(t, listing([]string{"price", "15", "XYZ", "month"}, []string{"l", "shared"}))
 	if err != nil {
 		t.Fatalf("got %v, want no error", err)
 	}
@@ -179,7 +188,7 @@ func TestReadRefusesMalformedFields(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := nip99.Read(test.event)
+			_, err := read(t, test.event)
 			faults, isFaults := errors.AsType[nip99.Errors](err)
 			if !isFaults {
 				t.Fatalf("got %v, want nip99.Errors", err)
@@ -192,7 +201,7 @@ func TestReadRefusesMalformedFields(t *testing.T) {
 }
 
 func TestReadKeepsTheFieldsThatReadWell(t *testing.T) {
-	got, err := nip99.Read(listing([]string{"g", "TDR"}, []string{"price", "-5", "XYZ"}))
+	got, err := read(t, listing([]string{"g", "TDR"}, []string{"g", ""}, []string{"price", "-5", "XYZ"}))
 	faults, _ := errors.AsType[nip99.Errors](err)
 	if len(faults) != 2 {
 		t.Fatalf("got %v, want one fault for g and one for price", err)
@@ -212,7 +221,7 @@ func TestReadGivesAnImetasHashAndTheAddressesAClientMayLoadInItsPlace(t *testing
 		preview = "http://blobs.example.org/preview.jpg"
 		other   = "https://other.example.net/photo.jpg"
 	)
-	got, err := nip99.Read(listing([]string{"imeta", "url " + photo, "fallback " + mirror, "x " + photoHash,
+	got, err := read(t, listing([]string{"imeta", "url " + photo, "fallback " + mirror, "x " + photoHash,
 		"thumb " + thumb, "m image/jpeg", "image " + preview, "fallback " + other}))
 	if err != nil {
 		t.Fatalf("got %v, want no error", err)
@@ -235,7 +244,7 @@ func TestReadLeavesOutOnlyTheMalformedTagsPhotos(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := nip99.Read(listing(test.bad...))
+			got, err := read(t, listing(test.bad...))
 			if faults, _ := errors.AsType[nip99.Errors](err); len(faults) != len(test.bad) {
 				t.Fatalf("got %v, want one fault for each malformed tag", err)
 			}
@@ -249,7 +258,7 @@ func TestReadLeavesOutOnlyTheMalformedTagsPhotos(t *testing.T) {
 func TestErrorsNameFieldsNotValues(t *testing.T) {
 	event := listing([]string{"price", "a secret price", "XYZ"})
 	event.Tags = append(event.Tags, []string{"title", "a secret title"})
-	_, err := nip99.Read(event)
+	_, err := read(t, event)
 	text := err.Error()
 	if !strings.Contains(text, "price") || !strings.Contains(text, "title") || strings.Contains(text, "secret") {
 		t.Errorf("got %q, want the fields at fault and none of what they hold", text)
@@ -266,6 +275,7 @@ func TestErrorsOfAFieldThatReadWell(t *testing.T) {
 // mustAmount reads text as an amount, or fails the test.
 func mustAmount(t *testing.T, text string) nip99.Amount {
 	t.Helper()
+	testkit.CheckSeeds(t, "FuzzParseAmount", []byte(text))
 	amount, err := nip99.ParseAmount(text)
 	if err != nil {
 		t.Fatalf("%q: %v", text, err)
@@ -285,7 +295,7 @@ func TestValidStatusTakesTheWordsAListingGives(t *testing.T) {
 		}
 	}
 	for _, text := range []string{"sold", "Sold", "sold out"} {
-		_, err := nip99.Read(listing([]string{"status", text}))
+		_, err := read(t, listing([]string{"status", text}))
 		faults, _ := errors.AsType[nip99.Errors](err)
 		if _, bad := faults.Of("status"); bad == nip99.ValidStatus(text) {
 			t.Errorf("%q: Read and ValidStatus disagree", text)
@@ -305,7 +315,7 @@ func TestValidFrequencyTakesTheWordsAPriceGives(t *testing.T) {
 		}
 	}
 	for _, text := range []string{"month", "Month"} {
-		_, err := nip99.Read(listing([]string{"price", "1", "XYZ", text}))
+		_, err := read(t, listing([]string{"price", "1", "XYZ", text}))
 		faults, _ := errors.AsType[nip99.Errors](err)
 		if _, bad := faults.Of("price"); bad == nip99.ValidFrequency(text) {
 			t.Errorf("%q: Read and ValidFrequency disagree", text)
