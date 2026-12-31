@@ -1093,6 +1093,9 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   `NetworkRoute.changes()` promises: each change while a session it handed out took that route since the last change, so
   a custom route's change is no longer lost inside a `SwitchableRoute` or `PrivateNetwork`'s `direct:` route
   (673431949).
+- **NamusKitAPI:** a `SwitchableRoute` no longer freezes when a connection using it closes just as its switch, or one of
+  its two routes, changes. Before, every later request on it waited for good, sockets could stay open on the route they
+  were to leave, and `PrivateNetwork` neither started nor stopped Tor (17c3f5a42).
 - **NamusKitRealtime:** when the network route changes while a connection waits to retry or waits for a network, a
   socket still draining after a handover closes at once, instead of staying open on the old route for up to the drain
   time (501c6d3fa).
