@@ -360,6 +360,28 @@ func TestTheServicesThatShareRunAsOneUser(t *testing.T) {
 	}
 }
 
+// TestTheSampleBacksUpWhatItsRenderMakes: the state files the sample instance's backup copies are those a render of
+// it gives its services: each file tmpfiles.d makes, which is the relay's ban list, and the case journal, in the folder
+// tmpfiles.d makes for the moderation worker's own state (cmd/mod-worker holds the sample to its place there).
+func TestTheSampleBacksUpWhatItsRenderMakes(t *testing.T) {
+	folder := sampleFolder(t)
+	in := parsed(t, folder, "sample.json")
+	var want []string
+	for line := range strings.Lines(string(rendered(t, in, folder)["host/etc/tmpfiles.d/sample.conf"].Data)) {
+		words := strings.Fields(line)
+		if words[0] == "f" {
+			want = append(want, words[1])
+		}
+		if words[0] == "d" && strings.HasSuffix(words[1], "/moderation") {
+			want = append(want, words[1]+"/cases/cases.journal")
+		}
+	}
+	slices.Sort(want)
+	if got := slices.Sorted(slices.Values(in.Backup.Files)); !slices.Equal(got, want) {
+		t.Errorf("the sample's backup copies %q, want what a render of it makes, %q", got, want)
+	}
+}
+
 // moderationOn is a moderation module whose profile is moderation.json.
 const moderationOn = `,{"module":"moderation","data":"/var/lib/mini/moderation","profile":"moderation.json",` +
 	`"retention":{"cases":"30d","evidence":"180d"}}`

@@ -72,7 +72,7 @@
     "credentials": "#secret:backup-credentials",
     "key": "#secret:backup-key",
     "kinds": [0, 1985, 30402],
-    "files": ["/var/lib/relay/bans", "/var/lib/relay/cases"]
+    "files": ["/var/lib/sample/relay/bans/bans.jsonl", "/var/lib/sample/moderation/cases/cases.journal"]
   },
   "canaries": {
     "every": "5m",
