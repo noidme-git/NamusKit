@@ -60,6 +60,8 @@ type profile struct {
 	// people's devices, as intake.ParseCatalogue reads it.
 	Catalogue string `json:"catalogue"`
 	// Clocks are the clocks the cases open on, by their class, which the catalogue's reasons name.
+	//
+	// Bound: fixed, the profile's, read as the worker starts.
 	Clocks cases.Table `json:"clocks"`
 	// Holds are the operator's automatic hold rules (package holds); none holds nothing.
 	Holds holds.Rules `json:"holds"`

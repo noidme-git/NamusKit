@@ -34,6 +34,8 @@ type controlConfig struct {
 	Socket string `json:"socket"`
 	// Members are the members of staff the channel serves: each by their identity, as their bridge's -staff names
 	// them, mapped to the npub of the key that signs their requests, which their own machine holds.
+	//
+	// Bound: fixed, the configuration's, read as the worker starts.
 	Members map[string]string `json:"members"`
 }
 

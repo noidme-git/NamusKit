@@ -173,8 +173,11 @@ type toldAlert struct {
 // too, and each miss is on record with when the staff were told. An alert the rota routes to no one is journaled
 // told to no one, and counted. One goroutine scans at a time.
 type keeper struct {
-	cases    *casejournal.Store
-	table    cases.Table // the clocks the cases opened on, by class
+	cases *casejournal.Store
+	// table is the clocks the cases opened on, by class.
+	//
+	// Bound: fixed, the profile's, read as the worker starts.
+	table    cases.Table
 	rota     cases.Rota
 	notifier notifier
 	told     *journal.Journal[toldAlert]
