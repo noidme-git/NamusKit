@@ -348,7 +348,8 @@ class RelayJobTests(WorkflowTestCase):
         for step in self.workflow.steps("relay"):
             self.assertNotIn("working-directory", step)
 
-    def test_it_is_the_one_job_that_sets_up_go(self):
+    def test_it_and_the_harness_are_the_only_jobs_that_set_up_go(self):
+        # Only the relay module is Go: the relay job checks it on every run, the harness job on demand.
         self.relay()
         setting_up_go = [
             name
@@ -356,7 +357,7 @@ class RelayJobTests(WorkflowTestCase):
             for step in self.workflow.steps(name)
             if value(step.get("uses")).startswith("actions/setup-go@")
         ]
-        self.assertEqual(setting_up_go, ["relay"])
+        self.assertEqual(setting_up_go, ["relay", "harness"])
 
     def test_every_go_command_runs_with_mod_readonly(self):
         # With -mod=readonly a go command that would need go.mod or go.sum changed fails instead of changing them. From
@@ -492,6 +493,146 @@ class RelayJobCopyTests(unittest.TestCase):
         for change, copy in broken.items():
             with self.subTest(change), self.assertRaises(AssertionError):
                 self.check("test_it_runs_the_names_test_without_its_list_so_only_its_built_in_checks_apply", copy)
+
+
+class HarnessJobTests(WorkflowTestCase):
+    """The harness's tests, behind the harness build tag, run strfry built in Docker from its pinned release, with the
+    relay's write policy as its plugin (relay/harness). They run only on demand: never on a push, a pull request or the
+    schedule, as building strfry from its source takes the runner a while. They run on the free Linux runner, within a
+    time limit, and a run there that finds no Docker fails rather than skips. Each check fails on a workflow without
+    the harness job (HarnessJobCopyTests)."""
+
+    # The one condition that runs a job on demand alone: a push, a pull request and the schedule each skip it. GitHub
+    # reads a job's if as an expression, so it's written without ${{ }}, in this one spelling.
+    ON_DEMAND = "github.event_name == 'workflow_dispatch'"
+    # The tests behind the tag, every one run again rather than taken from Go's cache of results, which doesn't know
+    # what Docker held; and within a time limit of Go's own, longer than its default ten minutes, which building
+    # strfry and waiting on its clock for the facts outlast, and shorter than the job's, so a test that hangs fails
+    # naming itself.
+    TESTS = "go test -tags harness -count=1 -timeout 40m ./relay/harness/..."
+    # The variable that has the harness fail a test that finds no Docker, which it skips elsewhere.
+    REQUIRE = "RELAY_HARNESS_REQUIRE_DOCKER"
+
+    def harness(self) -> dict[str, list[str]]:
+        """The harness job, failing the check when the workflow has none."""
+        if "harness" not in self.workflow.jobs:
+            self.fail(f"no harness job among {sorted(self.workflow.jobs)}")
+        return self.workflow.jobs["harness"]
+
+    def test_it_runs_only_on_demand_never_on_a_push_a_pull_request_or_the_schedule(self):
+        job = self.harness()
+        self.assertEqual(value(job.get("if")), self.ON_DEMAND)
+        # A job it waited for couldn't start it on another event, but it would tie its run to that job's.
+        self.assertNotIn("needs", job)
+
+    def test_it_runs_on_the_free_linux_runner_within_an_hour(self):
+        job = self.harness()
+        self.assertEqual(value(job.get("runs-on")), "ubuntu-latest")
+        minutes = value(job.get("timeout-minutes"))
+        self.assertRegex(minutes, r"^\d+$")
+        self.assertLessEqual(int(minutes), 60)
+
+    def test_it_checks_out_keeping_no_credentials_then_sets_up_the_go_relay_go_mod_names_keeping_no_cache(self):
+        self.harness()
+        checkout, setup, *_ = self.workflow.steps("harness")
+        self.assertRegex(value(checkout.get("uses")), r"^actions/checkout@[0-9a-f]{40}$")
+        self.assertEqual(value(beneath(checkout["with"]).get("persist-credentials")), "false")
+        self.assertRegex(value(setup.get("uses")), r"^actions/setup-go@[0-9a-f]{40}$")
+        self.assertEqual({key: value(entry) for key, entry in beneath(setup["with"]).items()},
+                         {"go-version-file": "relay/go.mod", "cache": "false"})
+
+    def test_go_ends_the_tests_before_the_job_ends(self):
+        job = self.harness()
+        limit = re.search(r" -timeout (\d+)m ", self.TESTS)
+        self.assertIsNotNone(limit)
+        self.assertLess(int(limit.group(1)), int(value(job.get("timeout-minutes"))))
+
+    def test_it_runs_the_tagged_tests_with_mod_readonly_and_docker_required(self):
+        job = self.harness()
+        self.assertIn("env", job)
+        self.assertEqual({key: value(entry) for key, entry in beneath(job["env"]).items()},
+                         {"GOFLAGS": "-mod=readonly", self.REQUIRE: '"1"'})
+        self.assertIn(self.TESTS, self.workflow.commands("harness"))
+        for step in self.workflow.steps("harness"):
+            self.assertNotIn("continue-on-error", step)
+            self.assertNotIn("working-directory", step)
+
+
+class HarnessJobCopyTests(unittest.TestCase):
+    """The harness job's checks can fail: each fails on a copy of the workflow without the job, and on copies whose job
+    would run on a push, a pull request or the schedule, or would pass where it found no Docker."""
+
+    def setUp(self):
+        self.text = WORKFLOW.read_text(encoding="utf-8")
+
+    @staticmethod
+    def check(name: str, text: str) -> None:
+        """Runs HarnessJobTests' check `name` on the workflow `text`."""
+        case = HarnessJobTests(name)
+        case.workflow = Workflow(text)
+        getattr(case, name)()
+
+    def test_every_harness_check_fails_on_a_copy_of_the_workflow_without_the_harness_job(self):
+        copy = without_job(self.text, "harness")
+        self.assertEqual(list(Workflow(copy).jobs), [job for job in Workflow(self.text).jobs if job != "harness"])
+        checks = unittest.TestLoader().getTestCaseNames(HarnessJobTests)
+        self.assertTrue(checks)
+        for name in checks:
+            with self.subTest(name), self.assertRaises(AssertionError):
+                self.check(name, copy)
+
+    def test_a_condition_that_lets_a_push_a_pull_request_or_the_schedule_run_it_fails_it(self):
+        condition = f"    if: {HarnessJobTests.ON_DEMAND}\n"
+        self.assertIn(condition, self.text)
+        broken = {
+            "no condition": self.text.replace(condition, ""),
+            "every event but a pull request": self.text.replace(
+                condition, "    if: github.event_name != 'pull_request'\n"),
+            "on demand or on a push": self.text.replace(
+                condition, f"    if: {HarnessJobTests.ON_DEMAND} || github.event_name == 'push'\n"),
+            "the schedule": self.text.replace(condition, "    if: github.event_name == 'schedule'\n"),
+            "always": self.text.replace(condition, "    if: always()\n"),
+        }
+        for change, copy in broken.items():
+            with self.subTest(change), self.assertRaises(AssertionError):
+                self.check("test_it_runs_only_on_demand_never_on_a_push_a_pull_request_or_the_schedule", copy)
+
+    def test_a_job_that_ends_before_go_s_time_limit_fails_it(self):
+        limit = re.search(r"^  harness:\n(?:    .*\n)*?    timeout-minutes: (\d+)\n", self.text, re.MULTILINE)
+        self.assertIsNotNone(limit)
+        line = f"    timeout-minutes: {limit.group(1)}\n"
+        broken = {"as long as Go's": self.text.replace(line, "    timeout-minutes: 40\n", 1),
+                  "shorter": self.text.replace(line, "    timeout-minutes: 30\n", 1)}
+        for change, copy in broken.items():
+            with self.subTest(change), self.assertRaises(AssertionError):
+                self.check("test_go_ends_the_tests_before_the_job_ends", copy)
+
+    def test_no_time_limit_or_a_longer_one_fails_it(self):
+        limit = re.search(r"^  harness:\n(?:    .*\n)*?    timeout-minutes: (\d+)\n", self.text, re.MULTILINE)
+        self.assertIsNotNone(limit)
+        line = f"    timeout-minutes: {limit.group(1)}\n"
+        broken = {"none": self.text.replace(line, "", 1), "longer than an hour": self.text.replace(
+            line, "    timeout-minutes: 61\n", 1)}
+        for change, copy in broken.items():
+            with self.subTest(change), self.assertRaises(AssertionError):
+                self.check("test_it_runs_on_the_free_linux_runner_within_an_hour", copy)
+
+    def test_a_run_that_lets_a_missing_docker_or_the_tag_pass_unseen_fails_it(self):
+        tests = HarnessJobTests.TESTS
+        require = f'      {HarnessJobTests.REQUIRE}: "1"\n'
+        self.assertIn(tests, self.text)
+        self.assertIn(require, self.text)
+        broken = {
+            "Docker not required": self.text.replace(require, ""),
+            "without the tag": self.text.replace(tests, "go test -count=1 ./relay/harness/..."),
+            "results from the cache": self.text.replace(
+                tests, "go test -tags harness -timeout 40m ./relay/harness/..."),
+            "Go's default time limit": self.text.replace(tests, "go test -tags harness -count=1 ./relay/harness/..."),
+            "past a failure": self.text.replace(tests, f"{tests} || true"),
+        }
+        for change, copy in broken.items():
+            with self.subTest(change), self.assertRaises(AssertionError):
+                self.check("test_it_runs_the_tagged_tests_with_mod_readonly_and_docker_required", copy)
 
 
 class MacJobTests(WorkflowTestCase):

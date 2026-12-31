@@ -6,7 +6,9 @@ import Testing
 /// The relay vectors' `store-rules` area: what a relay keeps and how it answers, for versions of replaceable and
 /// addressable events, deletions (NIP-09) and expiry (NIP-40), so a relay's tests can hold it to the rules the kit's
 /// ``InMemoryRelay`` keeps. Each sample holds the answers and what's kept worked out by hand from the NIPs and from
-/// the words relays commonly answer in; the area's file holds what the in-memory relay makes of the same events.
+/// the words relays commonly answer in; the area's file holds what the in-memory relay makes of the same events. An
+/// event that expires once it's kept stays kept, as NIP-40 lets a relay keep it until it deletes it in its own time,
+/// so it still keeps out an older version of its thing.
 ///
 /// The events are signed with a fixed auxiliary randomness, so each signature is the same on every run and the file
 /// changes only when a case does. Every date is a whole second from 1 January 2026, 00:00:00 UTC.
@@ -150,10 +152,10 @@ struct StoreRuleVectorTests {
                    answers: [expired], stored: []),
             Sample(name: "an-event-is-served-until-its-expiry", steps: [(0, offer)], readAt: 59,
                    answers: [taken], stored: [offer]),
-            Sample(name: "an-event-leaves-at-its-expiry", steps: [(0, offer)], readAt: 60,
-                   answers: [taken], stored: []),
-            Sample(name: "an-expired-version-gives-way-to-an-older-one", steps: [(10, expiring), (60, older)],
-                   readAt: 60, answers: [taken, taken], stored: [older])
+            Sample(name: "an-expired-event-stays-kept", steps: [(0, offer)], readAt: 60,
+                   answers: [taken], stored: [offer]),
+            Sample(name: "an-expired-version-keeps-out-an-older-one", steps: [(10, expiring), (60, older)],
+                   readAt: 60, answers: [taken, replaced], stored: [expiring])
         ]
     }
 

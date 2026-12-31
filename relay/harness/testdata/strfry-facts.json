@@ -1,0 +1,94 @@
+{
+  "v": 1,
+  "strfry": {"version": "1.1.3", "commit": "16c00df04e264f4d68db5e10a48127f015c7824b"},
+  "facts": {
+    "import-calls-the-plugin": {
+      "from": "source",
+      "note": "strfry import writes each line through WriterPipeline (src/apps/dbutils/cmd_import.cpp:53-58,97), which parses, verifies and writes events (src/WriterPipeline.h:74,152) and runs no plugin. The plugin runs only for a client's event (src/apps/relay/RelayWriter.cpp:42-44), a stream (src/apps/mesh/cmd_stream.cpp:74), a sync (src/apps/mesh/cmd_sync.cpp:248) and the router (src/apps/mesh/cmd_router.cpp:186,209); nothing passes EventSourceType::Import (src/events.h:41,50).",
+      "answer": {"called": false, "sourceType": ""}
+    },
+    "older-version": {
+      "from": "source",
+      "note": "Of an event of a replaceable or addressable kind and the stored version of its address, the older, by created_at and, of one date, by the greater ID, is refused as replaced, or the stored one is deleted (src/events.cpp:246-249,279-308). The OK is true with no words for an event written, and false with \"replaced: have newer event\" for one replaced (src/apps/relay/RelayWriter.cpp:92-110). A read serves events newest first and, of one date, the one written later first (src/DBQuery.h:230-232).",
+      "answer": {
+        "replaceable-keeps-the-newest": {
+          "answers": [{"accepted": true, "message": ""}, {"accepted": true, "message": ""}],
+          "stored": [1]
+        },
+        "replaceable-refuses-an-older-version-after-a-newer-one": {
+          "answers": [{"accepted": true, "message": ""}, {"accepted": false, "message": "replaced: have newer event"}],
+          "stored": [0]
+        },
+        "addressable-keeps-the-newest-of-each-address": {
+          "answers": [{"accepted": true, "message": ""}, {"accepted": true, "message": ""}, {"accepted": true, "message": ""}, {"accepted": true, "message": ""}],
+          "stored": [2, 1, 3]
+        },
+        "a-tie-keeps-the-lower-id-that-comes-later": {
+          "answers": [{"accepted": true, "message": ""}, {"accepted": true, "message": ""}],
+          "stored": [1]
+        },
+        "a-tie-refuses-the-higher-id-that-comes-later": {
+          "answers": [{"accepted": true, "message": ""}, {"accepted": false, "message": "replaced: have newer event"}],
+          "stored": [0]
+        }
+      }
+    },
+    "expiry": {
+      "from": "source",
+      "note": "An event whose expiration is at or before strfry's clock as it arrives is refused, \"invalid: event expired\" (src/events.cpp:134; src/apps/relay/RelayIngester.cpp:32-36,110). A read doesn't check expirations (src/DBQuery.h:228-283, src/filters.h:219-243), so strfry serves an expired event until its sweep, every 9 seconds, deletes it, and the sweep never deletes the event written last (src/apps/relay/RelayCron.cpp:14,26-31). Each case is replayed on a relay of its own, where the expiring event is the one written last, so strfry serves it at and after its expiry; and while an expired version is stored, an older version of its address is refused as replaced (src/events.cpp:279-308).",
+      "answer": {
+        "an-expired-event-is-refused": {
+          "answers": [{"accepted": false, "message": "invalid: event expired"}],
+          "stored": []
+        },
+        "an-event-is-served-until-its-expiry": {
+          "answers": [{"accepted": true, "message": ""}],
+          "stored": [0]
+        },
+        "an-expired-event-stays-kept": {
+          "answers": [{"accepted": true, "message": ""}],
+          "stored": [0]
+        },
+        "an-expired-version-keeps-out-an-older-one": {
+          "answers": [{"accepted": true, "message": ""}, {"accepted": false, "message": "replaced: have newer event"}],
+          "stored": [0]
+        }
+      }
+    },
+    "expired-deletion": {
+      "from": "source",
+      "note": "The relay's sweep runs every 9 seconds (src/apps/relay/RelayCron.cpp:14) and deletes each event whose expiration is at or before its clock (:26-30,51-55), but for the event written last, whose ID could otherwise be given again (:22,31). Nothing else deletes an expired event, and a read doesn't check expirations (src/DBQuery.h:228-283, src/filters.h:219-243).",
+      "answer": {"deletes": true, "withinSeconds": 9, "keepsTheLastWritten": true}
+    },
+    "deletion-by-address": {
+      "from": "source",
+      "note": "A deletion's a tag that names an addressable kind of its own author's deletes the address's stored versions dated at or before the deletion (src/events.cpp:339-358), and is indexed (golpe.yaml:52-53,74-84), so a version that comes later, dated at or before it, is refused as deleted (src/events.cpp:310-326), with \"deleted: user requested deletion\" (src/apps/relay/RelayWriter.cpp:100-101). A version dated after it is written.",
+      "answer": {
+        "a-deletion-by-address-takes-the-versions-up-to-its-date": {
+          "answers": [{"accepted": true, "message": ""}, {"accepted": true, "message": ""}, {"accepted": false, "message": "deleted: user requested deletion"}, {"accepted": false, "message": "deleted: user requested deletion"}, {"accepted": true, "message": ""}],
+          "stored": [4, 1]
+        }
+      }
+    },
+    "delete-filter-by-address": {
+      "from": "source",
+      "note": "strfry delete --filter reads every stored event its filter matches, with no limit (src/apps/dbutils/cmd_delete.cpp:34-59, src/DBQuery.h:299), and deletes them (cmd_delete.cpp:69-76, src/events.h:94-107) without recording a deletion; a write refuses an event the relay no longer holds only where a deletion event's index names it (src/events.cpp:269-277), so the same event sent again is written.",
+      "answer": {"deletes": true, "keepsOut": false}
+    },
+    "import-older-than-the-window": {
+      "from": "source",
+      "note": "strfry import sets verifyTime false (src/apps/dbutils/cmd_import.cpp:58), so it skips verifyEventTimestamp (src/events.cpp:138-143), which alone holds an event to rejectEventsOlderThanSeconds (src/events.cpp:118-132), as it does to rejectEventsNewerThanSeconds and to its expiration (:132-134).",
+      "answer": {"imported": true}
+    },
+    "filters-per-request": {
+      "from": "source",
+      "note": "A REQ whose array holds more than maxReqFilterSize items after its label and subscription ID is refused, in a CLOSED, \"ERROR: bad req: arr too big\" (src/apps/relay/RelayIngester.cpp:57,204; src/apps/relay/RelayServer.h:257-263), so maxReqFilterSize counts a request's filters (src/apps/relay/golpe.yaml:60-62). The harness renders strfry's own 200 (relay/render/limits.go), as no gate budget sets it.",
+      "answer": {"counts": "filters", "most": 200}
+    },
+    "filter-items": {
+      "from": "source",
+      "note": "Each of a filter's ids, authors and tags keeps its distinct values in a buffer of its own, refused past 65,535 bytes, \"total filter items too large\" (src/filters.h:20-42), with ids, authors, #e and #p held as 32 bytes each (:142,155,185) and any other tag's values as they're given (:187). Kinds have no cap (:84-95), and nothing totals a filter's or a request's values.",
+      "answer": {"capped": true, "per": "field", "bytes": 65535}
+    }
+  }
+}
