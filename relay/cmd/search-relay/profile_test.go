@@ -120,7 +120,7 @@ func TestAProfileIsReadStrictly(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			profile := testProfile(t)
 			test.edit(profile)
-			_, err := newTestOpener(testFiles(t), testkit.NewManualClock(start)).load(written(t, profile))
+			_, err := newTestOpener(testFiles(t), testkit.NewManualClock(start)).load(profileText(t, profile))
 			if got, isErrors := err.(strict.Errors); !isErrors || !slices.Equal(got, test.want) {
 				t.Errorf("got %v, want %v", err, test.want)
 			}
@@ -196,7 +196,7 @@ func TestAProfileIsRefusedWhereItBreaksARule(t *testing.T) {
 			for name, file := range test.files {
 				files[name] = file
 			}
-			_, err := newTestOpener(files, testkit.NewManualClock(start)).load(written(t, profile))
+			_, err := newTestOpener(files, testkit.NewManualClock(start)).load(profileText(t, profile))
 			if got, isErrors := err.(strict.Errors); !isErrors || !slices.Equal(got, test.want) {
 				t.Errorf("got %v, want %v", err, test.want)
 			}
@@ -228,7 +228,7 @@ func TestAProfileWordsTheRefusalsItNames(t *testing.T) {
 			if test.reasons != nil {
 				profile["reasons"] = test.reasons
 			}
-			g, err := newTestOpener(testFiles(t), testkit.NewManualClock(start)).load(written(t, profile))
+			g, err := newTestOpener(testFiles(t), testkit.NewManualClock(start)).load(profileText(t, profile))
 			if err != nil {
 				t.Fatal(err)
 			}

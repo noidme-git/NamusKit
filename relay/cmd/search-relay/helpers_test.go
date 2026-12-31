@@ -85,6 +85,14 @@ func written(t *testing.T, v any) []byte {
 	return data
 }
 
+// profileText is edited as a profile's file, for a test to load, once the seeds of FuzzProfile hold it.
+func profileText(t *testing.T, edited map[string]any) []byte {
+	t.Helper()
+	text := written(t, edited)
+	testkit.CheckSeeds(t, "FuzzProfile", text)
+	return text
+}
+
 // rawOf is the event whose JSON is data, with it, as a follower hands an event on (follow.Raw), failing the test when
 // nostr can't read it.
 func rawOf(t *testing.T, data []byte) follow.Raw {

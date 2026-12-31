@@ -49,7 +49,7 @@ func newWorldWith(t *testing.T, edited map[string]any) *world {
 func newEmptyWorld(t *testing.T, edited map[string]any) *world {
 	t.Helper()
 	w := &world{t: t, clock: testkit.NewManualClock(start), stored: map[string][]byte{}}
-	p, err := newTestOpener(testFiles(t), w.clock).load(written(t, edited))
+	p, err := newTestOpener(testFiles(t), w.clock).load(profileText(t, edited))
 	if err != nil {
 		t.Fatalf("the profile is refused: %v", err)
 	}
@@ -103,9 +103,11 @@ func (w *world) putStored() {
 	}
 }
 
-// answer is the relay's replies to message, as text, failing the test on a fault in the relay.
+// answer is the relay's replies to message, which the seeds of FuzzAnswer hold, as text, failing the test on a fault in
+// the relay.
 func (w *world) answer(message string) []string {
 	w.t.Helper()
+	testkit.CheckSeeds(w.t, "FuzzAnswer", []byte(message))
 	replies, _, err := w.store.generation().answer([]byte(message), w.spend)
 	if err != nil {
 		w.t.Fatalf("%s: %v", message, err)

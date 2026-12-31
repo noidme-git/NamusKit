@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("[\"REQ\",\"q7\",{\"search\":\"drill sort:price-asc\",\"limit\":1},{\"search\":\"saw\"}]")

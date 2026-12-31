@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("[\"REQ\",\"r1\",{\"search\":\"drill\",\"kinds\":[70000]}]")

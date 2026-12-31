@@ -41,7 +41,7 @@ func newSwapped(t *testing.T) *swapped {
 // swap makes profile the one the store's next message finds, read as the test profile is read.
 func (w *swapped) swap(edited map[string]any) {
 	w.t.Helper()
-	p, err := newTestOpener(testFiles(w.t), w.clock).load(written(w.t, edited))
+	p, err := newTestOpener(testFiles(w.t), w.clock).load(profileText(w.t, edited))
 	if err != nil {
 		w.t.Fatalf("the profile is refused: %v", err)
 	}
