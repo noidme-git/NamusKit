@@ -176,8 +176,8 @@ func (w *worker) act(ctx context.Context, result intake.Result, isDraft bool) er
 
 // answer sends the reporter the update result owes them, when Update names a key to, and reports whether it sent an
 // acknowledgement. The update is dated when the case opened, so one sent again, as after a stop, is the same message
-// the reporter's app has already. A failed ticket it counts and doesn't send, as package notices writes no update of
-// one yet.
+// the reporter's app has already. A failed ticket it counts and doesn't send, as package notices has no notice, with
+// its words, for a failed ticket yet.
 func (w *worker) answer(ctx context.Context, result intake.Result) (bool, error) {
 	update := result.Update
 	switch {
