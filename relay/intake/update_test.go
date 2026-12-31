@@ -182,56 +182,17 @@ func TestAReportWithNoCaseOfItsOwnFails(t *testing.T) {
 	}
 }
 
-// The digests below are the kits' (relay-vectors/tickets.json, rule "digest", made by NamusKitModeration's
-// TicketVectorTests), each named by its case, but for the last, worked out apart from this package.
-func TestTheRecordDigestIsTheKits(t *testing.T) {
-	created := time.Unix(1_800_000_000, 0).UTC()
-	tests := []struct {
-		name   string
-		report intake.Report
-		want   string
-	}{
-		{"digest-message-with-answers-and-evidence", intake.Report{ID: "report-1", Reason: "spam",
-			Subject: intake.Subject{Kind: intake.Message}, Details: "It keeps sending the same link.", Created: created,
-			Links: []string{"https://example.com/a"}, Evidence: []intake.Evidence{
-				{Kind: intake.EvidenceMessage, ID: "message-1", Proof: []byte{1, 2, 3}},
-				{Kind: intake.EvidenceLink, URL: "https://example.com/b"}}},
-			"21e6c5cd6bf8059a4eaddaa0b0f2092ce6abe80bdd90b832f5fdb6a413d0175e"},
-		{"digest-item-with-devanagari-details", intake.Report{ID: "report-2", Reason: "scam",
-			Subject: intake.Subject{Kind: intake.Item}, Details: "यह विज्ञापन नकली है", Created: created},
-			"ff1214f1419afcdcd61ef8387279ea9a5592b665e8b0e120073b232ab74c00ad"},
-		{"digest-person-with-no-details", intake.Report{ID: "report-3", Reason: "impersonation",
-			Subject: intake.Subject{Kind: intake.Person}, Created: created.Add(300 * time.Second)},
-			"271897db2ac9d2cf92b66ad089fe46430b8a642e2489bf0c8d9d43b563abb9ad"},
-		{"digest-media-in-an-item-on-behalf-with-contact", intake.Report{ID: "report-4", Reason: "copyright",
-			Subject: intake.Subject{Kind: intake.Media}, Details: "This photo is mine.",
-			Created: created.Add(600 * time.Second), OnBehalf: true, Contact: "a contact",
-			Links:    []string{"https://example.com/a", "https://example.org/b?c=d&e=f"},
-			Evidence: []intake.Evidence{{Kind: intake.EvidenceMedia, ID: "photo-hash-1"}}},
-			"911734e019b6bb1b06ecc10c4449acb8eea07c2c93aa92df2de67029eb00622a"},
-		{"digest-accent-as-one-character", intake.Report{ID: "report-5", Reason: "spam",
-			Subject: intake.Subject{Kind: intake.Item}, Details: "Caf\u00e9", Created: created},
-			"2c5f8a36938e335422b1a808028084180335614a8e98d3a35b81d79392a05d54"},
-		{"digest-accent-typed-in-two-parts", intake.Report{ID: "report-5", Reason: "spam",
-			Subject: intake.Subject{Kind: intake.Item}, Details: "Cafe\u0301", Created: created},
-			"073f008f3e629ebd4cbde3cfccb526a90353a27043d5400afdd47b43954528ea"},
-		{"digest-characters-json-escapes", intake.Report{ID: "report-6", Reason: "spam",
-			Subject: intake.Subject{Kind: intake.Item}, Details: "Line one\nTab\there \"quoted\" back\\slash /slash \x01",
-			Created: created}, "9e69961169a334f880cf88db6b204f368a0d11af141e08b401c38d3e8d7ec309"},
-		{"digest-date-before-1970-is-0", intake.Report{ID: "report-7", Reason: "spam",
-			Subject: intake.Subject{Kind: intake.Item}, Created: time.Unix(-5, 0).UTC()},
-			"d91dc2dc9d9c4b678762abcd6f5e90cc24d225096279dffe824bd47e56d4a114"},
-		// Characters JSON.stringify writes as they are, which encoding/json escapes: <, >, &, U+2028 and U+2029.
-		{"characters written as they are", intake.Report{ID: "report-8", Reason: "spam",
-			Subject: intake.Subject{Kind: intake.Item}, Details: "a<b>&c\u2028d\u2029e\x7f", Created: created},
-			"4fd0845627711981f75ac9b8288aff681ce6a7cd446b72a48ad717c1b049987e"},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			if got := test.report.RecordDigest(); got != test.want {
-				t.Errorf("digest %s; want %s", got, test.want)
-			}
-		})
+// The record is written as RFC 8785 writes JSON, so <, >, &, U+2028, U+2029 and DEL go into it as they are, where
+// encoding/json would escape them; the kit's tickets area checks the rest of the record (TestRecordDigestVectors).
+// The digest is worked out apart from this package, over {"answers":{"links":[]},"creationDate":1800000000,
+// "details":"a<b>&c\u2028d\u2029e\u007f","evidenceCount":0,"id":"report-8","reasonID":"spam","subjectKind":"item",
+// "v":1}, with each of those characters written as itself.
+func TestTheRecordDigestWritesCharactersAsTheyAre(t *testing.T) {
+	report := intake.Report{ID: "report-8", Reason: "spam", Subject: intake.Subject{Kind: intake.Item},
+		Details: "a<b>&c\u2028d\u2029e\x7f", Created: time.Unix(1_800_000_000, 0).UTC()}
+	const want = "4fd0845627711981f75ac9b8288aff681ce6a7cd446b72a48ad717c1b049987e"
+	if got := report.RecordDigest(); got != want {
+		t.Errorf("digest %s; want %s", got, want)
 	}
 }
 
