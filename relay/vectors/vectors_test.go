@@ -446,6 +446,54 @@ func TestWhereRefuses(t *testing.T) {
 	}
 }
 
+// keep runs Keep on an area for a fake test, and says how it ended.
+func keep(area vectors.Area, what string, kept func(vectors.Case) bool) outcome {
+	var result outcome
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		result.area = area.Keep(fakeTest{result: &result}, what, kept)
+	}()
+	<-done
+	return result
+}
+
+// hasCells reports whether a case's input gives cells, as a covering past its limit doesn't.
+func hasCells(c vectors.Case) bool {
+	return !strings.Contains(string(c.Input), `"cells":null`)
+}
+
+// Keep gives the cases a test's check applies to, in the area's order, with the area's name and OS; the others are
+// another test's to check.
+func TestKeepGivesTheCasesACheckAppliesTo(t *testing.T) {
+	area := steps(`{"cells":["u4"]}`, `{"cells":null}`, `{"cells":["u5"]}`)
+	got := keep(area, "covering that makes cells", hasCells)
+	if got.failed != "" || got.skipped != "" {
+		t.Fatalf("Keep failed %q, skipped %q", got.failed, got.skipped)
+	}
+	var names []string
+	for _, c := range got.area.Cases {
+		names = append(names, c.Name)
+	}
+	if got.area.Name != "steps" || got.area.OS != madeOn || !slices.Equal(names, []string{"case 1", "case 3"}) {
+		t.Errorf("Keep gave %q made on %q with the cases %q", got.area.Name, got.area.OS, names)
+	}
+}
+
+// Keep fails the test, naming the area and the cases it keeps, when it keeps none, so a test of them can't pass
+// checking nothing.
+func TestKeepRefusesToKeepNothing(t *testing.T) {
+	got := keep(steps(`{"cells":null}`, `{"cells":null}`), "covering that makes cells", hasCells)
+	if got.failed == "" {
+		t.Fatalf("Keep didn't fail (skipped %q, gave %d cases)", got.skipped, len(got.area.Cases))
+	}
+	for _, part := range []string{`"steps"`, "covering that makes cells"} {
+		if !strings.Contains(got.failed, part) {
+			t.Errorf("the failure %q doesn't say %q", got.failed, part)
+		}
+	}
+}
+
 // The environment variable that tells TestHelperRun which folder to run in.
 const helperFolder = "VECTORS_HELPER_FOLDER"
 

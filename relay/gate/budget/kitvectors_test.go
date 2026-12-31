@@ -28,18 +28,15 @@ type coveringExpect struct {
 
 // coveringsWithCells are the geohash area's coverings that make cells: what an area read asks for in #g. A covering
 // past its limit makes none, and a client reads at a coarser length instead. The area's other operations are
-// relay/geohash's to check.
+// relay/geohash's to check. A case whose expect doesn't read is kept, so its test's Decode fails on it.
 func coveringsWithCells(t *testing.T) vectors.Area {
 	t.Helper()
 	coverings := vectors.Require(t, "geohash").Where(t, "operation", "covering",
 		"encode", "bounds", "neighbors", "chain")
-	coverings.Cases = slices.DeleteFunc(coverings.Cases, func(c vectors.Case) bool {
-		var expect struct {
-			Cells []string `json:"cells"`
-		}
-		return json.Unmarshal(c.Expect, &expect) == nil && expect.Cells == nil
+	return coverings.Keep(t, "covering that makes cells", func(c vectors.Case) bool {
+		var expect coveringExpect
+		return json.Unmarshal(c.Expect, &expect) != nil || expect.Cells != nil
 	})
-	return coverings
 }
 
 // areaReadLimits are the design's read budget: each #g value a cell, and 64 values a filter, the most a covering's

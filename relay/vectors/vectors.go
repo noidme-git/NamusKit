@@ -25,6 +25,9 @@
 //
 //	vectors.Require(t, "geohash").Where(t, "operation", "covering", "encode", "bounds", "neighbors", "chain")
 //
+// A check that applies to only some cases of a part narrows them with Keep, which fails the test when it keeps none,
+// so the test can't pass checking nothing.
+//
 // A test of every area, such as the layout test that checks each is read by a test of its own, names them with Areas.
 //
 // Level: organism.
@@ -244,6 +247,25 @@ func (a Area) Where(t testing.TB, key, value string, others ...string) Area {
 		return Area{}
 	}
 	return Area{Name: a.Name, OS: a.OS, Cases: found}
+}
+
+// Keep are the area's cases keep reports true for: those a test's check applies to, when it applies to only some
+// cases of a part, such as the coverings that make cells; the others are another test's to check. what names the
+// cases it keeps, and an area with none of them fails t, naming it, so a test can't pass checking nothing. It keeps
+// the cases' order, the area's name and its OS.
+func (a Area) Keep(t testing.TB, what string, keep func(Case) bool) Area {
+	t.Helper()
+	var kept []Case
+	for _, c := range a.Cases {
+		if keep(c) {
+			kept = append(kept, c)
+		}
+	}
+	if len(kept) == 0 {
+		t.Fatalf("vectors: area %q has no %s", a.Name, what)
+		return Area{}
+	}
+	return Area{Name: a.Name, OS: a.OS, Cases: kept}
 }
 
 // Decode reads the case's input and expect into the test's own types, strictly, as Load reads the case: every key a
