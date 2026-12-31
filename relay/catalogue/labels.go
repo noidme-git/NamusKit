@@ -66,7 +66,7 @@ func (c Category) CheckLabels(labels []string, price nip99.Price) error {
 		}
 		given[label] = true
 		name, value, hasValue := SplitLabel(label)
-		if name == priceLabel {
+		if IsPriceLabel(label) {
 			if !slices.Contains(priced, label) {
 				return ErrLabel
 			}
@@ -158,6 +158,14 @@ func (b priceBands) holding(amount nip99.Amount) int {
 // here, so the format has one owner.
 func SplitLabel(label string) (name, value string, hasValue bool) {
 	return strings.Cut(label, ":")
+}
+
+// IsPriceLabel reports whether a label, as an l tag gives it, belongs to a listing's price rather than to one of its
+// attributes: its name, as SplitLabel gives it, is "price", as in "price:XYZ:500". It says nothing of whether the
+// label names a band the price reaches, which is CheckLabels's.
+func IsPriceLabel(label string) bool {
+	name, _, _ := SplitLabel(label)
+	return name == priceLabel
 }
 
 // takes reports whether a label of the attribute may give value, or no value when hasValue is false.

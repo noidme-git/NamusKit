@@ -342,6 +342,29 @@ func TestSplitLabelGivesItsAttributesNameAndValue(t *testing.T) {
 	}
 }
 
+// A price's labels are those CheckLabels reads as naming a band; every other label is an attribute's.
+func TestIsPriceLabelTellsAPricesLabelsFromAnAttributes(t *testing.T) {
+	tests := []struct {
+		label string
+		want  bool
+	}{
+		{"price:XYZ:500", true},
+		{"price:XYZ", true}, // names no band, but no attribute either: none is named "price"
+		{"price", true},
+		{"power:cordless", false},
+		{"priced:500", false},
+		{"power:price", false},
+		{"Price:XYZ:500", false},
+		{"boxed", false},
+		{"", false},
+	}
+	for _, test := range tests {
+		if got := catalogue.IsPriceLabel(test.label); got != test.want {
+			t.Errorf("%q: got %v, want %v", test.label, got, test.want)
+		}
+	}
+}
+
 func TestParseRefusesACatalogueThatBreaksItsFormat(t *testing.T) {
 	tests := []struct {
 		name     string

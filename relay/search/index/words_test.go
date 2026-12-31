@@ -3,6 +3,8 @@ package index_test
 import (
 	"slices"
 	"testing"
+
+	"github.com/noidme-git/NamusKit/relay/nostr"
 )
 
 func TestWordsAndPhrasesAreFound(t *testing.T) {
@@ -40,5 +42,21 @@ func TestWordsAndPhrasesAreFound(t *testing.T) {
 				t.Errorf("Search(%q) = %v, want %v", test.search, got, test.want)
 			}
 		})
+	}
+}
+
+// A price's band label finds its listing by the whole label (#l), as a relay matches one, never as a word: a search for
+// 100 finds what says 100, not every listing priced in the band from 100.
+func TestAPricesBandLabelIsFoundExactlyAndNotAsAWord(t *testing.T) {
+	w := newWorld(t)
+	w.put(listing(1, "A drill.", []string{"price", "150", "XYZ"}, []string{"L", namespace},
+		[]string{"l", "price:XYZ:100", namespace}))
+	w.put(listing(2, "A box of 100 screws.", []string{"price", "5", "XYZ"}))
+	if got := w.search(text("100")); !slices.Equal(got, []int{2}) {
+		t.Errorf("a search for 100 found %v, want 2 alone: 1 is in the band from 100, and says 100 nowhere", got)
+	}
+	banded := nostr.Filter{Tags: map[string][]string{"l": {"price:XYZ:100"}}}
+	if got := w.search(with(banded, "drill")); !slices.Equal(got, []int{1}) {
+		t.Errorf("the band's label found %v, want 1", got)
 	}
 }

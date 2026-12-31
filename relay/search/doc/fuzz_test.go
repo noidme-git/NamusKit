@@ -48,7 +48,7 @@ func dateOf(event nostr.Event, name string) time.Time {
 // checkDoc holds a document to Doc's doc, from the event's own tags, apart from the code: each of its values is the
 // one its tag gives, a published_at after the event's created_at is none, its labels are those marked with the
 // namespace, and each field's words are the keys of its text, an attribute's text being its label's value, or its
-// name for a flag.
+// name for a flag, and a price's band label adding none.
 func checkDoc(t *testing.T, got doc.Doc, event nostr.Event) {
 	t.Helper()
 	first := func(name string) string {
@@ -69,7 +69,9 @@ func checkDoc(t *testing.T, got doc.Doc, event nostr.Event) {
 			if !hasValue {
 				value = name
 			}
-			attributes = append(attributes, keys(value)...)
+			if name != "price" { // a price's band, no attribute
+				attributes = append(attributes, keys(value)...)
+			}
 		}
 	}
 	words := map[doc.Field][]string{doc.Title: keys(first("title")), doc.Summary: keys(first("summary")),

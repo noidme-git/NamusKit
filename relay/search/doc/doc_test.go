@@ -442,6 +442,23 @@ func TestLabelsComeFromTheConfiguredNamespace(t *testing.T) {
 	}
 }
 
+// A price's band labels say which exact labels find the listing, and are no words of it: a search for a number doesn't
+// find every listing in the band that number starts.
+func TestAPricesBandLabelsAddNoWords(t *testing.T) {
+	event := listing([]string{"price_max", "2500"}, []string{"l", "price:XYZ:1000", namespace},
+		[]string{"l", "price:XYZ:2000", namespace})
+	d, err := docOf(t, newBuilder(t), event)
+	if err != nil {
+		t.Fatalf("got %v, want a doc", err)
+	}
+	if want := []string{"power:cordless", "boxed", "price:XYZ:1000", "price:XYZ:2000"}; !slices.Equal(d.Labels, want) {
+		t.Errorf("got labels %q, want %q", d.Labels, want)
+	}
+	if want := []string{"cordless", "boxed"}; !slices.Equal(d.Words[doc.Attributes], want) {
+		t.Errorf("got the attributes' words %q, want %q", d.Words[doc.Attributes], want)
+	}
+}
+
 func TestNewBuilderRefusesASpecNoRelayCanRun(t *testing.T) {
 	tests := []struct {
 		name string

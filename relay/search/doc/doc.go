@@ -4,7 +4,7 @@
 // listings on a relay does, and its expiry (NIP-40) through package nostr.
 //
 // A Doc holds a listing's words, as the keys a key function gives (such as relay/fold's), in five fields a ranking
-// weighs: its title, summary, content, location, and the values of its labels in the namespace, its attributes.
+// weighs: its title, summary, content, location, and the values of its attributes' labels in the namespace.
 // Beside them it holds what a query's filters and orders read: its facets (its topics, cells and labels), its price,
 // when it was published and when it expires, and its status. It holds no photo, and searches no text but its words'
 // keys. A document made of the bytes the relay stored an event as (Stored) carries those bytes too, as they came,
@@ -47,8 +47,10 @@ const (
 	Content Field = "content"
 	// Location is its location: the place, in its seller's words.
 	Location Field = "location"
-	// Attributes are the values of its labels in the namespace, as catalogue.SplitLabel splits a label: "cordless" for
-	// the label "power:cordless", and a flag's name, such as "boxed", for a label with no value.
+	// Attributes are the values of its attributes' labels in the namespace, as catalogue.SplitLabel splits a label:
+	// "cordless" for the label "power:cordless", and a flag's name, such as "boxed", for a label with no value. A
+	// price's labels (catalogue.IsPriceLabel), such as "price:XYZ:100", name bands, not what the listing says, so they
+	// add no words: they're in the document's Labels alone.
 	Attributes Field = "attributes"
 )
 
@@ -143,7 +145,8 @@ type Doc struct {
 	Topics []string
 	// Cells are its geohash cells (g), in the event's order.
 	Cells []string
-	// Labels are its labels (l) in the namespace, whole, such as "power:cordless", in the event's order.
+	// Labels are its labels (l) in the namespace, whole, its attributes' and its price's, such as "power:cordless" and
+	// "price:XYZ:100", in the event's order.
 	Labels []string
 	// Words are the keys of each field's words, in the order the field gives them; a field with no words has none.
 	Words map[Field][]string
@@ -191,6 +194,9 @@ func (b Builder) Doc(event nostr.Event) (Doc, error) {
 			continue
 		}
 		d.Labels = append(d.Labels, label.Value)
+		if catalogue.IsPriceLabel(label.Value) {
+			continue
+		}
 		name, value, hasValue := catalogue.SplitLabel(label.Value)
 		if !hasValue {
 			value = name // a flag's label is its name
