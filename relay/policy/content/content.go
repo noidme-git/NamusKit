@@ -120,23 +120,37 @@ func (r *rule) refusal(action policy.Action, words, why, field string) policy.Ve
 		Rule: r.id + "." + why, Field: field}}
 }
 
-// Commit opens a draft for each class and field Check found to flag in the event its chain accepted: about the event,
-// for the rule "<id>.<class>", at the field, on its action's clock class, from the policy, at the time the relay
-// decided, naming the event's author, and its address when it has one. A draft holds none of the event's text. Its
-// chain calls it only for the event it just decided, once every rule's Check has run and it accepted the event
+// Commit opens a draft for each class and field Check found to flag in the event its chain accepted, as draft gives
+// it. Its chain calls it only for the event it just decided, once every rule's Check has run and it accepted the event
 // (policy.Committer), and Check keeps only that event's flags.
 func (r *rule) Commit(in policy.Input, _ policy.FactsWriter) {
 	flags := r.pending
 	r.pending = nil
-	refs := []contract.Ref{{Type: contract.RefKey, Value: in.Event.PubKey}}
-	if address, isAddressed := in.Event.Address(); isAddressed {
-		refs = append(refs, contract.Ref{Type: contract.RefAddress, Value: address.String()})
-	}
 	for _, each := range flags {
-		r.open(contract.TicketDraft{
-			Subject:  contract.Ref{Type: contract.RefEvent, Value: in.Event.ID},
-			ReasonID: r.id + "." + each.class, Field: each.field, Class: each.clock, Source: draftSource, At: in.Now,
-			Refs: slices.Clone(refs),
-		})
+		r.open(r.draft(in, each))
 	}
+}
+
+// draft is the draft that puts each before a moderator: about the event of in, for the rule "<id>.<class>", at the
+// field, on its action's clock class, from the policy, at the time the relay decided, naming the event's author, and
+// its address when it has one a draft has room for. A sender chooses its event's identifier, which may be longer than
+// a whole draft (contract.MaxDraftBytes): a draft the spool would refuse for it leaves the address out, and still
+// names the event by its ID. It holds none of the event's text.
+func (r *rule) draft(in policy.Input, each flag) contract.TicketDraft {
+	author := contract.Ref{Type: contract.RefKey, Value: in.Event.PubKey}
+	draft := contract.TicketDraft{
+		Subject:  contract.Ref{Type: contract.RefEvent, Value: in.Event.ID},
+		ReasonID: r.id + "." + each.class, Field: each.field, Class: each.clock, Source: draftSource, At: in.Now,
+		Refs: []contract.Ref{author},
+	}
+	address, isAddressed := in.Event.Address()
+	if !isAddressed {
+		return draft
+	}
+	addressed := draft
+	addressed.Refs = []contract.Ref{author, {Type: contract.RefAddress, Value: address.String()}}
+	if addressed.Validate() != nil {
+		return draft
+	}
+	return addressed
 }

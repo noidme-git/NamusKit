@@ -34,9 +34,9 @@
 // Nothing it answers repeats what the event holds, as a reason's words never do (nostr.Reason): a refusal gives its
 // entry's words, or the rule's own, and the rule "<id>.<class>" with the field, as in
 // "invalid: contact details aren't allowed [content.contact@content]"; a hold names the class alone, or unscreened,
-// as in "restricted: held for review [hold.content.listed]"; and a draft names the event, its author and its
-// address, the rule and the field, never the text a detector matched, so neither its sender nor a draft that leaks
-// tells which words matched.
+// as in "restricted: held for review [hold.content.listed]"; and a draft names the event, the rule and the field, the
+// event's author and, when a draft has room for it, its address, never the text a detector matched, so neither its
+// sender nor a draft that leaks tells which words matched.
 //
 // The rule keeps nothing between events but the flags it found in the event its chain decides, which it drafts only
 // once its chain accepts that event. It does no I/O and no logging: it hands each draft to the func the program gives

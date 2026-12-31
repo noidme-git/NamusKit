@@ -44,6 +44,32 @@ func TestAFlagOpensADraftWithTheRuleAndTheFieldAndNoText(t *testing.T) {
 	}
 }
 
+// TestAFlagsDraftIsOneTheSpoolTakesHoweverLongTheListingsIdentifier: a sender chooses its listing's d, so a listing
+// flagged under one as long as a whole draft may be still opens a draft that reads back: about the event, naming its
+// author, and leaving out the address it has no room for.
+func TestAFlagsDraftIsOneTheSpoolTakesHoweverLongTheListingsIdentifier(t *testing.T) {
+	var box inbox
+	c := chainOf(t, box.open, rule(standard))
+	in := alice.Input(listing(strings.Repeat("s", contract.MaxDraftBytes), "a quibbet", "boxed"), noon)
+	if got := answer(decide(c, &policytest.Facts{}, in)); got != "accept" {
+		t.Fatalf("got %q, want it accepted", got)
+	}
+	want := []contract.TicketDraft{{
+		Subject:  contract.Ref{Type: contract.RefEvent, Value: in.Event.ID},
+		ReasonID: "content.watched", Field: "title", Class: "standard", Source: "policy", At: noon,
+		Refs: []contract.Ref{{Type: contract.RefKey, Value: alice.Signer.PublicKey()}},
+	}}
+	if len(box.drafts) != 1 {
+		t.Fatalf("got %d drafts, want one", len(box.drafts))
+	}
+	if err := box.drafts[0].Validate(); err != nil {
+		t.Errorf("the spool refuses the draft: %v", err)
+	}
+	if !reflect.DeepEqual(box.drafts, want) {
+		t.Errorf("got a draft with %d references, want %+v", len(box.drafts[0].Refs), want)
+	}
+}
+
 // TestAFlagOpensOneDraftForEachClassAndField: however often the screen finds a flagged class in one field, the rule
 // opens one draft for it there, in the order the fields are read; and a note, which has no address, names its
 // author alone.
