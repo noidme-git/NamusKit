@@ -6,6 +6,8 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), with
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-31
+
 The kits had no versions before 0.1.0 and were used from `main`. This section lists what changed on `main` after commit
 53b649c84 (23 December 2026) that code built on an earlier `main` notices.
 
@@ -1229,4 +1231,11 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **The repository:** the documentation website builds again: its landing page lists only the kits that are library
   products in `Package.swift`, so the component gallery and the UI tests' harness no longer stop the build (65a9f8909).
 
-[Unreleased]: https://github.com/noidme-git/NamusKit/commits/main
+### Known issues
+
+- **NamusKitUI:** on an iPhone, a conversation (`ConversationTemplate`) can open, or rest after a message is sent, with
+  its newest message about the composer's height above the composer. It happens most when the messages only just fill
+  the screen. No message is hidden.
+
+[Unreleased]: https://github.com/noidme-git/NamusKit/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/noidme-git/NamusKit/releases/tag/0.1.0
