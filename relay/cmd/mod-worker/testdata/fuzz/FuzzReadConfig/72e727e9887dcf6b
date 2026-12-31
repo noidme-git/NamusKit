@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1, \"instance\": \"instance.json\",\n\t\t\"relay\": {\"url\": \"ws://[::1]:7777/\", \"maxMessage\": 131072, \"socketOnly\": true},\n\t\t\"store\": [\"relay-store\"], \"drafts\": \"/srv/worker/drafts\",\n\t\t\"bans\": \"/srv/worker/bans\"}")

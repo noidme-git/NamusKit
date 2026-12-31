@@ -84,6 +84,7 @@ func TestTheSettingIsReadStrictly(t *testing.T) {
 			dir := testkit.TempDir(t, nil)
 			path := writeSetting(t, dir)
 			tc.edit.apply(t, dir)
+			hookSettings(t, dir)
 			_, err := readSetting(path)
 			if tc.path == "" {
 				if err == nil {
@@ -117,7 +118,13 @@ func TestTheProfileGivesStandingToTheKeysItsListNames(t *testing.T) {
 	path := writeSetting(t, dir)
 	edit{"moderation.json", []string{`"catalogue": "catalogue.json",`,
 		`"catalogue": "catalogue.json", "standing": "lists/standing",`}}.apply(t, dir)
-	writeFile(t, filepath.Join(dir, "lists", "standing"), "# The reporters the desk trusts.\n\n"+trusted+"\n")
+	hookSettings(t, dir)
+	list := func(text string) {
+		t.Helper()
+		testkit.CheckSeeds(t, "FuzzReadStanding", []byte(text))
+		writeFile(t, filepath.Join(dir, "lists", "standing"), text)
+	}
+	list("# The reporters the desk trusts.\n\n" + trusted + "\n")
 	s, err := readSetting(path)
 	if err != nil {
 		t.Fatalf("readSetting: %v", err)
@@ -128,7 +135,7 @@ func TestTheProfileGivesStandingToTheKeysItsListNames(t *testing.T) {
 		}
 	}
 
-	writeFile(t, filepath.Join(dir, "lists", "standing"), trusted+"\n"+"not a key\n")
+	list(trusted + "\n" + "not a key\n")
 	if _, err := readSetting(path); err == nil || !strings.Contains(err.Error(), "line 2") ||
 		strings.Contains(err.Error(), "not a key\n") {
 		t.Errorf("readSetting of a list with a line that isn't a key = %v, want it refused at line 2", err)

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -269,6 +270,8 @@ func TestTheExportRouteListensOnLoopbackAlone(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := good
 			tc.change(&c)
+			testkit.CheckSeeds(t, "FuzzReadConfig", configServing(fmt.Sprintf(
+				`"export":{"listen":%q,"origin":%q,"burst":%d}`, c.Listen, c.Origin, c.Burst)))
 			var collected strict.Collector
 			c.check("$.export", &collected)
 			var refusals strict.Errors

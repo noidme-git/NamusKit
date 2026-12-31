@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("# The reporters the desk trusts.\n\n7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f\n")

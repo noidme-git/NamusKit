@@ -158,6 +158,7 @@ func TestASessionForNoMemberIsRefused(t *testing.T) {
 		{`{"v":1,"op":"queue"}`, "$.op: " + string(strict.UnknownKey)},
 	}
 	for _, test := range tests {
+		testkit.CheckSeeds(t, "FuzzOpenSession", []byte(test.opening+"\n"))
 		conn, err := control.DialSocket(t.Context(), socket)
 		if err != nil {
 			t.Fatal(err)
