@@ -153,16 +153,21 @@ func configString(s string) string {
 }
 
 // policyPlugin renders the program strfry runs as its write-policy plugin, which runs the instance's write policy,
-// relay-policy, with policy's profile and its state folder: strfry runs a plugin by its path alone. It names no ban
-// file and no catalogue, which the instance doesn't name yet.
-func policyPlugin(where layout, policy instance.Module) File {
+// relay-policy, as strfry runs a plugin by its path alone, and as relay's user: with policy's profile, its state
+// folder, relay's ban list and, when policy names one, the catalogue in force. It names no spool of ticket drafts, so
+// a profile whose content rule flags doesn't build (readPolicyProfile).
+func policyPlugin(where layout, policy, relay instance.Module) File {
 	script := "#!/bin/sh\n" +
 		"# The relay's write-policy plugin, rendered from the instance.\n" +
 		"# Render it again rather than edit it: the next render replaces it.\n" +
 		"exec " + shellWord(where.program("relay-policy")) +
-		" --profile " + shellWord(where.profile(policy.Profile)) +
-		" --state " + shellWord(policy.Data) + "\n"
-	return File{Path: onHost(where.policyPlugin()), Mode: executable, Data: []byte(script)}
+		" --profile " + shellWord(where.inInstanceFolder(policy.Profile)) +
+		" --state " + shellWord(policy.Data) +
+		" --bans " + shellWord(bans(relay))
+	if policy.Catalogue != "" {
+		script += " --catalogue " + shellWord(where.inInstanceFolder(policy.Catalogue))
+	}
+	return File{Path: onHost(where.policyPlugin()), Mode: executable, Data: []byte(script + "\n")}
 }
 
 // shellWord is s as one word of a POSIX shell's command, whatever it holds: in single quotes, with each single quote

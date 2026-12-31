@@ -40,6 +40,32 @@ func TestPolicyPluginKeepsEachPathOneWord(t *testing.T) {
 	}
 }
 
+func TestPolicyPluginNamesTheBanListAndTheCatalogueInForce(t *testing.T) {
+	const tools = `{"v":1,"version":3,"namespace":"shop","attributes":[],` +
+		`"categories":[{"id":"tools"},{"id":"saws","parent":"tools"}]}`
+	const runs = "exec '/opt/relay/mini/bin/relay-policy' --profile '/etc/relay/mini/policy.json'" +
+		" --state '/var/lib/mini/policy' --bans '/var/lib/mini/relay/bans.jsonl'"
+	tests := []struct {
+		name, modules string
+		profiles      map[string]string
+		want          string // the line that runs relay-policy
+	}{
+		{"no catalogue in force", relayWithPolicy, map[string]string{"policy.json": policyOf(acceptOneAndSeven)}, runs},
+		{"the catalogue in force, which the policy's rules check listings against", relayWithCataloguedPolicy,
+			map[string]string{"policy.json": policyOf(checkedListings), "lists/catalogue.json": tools},
+			runs + " --catalogue '/etc/relay/mini/lists/catalogue.json'"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			folder := miniFolder(test.modules, test.profiles)
+			plugin := rendered(t, parsed(t, folder, "mini.json"), folder)["host/opt/relay/mini/policy-plugin"]
+			if !hasLine(string(plugin.Data), test.want) {
+				t.Errorf("the plugin:\n%s\nwant the line\n%s", plugin.Data, test.want)
+			}
+		})
+	}
+}
+
 func TestNoPolicyNoPlugin(t *testing.T) {
 	folder := miniFolder(relayOnly, nil)
 	files := rendered(t, parsed(t, folder, "mini.json"), folder)

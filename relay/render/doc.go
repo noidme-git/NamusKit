@@ -4,12 +4,15 @@
 // host's root gains; and under tunnel/, the routes its tunnel takes. The render never writes, copies or starts
 // anything itself.
 //
-// It renders, for an instance that runs a relay, the relay's configuration, strfry.conf, and, when the instance runs a
-// write policy, the plugin strfry runs it through: a script that runs relay-policy with the policy's profile and its
-// state folder, as strfry runs a plugin by its path alone. It gives relay-policy no ban file and no catalogue, which
-// the instance doesn't name yet: a bans rule reads an empty list, and a profile with a catalogue or price rule, or a
-// quota's cap that binds listings in a category, doesn't build, so relay-policy can't start and strfry refuses every
-// event a client sends.
+// It renders, for an instance that runs a relay, the relay's configuration, strfry.conf, and, when the instance runs
+// a write policy, the plugin strfry runs it through: a script that runs relay-policy, as strfry runs a plugin by its
+// path alone, with the policy's profile, its state folder, the relay's ban list and, when the policy module names
+// one, the catalogue in force (instance.Module.Catalogue). The render builds the policy's profile as relay-policy
+// does, with the same rules (package rules) and that catalogue, and refuses one relay-policy couldn't build, each
+// fault at its path in the profile: a rule relay-policy has none of, a catalogue or price rule, or a quota's cap
+// that binds listings in a category, with no catalogue in force, and a content rule that flags, as the script names
+// no spool for ticket drafts. So strfry never runs a plugin that can't start, which would have it refuse every event
+// a client sends.
 //
 // Each module listens on its port on the host's IPv6 loopback alone (instance.Loopback), where the tunnel's routes
 // reach it. strfry.conf binds the relay there, and the search relay listens there and reads its relay there. Each
@@ -66,8 +69,8 @@
 //     configurations;
 //   - /etc/systemd/system, /etc/sysusers.d and /etc/tmpfiles.d hold the units, the users and the data folders;
 //   - /etc/relay/<name> is the instance's folder as its operator keeps it: the instance file, as <name>.json, its
-//     profiles and their lists, which the deploy step puts there, so a profile sits at /etc/relay/<name>/<its path in
-//     the instance>;
+//     profiles and their lists, and the catalogue in force, which the deploy step puts there, so each sits at
+//     /etc/relay/<name>/<its path in the instance>;
 //   - /run/<name>-<module> is the folder systemd makes for a service that serves a control socket, its user's alone,
 //     while the service runs.
 //
@@ -96,7 +99,8 @@
 // the instance's file lists them in: its modules by name, each module's prunes by their kinds and then their age, and
 // each prune's kinds by number.
 //
-// It reads the profiles through the folder it's given, and works on values: no other I/O, no clock and no logging.
+// It reads the profiles and the catalogue in force through the folder it's given, and works on values: no other I/O,
+// no clock and no logging.
 //
 // Level: molecule.
 package render

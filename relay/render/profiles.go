@@ -2,14 +2,12 @@ package render
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io/fs"
 	"slices"
-	"strconv"
-	"strings"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/catalogue"
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/gate"
 	"github.com/noidme-git/NamusKit/relay/gate/budget"
@@ -18,6 +16,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/policy"
 	"github.com/noidme-git/NamusKit/relay/policy/access"
 	"github.com/noidme-git/NamusKit/relay/policy/profile"
+	"github.com/noidme-git/NamusKit/relay/policy/rules"
 	"github.com/noidme-git/NamusKit/relay/policy/shape"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
@@ -30,7 +29,7 @@ type profiles struct {
 }
 
 // readProfiles reads, from folder, the profiles of the modules the instance runs that the render reads: the gate's,
-// with gate.ParseProfile, and the write policy's, with profile.Load and its rules' options.
+// with gate.ParseProfile, and the write policy's, as its plugin builds it (readPolicyProfile).
 func readProfiles(in instance.Instance, running modules, folder fs.FS) (profiles, error) {
 	read := profiles{policy: unboundedPolicy()}
 	if gateModule, runs := running[instance.Gate]; runs {
@@ -41,7 +40,7 @@ func readProfiles(in instance.Instance, running modules, folder fs.FS) (profiles
 		read.budget = parsed.Budget
 	}
 	if policyModule, runs := running[instance.Policy]; runs {
-		limits, err := readPolicyProfile(policyModule.Profile, folder)
+		limits, err := readPolicyProfile(policyModule, folder)
 		if err != nil {
 			return profiles{}, err
 		}
@@ -93,12 +92,22 @@ const (
 	rateRule  = "rate"
 )
 
-// readPolicyProfile reads the write policy's profile at path in folder: the whole file strictly, as profile.Load
-// reads it, and then the options of each rule that gives a bound or a bucket, as the rule's package defines them.
-// It refuses, each at its path in the profile, the faults those rules would refuse in what the render reads of them;
-// the policy checks the rest of its profile as it starts.
-func readPolicyProfile(path string, folder fs.FS) (policyLimits, error) {
-	if _, err := profile.Load(folder, path); err != nil {
+// readPolicyProfile reads the write policy's profile in folder and builds it as its plugin, relay-policy, does: with
+// every rule package's rules (rules.Registry), the catalogue in force policy names (readCatalogue), and no ticket
+// drafts, as the plugin the render writes is given no spool for them. So it refuses, each at its path in the profile,
+// every fault that would keep the plugin from starting, which would have strfry refuse every event a client sends.
+// Then it reads what the rules that give a bound or a bucket give, from their options, as their packages define them.
+func readPolicyProfile(policy instance.Module, folder fs.FS) (policyLimits, error) {
+	path := policy.Profile
+	loaded, err := profile.Load(folder, path)
+	if err != nil {
+		return policyLimits{}, profileError(path, err)
+	}
+	inForce, err := readCatalogue(policy.Catalogue, folder)
+	if err != nil {
+		return policyLimits{}, err
+	}
+	if _, err := profile.Build(loaded, profile.Deps{Rules: rules.Registry(inForce, nil)}); err != nil {
 		return policyLimits{}, profileError(path, err)
 	}
 	data, err := fs.ReadFile(folder, path)
@@ -115,37 +124,34 @@ func readPolicyProfile(path string, folder fs.FS) (policyLimits, error) {
 		return policyLimits{}, profileError(path, err)
 	}
 	limits := unboundedPolicy()
-	read := optionsReader{}
 	var rates []access.RateOptions // taken once every kinds rule is read: which events a rate paces needs them all
-	for index, entry := range file.Rules {
-		read.at = "$.rules[" + strconv.Itoa(index) + "].options"
-		read.raw = entry.Options
+	for _, entry := range file.Rules {
+		var err error // profile.Build took each rule's options, so each decodes as its rule decoded it
 		switch entry.Rule {
 		case kindsRule:
 			var options shape.KindsOptions
-			if read.decode(&options) {
+			if err = decodeOptions(entry.Options, &options); err == nil {
 				limits.taken = limits.taken.only(options.Accept)
 			}
 		case datesRule:
 			var options shape.DatesOptions
-			if read.decode(&options) {
-				limits.addDates(options, &read)
+			if err = decodeOptions(entry.Options, &options); err == nil {
+				limits.addDates(options)
 			}
 		case sizeRule:
 			var options shape.SizeOptions
-			if read.decode(&options) {
-				limits.addSizes(options, &read)
+			if err = decodeOptions(entry.Options, &options); err == nil {
+				limits.addSizes(options)
 			}
 		case rateRule:
 			var options access.RateOptions
-			if read.decode(&options) {
-				checkBuckets(options, &read)
+			if err = decodeOptions(entry.Options, &options); err == nil {
 				rates = append(rates, options)
 			}
 		}
-	}
-	if err := read.refusals.Err(); err != nil {
-		return policyLimits{}, profileError(path, err)
+		if err != nil {
+			return policyLimits{}, profileError(path, err)
+		}
 	}
 	for _, options := range rates {
 		limits.addRate(options)
@@ -153,67 +159,54 @@ func readPolicyProfile(path string, folder fs.FS) (policyLimits, error) {
 	return limits, nil
 }
 
-// optionsReader reads one rule's options at a time, gathering every refusal at its path in the profile.
-type optionsReader struct {
-	at       string // the options' path in the profile
-	raw      json.RawMessage
-	refusals strict.Collector
+// readCatalogue reads the catalogue in force at path in folder, as the plugin reads the one --catalogue names as it
+// starts, at whatever edition it is (catalogue.Parse); nil when the instance names none.
+func readCatalogue(path string, folder fs.FS) (*catalogue.Catalogue, error) {
+	if path == "" {
+		return nil, nil
+	}
+	data, err := fs.ReadFile(folder, path)
+	if err != nil {
+		return nil, fmt.Errorf("render: the catalogue %s: %w", path, err)
+	}
+	inForce, err := catalogue.Parse(data, 0)
+	if err != nil {
+		return nil, fmt.Errorf("render: the catalogue %s: %w", path, err)
+	}
+	return inForce, nil
 }
 
-// decode reads the options into v strictly, as the rule's package reads them, and reports whether it took them.
-// Options the profile leaves out leave v as it is.
-func (r *optionsReader) decode(v any) bool {
-	if r.raw == nil {
-		return true
+// decodeOptions reads a rule's options into v strictly, as the rule's package reads them. Options the profile leaves
+// out leave v as it is.
+func decodeOptions(raw json.RawMessage, v any) error {
+	if raw == nil {
+		return nil
 	}
-	err := strict.Decode(r.raw, v)
-	if err == nil {
-		return true
-	}
-	if refusals, isErrors := errors.AsType[strict.Errors](err); isErrors {
-		for _, refusal := range refusals {
-			r.refuse(refusal.Path, refusal.Problem)
-		}
-	} else {
-		r.refuse("$", strict.ValueRefused)
-	}
-	return false
-}
-
-// refuse records problem at path under the options.
-func (r *optionsReader) refuse(path string, problem strict.Problem) {
-	r.refusals.Refuse(r.at+strings.TrimPrefix(path, "$"), problem)
+	return strict.Decode(raw, v)
 }
 
 // addDates bounds each kind a dates rule's window lists by the window's past and ahead, in whole seconds as the rule
-// counts them. It refuses a window with no past or no ahead with shape.NoDuration, as the rule does.
-func (p *policyLimits) addDates(options shape.DatesOptions, read *optionsReader) {
-	for index, window := range options.Windows {
-		at := "$.windows[" + strconv.Itoa(index) + "]"
-		ends := []struct {
-			name   string
+// counts them. The rule takes no window that leaves either out.
+func (p *policyLimits) addDates(options shape.DatesOptions) {
+	for _, window := range options.Windows {
+		for _, end := range []struct {
 			given  *config.Duration
 			bounds perKind
-		}{{"past", window.Past, p.past}, {"ahead", window.Ahead, p.ahead}}
-		for _, end := range ends {
-			if end.given == nil {
-				read.refuse(at+"."+end.name, shape.NoDuration)
-				continue
+		}{{window.Past, p.past}, {window.Ahead, p.ahead}} {
+			if end.given != nil {
+				end.bounds.tighten(window.Kinds, int64(time.Duration(*end.given)/time.Second))
 			}
-			end.bounds.tighten(window.Kinds, int64(time.Duration(*end.given)/time.Second))
 		}
 	}
 }
 
 // addSizes bounds each kind a size rule's limits list by the limits it gives: its tags, each tag string's bytes, its
-// size as JSON, and its content's length, in code points or in bytes, either of which bounds the code points. It
-// refuses a count below zero with shape.BadCount, and a content length in no unit or in both with shape.OneUnit, as
-// the rule does.
-func (p *policyLimits) addSizes(options shape.SizeOptions, read *optionsReader) {
-	for index, limits := range options.Limits {
-		at := "$.limits[" + strconv.Itoa(index) + "]"
-		if count, isGiven := countOf(limits.MaxTags, at+".maxTags", read); isGiven {
-			p.tags.tighten(limits.Kinds, count)
+// size as JSON, and its content's length, in code points or in bytes, either of which bounds the code points. The
+// rule takes no count below zero, and a content length in one unit alone.
+func (p *policyLimits) addSizes(options shape.SizeOptions) {
+	for _, limits := range options.Limits {
+		if limits.MaxTags != nil {
+			p.tags.tighten(limits.Kinds, int64(*limits.MaxTags))
 		}
 		if limits.MaxTagValue != nil {
 			p.tagValue.tighten(limits.Kinds, int64(*limits.MaxTagValue))
@@ -223,46 +216,10 @@ func (p *policyLimits) addSizes(options shape.SizeOptions, read *optionsReader) 
 		}
 		switch content := limits.MaxContent; {
 		case content == nil:
-		case (content.Bytes == nil) == (content.CodePoints == nil):
-			read.refuse(at+".maxContent", shape.OneUnit)
 		case content.Bytes != nil:
 			p.content.tighten(limits.Kinds, int64(*content.Bytes))
-		default:
-			if count, isGiven := countOf(content.CodePoints, at+".maxContent.codepoints", read); isGiven {
-				p.content.tighten(limits.Kinds, count)
-			}
-		}
-	}
-}
-
-// countOf is a count a rule's options give at path, and whether they give one; it refuses a count below zero with
-// shape.BadCount.
-func countOf(given *int, path string, read *optionsReader) (int64, bool) {
-	switch {
-	case given == nil:
-		return 0, false
-	case *given < 0:
-		read.refuse(path, shape.BadCount)
-		return 0, false
-	}
-	return int64(*given), true
-}
-
-// checkBuckets refuses a rate rule's bucket whose burst is below 1 with access.BadBurst, and one whose refill isn't
-// above zero with access.BadRate, as the rule does.
-func checkBuckets(options access.RateOptions, read *optionsReader) {
-	for _, bucket := range []struct {
-		name  string
-		given *access.Bucket
-	}{{"network", options.Network}, {"key", options.Key}} {
-		if bucket.given == nil {
-			continue
-		}
-		if bucket.given.Burst < 1 {
-			read.refuse("$."+bucket.name+".burst", access.BadBurst)
-		}
-		if !(bucket.given.PerSecond > 0) {
-			read.refuse("$."+bucket.name+".perSecond", access.BadRate)
+		case content.CodePoints != nil:
+			p.content.tighten(limits.Kinds, int64(*content.CodePoints))
 		}
 	}
 }

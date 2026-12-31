@@ -7,7 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/noidme-git/NamusKit/relay/catalogue"
 	"github.com/noidme-git/NamusKit/relay/policy/access"
+	"github.com/noidme-git/NamusKit/relay/policy/content"
+	"github.com/noidme-git/NamusKit/relay/policy/listing"
+	"github.com/noidme-git/NamusKit/relay/policy/profile"
 	"github.com/noidme-git/NamusKit/relay/policy/shape"
 	"github.com/noidme-git/NamusKit/relay/render"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -15,6 +19,15 @@ import (
 
 // gateOn is a gate module whose profile is gate.json.
 const gateOn = `,{"module":"gate","data":"/var/lib/mini/gate","port":7778,"profile":"gate.json"}`
+
+// relayWithCataloguedPolicy is a relay and a write policy whose profile is policy.json, with the catalogue in force
+// at lists/catalogue.json.
+const relayWithCataloguedPolicy = relayOnly + `,{"module":"policy","data":"/var/lib/mini/policy",` +
+	`"profile":"policy.json","catalogue":"lists/catalogue.json"}`
+
+// checkedListings are a write policy's rules that take listings (kind 30402) whose topics name a category in the
+// catalogue in force.
+const checkedListings = `{"rule":"kinds","options":{"accept":[30402]}},{"rule":"catalogue","options":{"kinds":[30402]}}`
 
 func TestRenderRefuses(t *testing.T) {
 	tests := []struct {
@@ -67,6 +80,27 @@ func TestRenderRefuses(t *testing.T) {
 			profiles: map[string]string{"policy.json": policyOf(
 				`{"rule":"rate","options":{"key":{"burst":5,"perSecond":0}}}`)},
 			refusal: &strict.Error{Path: "$.rules[0].options.key.perSecond", Problem: access.BadRate}},
+		{name: "a rule the write policy has none of", modules: relayWithPolicy,
+			profiles: map[string]string{"policy.json": policyOf(acceptOneAndSeven + `,{"rule":"kind"}`)},
+			refusal:  &strict.Error{Path: "$.rules[1].rule", Problem: profile.UnknownRule}, names: "policy.json"},
+		{name: "a catalogue rule, and no catalogue in force", modules: relayWithPolicy,
+			profiles: map[string]string{"policy.json": policyOf(checkedListings)},
+			refusal:  &strict.Error{Path: "$.rules[1].options", Problem: listing.NoCatalogue}, names: "policy.json"},
+		{name: "a flag, as the plugin takes no ticket drafts", modules: relayWithPolicy,
+			profiles: map[string]string{"policy.json": policyOf(acceptOneAndSeven + `,{"rule":"content","options":` +
+				`{"screen":"@lists/screen.json","fields":[{"kinds":[1],"content":true}],` +
+				`"on":[{"classes":["link"],"action":"flag","clock":"review"}]}}`),
+				"lists/screen.json": string(readFile(t, "../templates/policy/lists/screen.json"))},
+			refusal: &strict.Error{Path: "$.rules[1].options.on[0].action", Problem: content.NoDrafts},
+			names:   "policy.json"},
+		{name: "a catalogue in force the folder doesn't hold", modules: relayWithCataloguedPolicy,
+			profiles: map[string]string{"policy.json": policyOf(checkedListings)}, is: fs.ErrNotExist,
+			names: "lists/catalogue.json"},
+		{name: "a catalogue in force its package refuses", modules: relayWithCataloguedPolicy,
+			profiles: map[string]string{"policy.json": policyOf(checkedListings),
+				"lists/catalogue.json": `{"v":1,"version":0,"namespace":"shop","attributes":[],` +
+					`"categories":[{"id":"tools"}]}`},
+			refusal: &strict.Error{Path: "$.version", Problem: catalogue.NotAVersion}, names: "lists/catalogue.json"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

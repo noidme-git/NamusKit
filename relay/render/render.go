@@ -51,14 +51,15 @@ const ErrSearchWithoutRelay Error = "render: the instance runs a search relay an
 const ErrDataFolderNotPlain Error = "render: a data folder that isn't plain names joined by slashes, as systemd's " +
 	"units and tmpfiles.d's lines take one"
 
-// Render renders the files that run in on its host, reading the profiles it names from folder, the folder of in's
-// file, by their paths in in. It gives them sorted by path, and gives the same files, byte for byte, each time it
-// renders an instance from the same profiles, whatever order the instance lists its sets in. Each module keeps its
-// state in the data folder the instance names for it. It refuses an instance that runs a write policy or a search
-// relay and no relay (ErrPolicyWithoutRelay, ErrSearchWithoutRelay); one whose name can't name its services' users
-// (ErrNameNotAUser); a data folder that systemd's files would read as another (ErrDataFolderNotPlain); and a profile
-// it can't read: one folder doesn't hold, or one its package refuses, with that package's error, naming the
-// profile's path in the instance.
+// Render renders the files that run in on its host, reading the profiles and the catalogue in force it names from
+// folder, the folder of in's file, by their paths in in. It gives them sorted by path, and gives the same files,
+// byte for byte, each time it renders an instance from the same profiles, whatever order the instance lists its sets
+// in. Each module keeps its state in the data folder the instance names for it. It refuses an instance that runs a
+// write policy or a search relay and no relay (ErrPolicyWithoutRelay, ErrSearchWithoutRelay); one whose name can't
+// name its services' users (ErrNameNotAUser); a data folder that systemd's files would read as another
+// (ErrDataFolderNotPlain); and a profile or a catalogue it can't read: one folder doesn't hold, or one its package
+// refuses, a write policy's profile its plugin can't build among them (profile.Build's refusals), with that
+// package's error, naming the file's path in the instance.
 func Render(in instance.Instance, folder fs.FS) ([]File, error) {
 	if err := checkDataFolders(in); err != nil {
 		return nil, err
@@ -93,9 +94,9 @@ func Render(in instance.Instance, folder fs.FS) ([]File, error) {
 			}
 			files = append(files, document)
 		}
-	}
-	if policy, runs := running[instance.Policy]; runs {
-		files = append(files, policyPlugin(where, policy))
+		if policy, runs := running[instance.Policy]; runs {
+			files = append(files, policyPlugin(where, policy, relay))
+		}
 	}
 	if routes, isReached := tunnelRoutes(in); isReached {
 		files = append(files, routes)

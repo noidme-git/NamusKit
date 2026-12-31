@@ -6,8 +6,8 @@ import (
 
 // TestEachModuleKeepsItsDataInTheFolderTheInstanceNames: the instance names where each module keeps its state, and
 // the render writes that folder wherever a file names one: the folder tmpfiles.d makes for the module's user, the
-// relay's database in the relay's, the folders a service may write, the relay's database in strfry.conf, the write
-// policy's state in its plugin, and the folder the relay's prunes write.
+// relay's database and ban list in the relay's, the folders a service may write, the relay's database in strfry.conf,
+// the write policy's state and the relay's ban list in its plugin, and the folder the relay's prunes write.
 func TestEachModuleKeepsItsDataInTheFolderTheInstanceNames(t *testing.T) {
 	folder := miniFolder(`{"module":"relay","data":"/srv/mini/relay-store","port":7777,`+
 		`"retention":{"events":[{"kinds":[1059],"after":"7d"}]}},`+
@@ -20,6 +20,7 @@ func TestEachModuleKeepsItsDataInTheFolderTheInstanceNames(t *testing.T) {
 		"host/etc/tmpfiles.d/mini.conf": {
 			"d /srv/mini/relay-store 0700 mini-relay mini-relay -",
 			"d /srv/mini/relay-store/db 0700 mini-relay mini-relay -",
+			"f /srv/mini/relay-store/bans.jsonl 0600 mini-relay mini-relay -",
 			"d /srv/mini/policy-state 0700 mini-relay mini-relay -",
 			"d /srv/mini/gate-store 0700 mini-gate mini-gate -",
 		},
@@ -28,7 +29,8 @@ func TestEachModuleKeepsItsDataInTheFolderTheInstanceNames(t *testing.T) {
 		"host/etc/systemd/system/mini-prune.service": {"ReadWritePaths=/srv/mini/relay-store"},
 		"host/opt/relay/mini/strfry.conf":            {`db = "/srv/mini/relay-store/db/"`},
 		"host/opt/relay/mini/policy-plugin": {`exec '/opt/relay/mini/bin/relay-policy' ` +
-			`--profile '/etc/relay/mini/policy.json' --state '/srv/mini/policy-state'`},
+			`--profile '/etc/relay/mini/policy.json' --state '/srv/mini/policy-state' ` +
+			`--bans '/srv/mini/relay-store/bans.jsonl'`},
 	} {
 		file, isGiven := files[path]
 		if !isGiven {

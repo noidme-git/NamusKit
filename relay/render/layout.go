@@ -34,8 +34,9 @@ func (l layout) policyPlugin() string {
 	return l.release() + "/policy-plugin"
 }
 
-// profile is the path of one of the instance's profiles, given by its path in the instance.
-func (l layout) profile(path string) string {
+// inInstanceFolder is the path on the host of a file in the instance's folder, given by its path in the instance: a
+// profile, a list file beside one, or the catalogue in force.
+func (l layout) inInstanceFolder(path string) string {
 	return "/etc/relay/" + l.name + "/" + path
 }
 
@@ -73,7 +74,7 @@ func (l layout) commandConfig(module instance.ModuleKind) string {
 // instanceFile is the path of the instance file, in the instance's folder beside its profiles, named for the
 // instance: the file a command that runs an instance's module is given.
 func (l layout) instanceFile() string {
-	return l.profile(l.name + ".json")
+	return l.inInstanceFolder(l.name + ".json")
 }
 
 // runtimeFolder is the name of the folder systemd makes under /run for module's service while it runs, its user's
