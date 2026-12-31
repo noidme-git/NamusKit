@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"maxMessage\":65536,\"scan\":[\"relay\",\"scan\"],\"url\":\"ws://[::1]:7777/\"}")

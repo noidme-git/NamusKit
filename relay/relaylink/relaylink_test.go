@@ -113,7 +113,7 @@ func TestOpenRefusesARelayItCantRead(t *testing.T) {
 	for _, c := range []Config{{URL: "ws://[::1]:7777/", SocketOnly: true},
 		{URL: "ws://[::1]:7777/", MaxMessage: 1 << 16, Scan: []string{}},
 		{URL: "ws://[::1]:7777/", MaxMessage: 1 << 16, Scan: []string{"relay", "scan"}}} {
-		if _, err := c.Open(clock); !errors.Is(err, follow.ErrOptions) {
+		if _, err := hook(t, c).Open(clock); !errors.Is(err, follow.ErrOptions) {
 			t.Errorf("Open(%+v) = %v, want follow.ErrOptions", c, err)
 		}
 	}
@@ -221,7 +221,7 @@ func TestTheRelaySaysHowItsStoredEventsAreRead(t *testing.T) {
 	}
 	for _, c := range []Config{with(func(c *Config) { c.Scan = scan }), with(func(c *Config) { c.SocketOnly = true })} {
 		var refusals strict.Collector
-		if c.Check("$.relay", &refusals); refusals.Err() != nil {
+		if hook(t, c).Check("$.relay", &refusals); refusals.Err() != nil {
 			t.Errorf("Check refused %+v: %v", c, refusals.Err())
 		}
 	}
@@ -243,7 +243,7 @@ func TestTheRelaySaysHowItsStoredEventsAreRead(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var collected strict.Collector
-			tc.relay.Check("$.relay", &collected)
+			hook(t, tc.relay).Check("$.relay", &collected)
 			var refusals strict.Errors
 			if err := collected.Err(); !errors.As(err, &refusals) || len(refusals) != 1 ||
 				refusals[0].Path != tc.path || refusals[0].Problem != tc.problem {
