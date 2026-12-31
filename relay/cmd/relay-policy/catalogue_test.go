@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
@@ -74,6 +75,11 @@ func TestTheRulesReadTheCatalogueInForce(t *testing.T) {
 			"relay-policy: --profile: $.rules[1].options.file: unknown key\n"},
 	} {
 		t.Run(each.name, func(t *testing.T) {
+			profile, err := os.ReadFile(filepath.Join(folder, each.profile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			hookProfile(t, profile)
 			args := append([]string{"--profile", filepath.Join(folder, each.profile), "--state", t.TempDir()},
 				each.args...)
 			if log, status := startPolicy(t, args...).end(); status != 1 || log != each.log {

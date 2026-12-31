@@ -30,8 +30,10 @@ const contentRule = `{"rule": "content", "options": {"screen": "@lists/screen.js
 // and gives the flags that name it, a new state folder and the drafts folder drafts.
 func contentFlags(t *testing.T, drafts string) []string {
 	t.Helper()
+	profile := profileJSON(`"reasons": {"ruleRefs": true},`, kindsRule, contentRule)
+	hookProfile(t, []byte(profile))
 	folder := testkit.TempDir(t, map[string]string{
-		"profile.json":      profileJSON(`"reasons": {"ruleRefs": true},`, kindsRule, contentRule),
+		"profile.json":      profile,
 		"lists/screen.json": watchScreen,
 	})
 	return []string{"--profile", filepath.Join(folder, "profile.json"), "--state", t.TempDir(), "--drafts", drafts}

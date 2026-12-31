@@ -74,9 +74,11 @@ func listingsChain(t *testing.T, tray *draftTray) *chain.Chain {
 
 // decideListing is the chain's decision about event, signed by the key seed names and sent from a network of its
 // own, at listingsNow, which the chain then records in f, as the plugin does; as a relay's reply reads it: "accept",
-// or the reason it refused or held the event with.
-func decideListing(c *chain.Chain, f *policytest.Facts, seed string, event nostr.Event) (string, policy.Input) {
+// or the reason it refused or held the event with. The seeds of FuzzPublicListings hold the event.
+func decideListing(t *testing.T, c *chain.Chain, f *policytest.Facts, seed string, event nostr.Event) (string, policy.Input) {
+	t.Helper()
 	in := policytest.NewSender(seed).Input(event, listingsNow)
+	hookListing(t, in.Raw)
 	d := c.Decide(in, f)
 	c.Commit(in, d, f)
 	if d.Action == policy.Accept {
@@ -216,7 +218,7 @@ func TestThePublicListingsTemplate(t *testing.T) {
 			tray := &draftTray{}
 			c := listingsChain(t, tray)
 			f := &policytest.Facts{Now: func() time.Time { return listingsNow }}
-			if got, _ := decideListing(c, f, "bob", each.event); got != each.want {
+			if got, _ := decideListing(t, c, f, "bob", each.event); got != each.want {
 				t.Errorf("got %q, want %q", got, each.want)
 			}
 			if drafts := tray.take(); len(drafts) != 0 {
@@ -238,20 +240,20 @@ func TestThePublicListingsTemplateFlagsALinkOnceAKeysFirstListingIsApproved(t *t
 	listing := func(identifier, content string, made time.Time) nostr.Event {
 		return nostr.Event{CreatedAt: made.Unix(), Kind: 30402, Tags: sawTags(identifier), Content: content}
 	}
-	first, in := decideListing(c, f, "carol", listing("saw-1", "A sharp hand saw.", listingsNow))
+	first, in := decideListing(t, c, f, "carol", listing("saw-1", "A sharp hand saw.", listingsNow))
 	if first != "restricted: held for review [hold.new-key]" {
 		t.Fatalf("the first listing: got %q, want it held", first)
 	}
 	held := f.Holds[in.Event.ID]
 	held.Approved = true
 	f.Holds[in.Event.ID] = held
-	imported, _ := decideListing(c, f, "carol", listing("saw-1", "A sharp hand saw.", listingsNow))
+	imported, _ := decideListing(t, c, f, "carol", listing("saw-1", "A sharp hand saw.", listingsNow))
 	if imported != "accept" {
 		t.Fatalf("the approved listing, imported: got %q, want it accepted", imported)
 	}
 
 	withLink := listing("saw-2", "A saw like the one at https://shop.example.com/saw", listingsNow)
-	got, in := decideListing(c, f, "carol", withLink)
+	got, in := decideListing(t, c, f, "carol", withLink)
 	if got != "accept" {
 		t.Fatalf("a listing with a link: got %q, want it accepted", got)
 	}
@@ -265,12 +267,12 @@ func TestThePublicListingsTemplateFlagsALinkOnceAKeysFirstListingIsApproved(t *t
 	}
 
 	edit := listing("saw-2", "A saw, now with a case.", listingsNow.Add(time.Second))
-	if got, _ := decideListing(c, f, "carol", edit); got != "accept" {
+	if got, _ := decideListing(t, c, f, "carol", edit); got != "accept" {
 		t.Errorf("the day's one edit: got %q, want it accepted", got)
 	}
 	again := listing("saw-2", "A saw, with a case and a guard.", listingsNow.Add(2*time.Second))
 	wantRefusal := "rate-limited: too many edits to this item today [quota.edits retry=50400]"
-	if got, _ := decideListing(c, f, "carol", again); got != wantRefusal {
+	if got, _ := decideListing(t, c, f, "carol", again); got != wantRefusal {
 		t.Errorf("a second edit that day: got %q, want %q", got, wantRefusal)
 	}
 }

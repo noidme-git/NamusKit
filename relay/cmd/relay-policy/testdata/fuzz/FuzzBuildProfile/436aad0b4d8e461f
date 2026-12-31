@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1, \"reasons\": {\"ruleRefs\": true}, \"rules\": [{\"rule\": \"kinds\", \"options\": {\"accept\": [1, 30402]}}, {\"rule\": \"content\", \"options\": {\"screen\": \"@lists/screen.json\",\n\t\"fields\": [{\"kinds\": [1], \"content\": true}],\n\t\"on\": [{\"classes\": [\"contact\"], \"action\": \"reject\", \"words\": \"contact details aren't allowed\"},\n\t  {\"classes\": [\"watched\"], \"action\": \"flag\", \"clock\": \"standard\"}]}}]}")
