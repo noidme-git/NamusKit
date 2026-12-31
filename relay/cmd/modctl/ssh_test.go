@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"go/build"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -39,5 +41,46 @@ func TestTheSSHCommandCarriesTheSession(t *testing.T) {
 		!strings.Contains(broken.stderr, "exit status 255") {
 		t.Errorf("with a command that ends first, exited %d, saying %q; want 1, saying the session ended, and how",
 			broken.status, broken.stderr)
+	}
+}
+
+// TestTheCommandOpensNoSocket: modctl reaches the worker's staff channel through the ssh program alone,
+// which it runs with the session on the program's standard input and output (sshDial), so the member's machine opens
+// no port for the channel, nor any socket of its own: no package the command is built from, its own, the module's or
+// the standard library's, imports package net, which every socket of Go's goes through.
+func TestTheCommandOpensNoSocket(t *testing.T) {
+	const module = "github.com/noidme-git/NamusKit/relay"
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	importer := map[string]string{module + "/cmd/modctl": ""}
+	for queue := []string{module + "/cmd/modctl"}; len(queue) > 0; queue = queue[1:] {
+		path := queue[0]
+		if path == "net" {
+			t.Errorf("%s imports net, so the command may open a socket", importer[path])
+			continue
+		}
+		var p *build.Package
+		switch rest, isModules := strings.CutPrefix(path, module); {
+		case isModules:
+			p, err = build.Default.ImportDir(filepath.Join(root, filepath.FromSlash(rest)), 0)
+		case path == "C" || strings.Contains(strings.Split(path, "/")[0], "."):
+			continue // cgo's, and a module's the standard library holds in its vendor folder
+		default:
+			p, err = build.Default.Import(path, "", 0)
+		}
+		if err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		for _, imported := range p.Imports {
+			if _, seen := importer[imported]; !seen {
+				importer[imported] = path
+				queue = append(queue, imported)
+			}
+		}
+	}
+	if _, read := importer["os/exec"]; !read || len(importer) < 50 {
+		t.Errorf("read %d packages, not os/exec among them, so the walk missed the command's own", len(importer))
 	}
 }

@@ -4,10 +4,15 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
+	"io/fs"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -233,5 +238,94 @@ func TestAWorkerThatStopsEndsItsSessions(t *testing.T) {
 	}
 	if _, err := os.Lstat(socket); !os.IsNotExist(err) {
 		t.Errorf("the socket is still there once the worker stopped: %v", err)
+	}
+}
+
+// listening gives the sockets the test's process listens on, by descriptor, each as its kind and address, such as
+// "unix /tmp/s.sock", "tcp 192.0.2.1:8080" or "udp [::1]:53": a stream socket bound to an address with no peer, as a
+// listener is (SO_ACCEPTCONN, which would say so, doesn't read on every system), and a datagram socket bound to an
+// address.
+func listening(t *testing.T) map[int]string {
+	t.Helper()
+	var limit syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_NOFILE, &limit); err != nil {
+		t.Fatal(err)
+	}
+	found := map[int]string{}
+	for fd := range int(min(limit.Cur, 1<<16)) {
+		address, err := syscall.Getsockname(fd)
+		if err != nil {
+			continue // not a socket, or not open
+		}
+		kind, err := syscall.GetsockoptInt(fd, syscall.SOL_SOCKET, syscall.SO_TYPE)
+		if err != nil {
+			continue
+		}
+		var network, at string
+		switch a := address.(type) {
+		case *syscall.SockaddrUnix:
+			network, at = "unix", a.Name
+		case *syscall.SockaddrInet4:
+			network, at = "tcp", netip.AddrPortFrom(netip.AddrFrom4(a.Addr), uint16(a.Port)).String()
+		case *syscall.SockaddrInet6:
+			network, at = "tcp", netip.AddrPortFrom(netip.AddrFrom16(a.Addr), uint16(a.Port)).String()
+		default:
+			network, at = fmt.Sprintf("%T", address), "?"
+		}
+		if at == "" || strings.HasSuffix(at, ":0") {
+			continue // bound to nothing, as a connection's own end is
+		}
+		if kind == syscall.SOCK_STREAM {
+			if _, err := syscall.Getpeername(fd); err != syscall.ENOTCONN {
+				continue // a connection
+			}
+		} else {
+			network = map[string]string{"unix": "unixgram", "tcp": "udp"}[network]
+		}
+		found[fd] = network + " " + at
+	}
+	return found
+}
+
+// TestTheStaffChannelListensOnItsSocketAlone: the staff channel, which a member's modctl reaches through SSH and the
+// bridge, listens on the worker's Unix socket alone, which package control makes its owner's alone (mode 0600), in a
+// folder its owner's alone (0700): while a member's session runs over the bridge, neither the worker nor the bridge
+// listens on any other socket, or on a network port.
+func TestTheStaffChannelListensOnItsSocketAlone(t *testing.T) {
+	before := listening(t)
+	socket := shortSocket(t)
+	r := openTestWorker(t, withControl(t, socket))
+	r.start()
+	in, feed := io.Pipe()
+	answers, written := io.Pipe()
+	ended := make(chan error, 1)
+	go func() { ended <- bridge(context.Background(), socket, "7f3a", in, written) }()
+	if _, err := feed.Write([]byte(staffLines(t, r, `{"v":1,"op":"queue"}`))); err != nil {
+		t.Fatal(err)
+	}
+	read := bufio.NewReader(answers)
+	if line, err := read.ReadString('\n'); err != nil || line != `{"v":1,"ok":true}`+"\n" {
+		t.Fatalf("the session answered %q (%v), want the empty queue", line, err)
+	}
+	go func() { _, _ = io.Copy(io.Discard, read) }()
+
+	var opened []string
+	for fd, address := range listening(t) {
+		if before[fd] != address {
+			opened = append(opened, address)
+		}
+	}
+	slices.Sort(opened)
+	if want := []string{"unix " + socket}; !slices.Equal(opened, want) {
+		t.Errorf("as a session runs, the worker and the bridge listen on %q, want %q alone", opened, want)
+	}
+	for path, want := range map[string]fs.FileMode{socket: 0o600, filepath.Dir(socket): 0o700} {
+		if info, err := os.Lstat(path); err != nil || info.Mode().Perm() != want {
+			t.Errorf("%s: %v (%v), want mode %04o", filepath.Base(path), info.Mode(), err, want)
+		}
+	}
+	_ = feed.Close()
+	if err := <-ended; err != nil {
+		t.Errorf("the bridge ended with %v, want the session over", err)
 	}
 }
