@@ -40,9 +40,10 @@ func sampleFolder(t *testing.T) fstest.MapFS {
 	}
 }
 
-// parsed reads the instance file in folder.
+// parsed reads the instance file in folder, a folder FuzzRender's seeds hold too.
 func parsed(t *testing.T, folder fstest.MapFS, file string) instance.Instance {
 	t.Helper()
+	hookFolder(t, folder, file)
 	in, err := instance.Parse(folder[file].Data)
 	if err != nil {
 		t.Fatalf("instance.Parse: %v", err)
