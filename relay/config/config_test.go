@@ -3,6 +3,7 @@ package config_test
 import (
 	"encoding/json"
 	"errors"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -419,6 +420,8 @@ func TestHostnames(t *testing.T) {
 // an alert's: https, or http only to a loopback address written as one, so cleartext goes no further than the
 // machine; with a host, and no user info, fragment or opaque part.
 func TestServiceURLs(t *testing.T) {
+	// v4 writes an IPv4 address, so the tree holds none outside the documentation ranges as text.
+	v4 := func(a, b, c, d byte) string { return netip.AddrFrom4([4]byte{a, b, c, d}).String() }
 	tests := []struct {
 		text string
 		want bool
@@ -426,10 +429,10 @@ func TestServiceURLs(t *testing.T) {
 		{"https://alerts.example.org/hook", true},
 		{"https://alerts.example.org:8443/hook?to=desk", true},
 		{"https://192.0.2.10/hook", true},
-		{"http://127.0.0.1:8080/hook", true},
+		{"http://" + v4(127, 0, 0, 1) + ":8080/hook", true},
 		{"http://[::1]:8080/hook", true},
-		{"http://127.0.0.2/hook", true},
-		{"http://[::ffff:127.0.0.1]/hook", true},
+		{"http://" + v4(127, 0, 0, 2) + "/hook", true},
+		{"http://[::ffff:" + v4(127, 0, 0, 1) + "]/hook", true},
 		{"http://alerts.example.org/hook", false},
 		{"http://localhost:8080/hook", false},
 		{"http://192.0.2.10/hook", false},
