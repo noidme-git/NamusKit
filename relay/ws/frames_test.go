@@ -60,9 +60,10 @@ func readAsync(conn *ws.Conn) <-chan message {
 
 func TestServerReadsRFC6455sMaskedHello(t *testing.T) {
 	// RFC 6455, section 5.7: "A single-frame masked text message ... (contains "Hello")".
+	hello := []byte{0x81, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58}
 	conn, client := accepted(t, options())
 	read := readAsync(conn)
-	client.raw([]byte{0x81, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58})
+	client.raw(hello)
 	got := <-read
 	if got.err != nil || got.kind != ws.Text || string(got.data) != "Hello" {
 		t.Fatalf("read %v %q %v, want Text \"Hello\"", got.kind, got.data, got.err)

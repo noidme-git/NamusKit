@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":2,\"read\":[{\"kinds\":[1],\"who\":\"author\"},{\"kinds\":[],\"who\":\"anyone\"}],\"write\":[{\"who\":\"anyone\",\"attest\":\"log\"}],\"moderators\":\"@lists/moderators\",\"words\":{\"read.none\":\"\"},\"budget\":{\"readsPerNetwork\":{\"count\":60}}}")

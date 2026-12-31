@@ -78,7 +78,7 @@ func TestTheCanariesNameTheMonitorsKeyAndWhereItsAlertsGo(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := instance.Parse([]byte(monitored(t, test.canaries)))
+			_, err := parse(t, []byte(monitored(t, test.canaries)))
 			checkRefusals(t, err, test.want)
 		})
 	}
@@ -102,7 +102,7 @@ func TestAGiftWrapsAlertsGoOnARelaysSecureURL(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := instance.Parse([]byte(monitored(t, `{"every":"5m","alerts":{"giftWrap":{"to":"`+operator+
+			_, err := parse(t, []byte(monitored(t, `{"every":"5m","alerts":{"giftWrap":{"to":"`+operator+
 				`","relay":"`+test.relay+`"}}}`)))
 			checkRefusals(t, err, strict.Errors{{Path: "$.canaries.alerts.giftWrap.relay", Problem: instance.NotRelayURL}})
 		})
@@ -116,7 +116,7 @@ func TestTheCanariesKeyAndAlertsAreReadAsTheyAreWritten(t *testing.T) {
 	}
 	read := func(canaries string) instance.Canaries {
 		t.Helper()
-		got, err := instance.Parse([]byte(monitored(t, canaries)))
+		got, err := parse(t, []byte(monitored(t, canaries)))
 		if err != nil || got.Canaries == nil {
 			t.Fatalf("refused: %v", err)
 		}
@@ -133,7 +133,7 @@ func TestTheCanariesKeyAndAlertsAreReadAsTheyAreWritten(t *testing.T) {
 	byWebhook := read(`{"every":"5m","key":"#secret:monitor-key","alerts":{"webhook":` +
 		`{"url":"#secret:alerts-webhook","authorization":"#secret:alerts-token"}}}`)
 	if byWebhook.Key != secret("#secret:monitor-key") || byWebhook.Alerts == nil || byWebhook.Alerts.GiftWrap != nil ||
-		*byWebhook.Alerts.Webhook != (instance.WebhookAlerts{URL: secret("#secret:alerts-webhook"),
+		*byWebhook.Alerts.Webhook != (config.Webhook{URL: secret("#secret:alerts-webhook"),
 			Authorization: secret("#secret:alerts-token")}) {
 		t.Errorf("read %+v", byWebhook)
 	}

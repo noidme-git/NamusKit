@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("[{\"name\":\"hold.protected\",\"classes\":[\"class.protected\"],\"reporters\":0,\"quarantine\":true,\"queue\":\"queue.officer\"},{\"name\":\"hold.crowd\",\"reasons\":[\"reason.fraud\",\"reason.fake\"],\"areas\":[\"u4pr\"],\"reporters\":3,\"window\":\"24h\",\"minReporterAge\":\"7d\",\"reporterLimit\":10}]")

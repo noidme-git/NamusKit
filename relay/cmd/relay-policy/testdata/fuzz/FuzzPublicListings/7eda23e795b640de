@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"c62f06d65806916fec763df0d34dbabda1b2a479c8fd998c697d459c96028c53\",\"pubkey\":\"4ee9c011624836f0264a6af3048ceb0eee2d63f6b4f6ee61bc107612d56bf8cf\",\"created_at\":1798192800,\"kind\":0,\"tags\":[],\"content\":\"{\\\"name\\\": \\\"bob\\\", \\\"about\\\": \\\"I sell old tools\\\"}\",\"sig\":\"b142754860cd55c0117c2847a8f6b8bc7a80b3488c569809cb7e09913aae249131ac00c4155a73985a46f71dbac87db4f8c1fe3cd8380ca147ace1dbc2d2a8f5\"}")

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"80554093a70657216e507a82fd0a3d0173178df6f79da1e0f6d78ec7f982d82e\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"a zorblat, call 1234 5678\",\"sig\":\"0e10603c363700f3173742eb94da516cf8fb42c0c8c4f3de1dc25b8c66166d9f449ea08e292928d0263b2d05b783fae40ca6c336c5ac28704a228ec6466ca3dc\"}")

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("spec:fuel=Diesel spec:year=2010..2015 spec:km=..50000")

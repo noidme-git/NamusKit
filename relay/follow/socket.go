@@ -51,7 +51,8 @@ type SocketOptions struct {
 // returns at EOSE, and gives the events that follow. A read ends with ErrRelayClosed when the relay sends CLOSED,
 // ErrRelayMessage when it sends a message that doesn't read, and the connection's error when that fails, as ws
 // gives it; and it ignores a NOTICE, another subscription's messages and a message of another label. Each refusal of
-// a URL that ws.Dial gives comes from each read. Several goroutines may use it at once.
+// a URL that ws.Dial gives comes from each read. It's a RawSource: RawEvents gives each event's JSON as the relay
+// sent it. Several goroutines may use it at once.
 type SocketSource struct {
 	url  string
 	dial ws.DialOptions
@@ -84,6 +85,11 @@ func NewSocketSource(url string, opts SocketOptions) (*SocketSource, error) {
 
 // Events reads the events f matches, as Source says, over a connection of the read's own.
 func (s *SocketSource) Events(ctx context.Context, f nostr.Filter, live bool) (iter.Seq2[nostr.Event, error], error) {
+	return eventsOf(s.RawEvents(ctx, f, live))
+}
+
+// RawEvents reads the events f matches as Events does, and gives each with its JSON as the relay sent it.
+func (s *SocketSource) RawEvents(ctx context.Context, f nostr.Filter, live bool) (iter.Seq2[Raw, error], error) {
 	if live {
 		none := int64(0)
 		f.Limit = &none
@@ -127,7 +133,7 @@ type socketRead struct {
 // awaitStoredEnd reads a live read's messages until EOSE, dropping the stored events the relay sends before it.
 func (r *socketRead) awaitStoredEnd(ctx context.Context) error {
 	for {
-		message, err := r.next()
+		message, _, err := r.next()
 		switch {
 		case err != nil:
 			return r.why(ctx, err)
@@ -140,47 +146,48 @@ func (r *socketRead) awaitStoredEnd(ctx context.Context) error {
 }
 
 // events gives the read's events, until EOSE ends a stored read, or until the read breaks.
-func (r *socketRead) events(ctx context.Context, live bool) iter.Seq2[nostr.Event, error] {
-	return func(yield func(nostr.Event, error) bool) {
+func (r *socketRead) events(ctx context.Context, live bool) iter.Seq2[Raw, error] {
+	return func(yield func(Raw, error) bool) {
 		defer r.finish()
 		for {
-			message, err := r.next()
+			message, event, err := r.next()
 			switch {
 			case err != nil:
-				yield(nostr.Event{}, r.why(ctx, err))
+				yield(Raw{}, r.why(ctx, err))
 				return
 			case message.Type == nostr.MessageClosed:
-				yield(nostr.Event{}, closedBy(message.Text))
+				yield(Raw{}, closedBy(message.Text))
 				return
 			case message.Type == nostr.MessageEndOfStored:
 				if !live {
 					return
 				}
-			case !yield(message.Event, nil):
+			case !yield(Raw{Event: message.Event, JSON: event}, nil):
 				return
 			}
 		}
 	}
 }
 
-// next reads the next message about the read's subscription: an EVENT, an EOSE or a CLOSED.
-func (r *socketRead) next() (nostr.RelayMessage, error) {
+// next reads the next message about the read's subscription: an EVENT, with its event's JSON as the relay sent it,
+// an EOSE or a CLOSED.
+func (r *socketRead) next() (nostr.RelayMessage, []byte, error) {
 	for {
 		kind, data, err := r.conn.Read()
 		if err != nil {
-			return nostr.RelayMessage{}, err
+			return nostr.RelayMessage{}, nil, err
 		}
 		if kind != ws.Text {
-			return nostr.RelayMessage{}, fmt.Errorf("%w: a binary message", ErrRelayMessage)
+			return nostr.RelayMessage{}, nil, fmt.Errorf("%w: a binary message", ErrRelayMessage)
 		}
-		message, err := nostr.ParseRelayMessage(data)
+		message, event, err := nostr.ParseRelayMessageStored(data)
 		if err != nil {
-			return nostr.RelayMessage{}, fmt.Errorf("%w: %w", ErrRelayMessage, err)
+			return nostr.RelayMessage{}, nil, fmt.Errorf("%w: %w", ErrRelayMessage, err)
 		}
 		switch message.Type {
 		case nostr.MessageEvent, nostr.MessageEndOfStored, nostr.MessageClosed:
 			if message.Subscription == subscription {
-				return message, nil
+				return message, event, nil
 			}
 		}
 	}

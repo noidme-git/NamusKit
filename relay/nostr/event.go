@@ -34,6 +34,12 @@ func IsEventID(text string) bool {
 	return isLowercaseHex(text, 64)
 }
 
+// IsPublicKey reports whether text has a public key's form, as NIP-01 writes an event's pubkey: 64 lowercase hex
+// digits. It checks the form alone, not that the key is a point BIP-340 signs with.
+func IsPublicKey(text string) bool {
+	return isLowercaseHex(text, 64)
+}
+
 // largestExactInteger is 2^53 − 1, the largest integer every JSON reader holds exactly (JavaScript's
 // Number.MAX_SAFE_INTEGER): the latest date an event, a since or an until may give, and the largest limit.
 const largestExactInteger = 1<<53 - 1

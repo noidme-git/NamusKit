@@ -1,6 +1,7 @@
 package follow_test
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,22 +18,24 @@ import (
 	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/follow/followtest"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // fakeScanFlag is the first argument of a fake scan, before the folder it reads its script from. The test binary is
 // the fake: run with it, it acts as the scan command of a relay, and runs no test. Run with holderFlag, it holds a
-// fake scan's output open.
+// fake scan's output open; and with fakeTestFlag, it's a test process that reads a fake scan and never stops it.
 const (
 	fakeScanFlag = "--fake-scan="
 	holderFlag   = "--fake-scan-holder="
+	fakeTestFlag = "--fake-scan-test="
 )
 
 func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], fakeScanFlag) {
-		os.Exit(fakeScan(strings.TrimPrefix(os.Args[1], fakeScanFlag)))
-	}
-	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], holderFlag) {
-		os.Exit(holdOutput(strings.TrimPrefix(os.Args[1], holderFlag)))
+	for flag, plays := range map[string]func(folder string) int{fakeScanFlag: fakeScan, holderFlag: holdOutput,
+		fakeTestFlag: fakeTest} {
+		if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], flag) {
+			os.Exit(plays(strings.TrimPrefix(os.Args[1], flag)))
+		}
 	}
 	os.Exit(m.Run())
 }
@@ -40,12 +43,13 @@ func TestMain(m *testing.M) {
 // fakeScan is a relay's scan command, as the test binary plays it, scripted by the files in folder. It records the
 // arguments it was given, in args.json, its environment, in env.json, and the folder it runs in, in dir.json. When
 // folder holds release, it starts a holder of its output (holdOutput), as a wrapper script that runs the relay's scan
-// without exec leaves one, handing it the writing end of the pipe lifeline in folder, and records its process ID in
-// holder.json. Then, when folder holds events.json, it prints the events stored there that its last
-// argument, a filter, matches, one JSON line each, as followtest's Source reads them: newest first, as many as the
-// filter's limit keeps; or else it prints out as it is. Then, when folder holds the pipe hang, it waits on it as the
-// holder waits on release (waitOnPipe), until it's killed or the test that made hang ends, so it never outlives the
-// test either. It exits with the status exit gives, or 0.
+// without exec leaves one, records its process ID in holder.json, and holds the writing end of the pipe lifeline in
+// folder with it, each until it exits, so a test that holds the reading end sees when both have; it starts none, and
+// ends at once, when no test holds that end, as when its test ended before it got there. Then, when folder holds
+// events.json, it prints the events stored there that its last argument, a filter, matches, one JSON line each, as
+// followtest's Source reads them: newest first, as many as the filter's limit keeps; or else it prints out as it is.
+// Then, when folder holds the pipe hang, it waits on it as the holder waits on release (waitOnPipe), until it's killed
+// or the test that made hang ends, so it never outlives the test either. It exits with the status exit gives, or 0.
 func fakeScan(folder string) int {
 	record := func(name string, value any) {
 		written, _ := json.Marshal(value)
@@ -61,11 +65,15 @@ func fakeScan(folder string) int {
 		if err != nil {
 			return 8
 		}
-		// The holder keeps the writing end of lifeline, whose reading end the test holds, until it exits.
-		lifeline, err := os.OpenFile(filepath.Join(folder, "lifeline"), os.O_WRONLY, 0)
+		// Opened without waiting for a reader, as a plain open does, for ever once no test is left to be one.
+		lifeline, err := os.OpenFile(filepath.Join(folder, "lifeline"), os.O_WRONLY|syscall.O_NONBLOCK, 0)
+		if errors.Is(err, syscall.ENXIO) {
+			return 0
+		}
 		if err != nil {
 			return 8
 		}
+		defer lifeline.Close()
 		holder := exec.Command(self, holderFlag+folder)
 		holder.Stdout = os.Stdout
 		holder.ExtraFiles = []*os.File{lifeline}
@@ -106,6 +114,38 @@ func fakeScan(folder string) int {
 func holdOutput(folder string) int {
 	if waitOnPipe(filepath.Join(folder, "release")) != nil {
 		return 9
+	}
+	return 0
+}
+
+// fakeTest is a test process that never stops the scan it reads: it holds the writing ends of the pipes hang and
+// release in folder, as a test does, reads a fake scan there through a scan source, and prints a line for each event
+// the scan gives.
+func fakeTest(folder string) int {
+	for _, pipe := range []string{"hang", "release"} {
+		writer, err := os.OpenFile(filepath.Join(folder, pipe), os.O_RDWR, 0)
+		if err != nil {
+			return 8
+		}
+		defer writer.Close()
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return 8
+	}
+	source, err := follow.NewScanSource([]string{self, fakeScanFlag + folder}, follow.ScanOptions{MaxLine: 1 << 20})
+	if err != nil {
+		return 8
+	}
+	events, err := source.Events(context.Background(), kinds(note), false)
+	if err != nil {
+		return 8
+	}
+	for _, err := range events {
+		if err != nil {
+			return 9
+		}
+		_, _ = os.Stdout.WriteString("an event\n")
 	}
 	return 0
 }
@@ -392,6 +432,54 @@ func TestAFakeScanAndItsHolderEndWithTheTestThatMadeThem(t *testing.T) {
 				expectEnds(t, process)
 			})
 	}
+	t.Run("a scan that starts a holder ends at once with no test left, as when its test ended before it got there",
+		func(t *testing.T) {
+			folder := t.TempDir()
+			for _, pipe := range []string{"release", "lifeline"} {
+				if err := syscall.Mkfifo(filepath.Join(folder, pipe), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			expectEnds(t, startFake(t, fakeScanFlag, folder))
+		})
+}
+
+// TestAFakeScanAndItsHolderEndWhenTheirTestsProcessIsKilled: a test process killed while its scan runs, as an
+// interrupted run or a timeout ends one, runs none of its cleanups; the scan and the holder end all the same, as the
+// kernel closes the pipes it held.
+func TestAFakeScanAndItsHolderEndWhenTheirTestsProcessIsKilled(t *testing.T) {
+	folder := testkit.TempDir(t, map[string]string{"out": printed(event(1, note, 1))})
+	for _, pipe := range []string{"hang", "release"} {
+		if err := syscall.Mkfifo(filepath.Join(folder, pipe), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	haveEnded := watchLifeline(t, folder)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	test := exec.Command(self, fakeTestFlag+folder)
+	test.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // so what it leaves behind can be killed too
+	out, err := test.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := test.Start(); err != nil {
+		t.Fatal(err)
+	}
+	killAll := func() { _ = syscall.Kill(-test.Process.Pid, syscall.SIGKILL) }
+	// The scan starts its holder before it prints an event.
+	if _, err := bufio.NewReader(out).ReadString('\n'); err != nil {
+		killAll()
+		t.Fatalf("the test process read no event of its scan: %v, %v", err, test.Wait())
+	}
+	_ = test.Process.Kill()
+	_ = test.Wait()
+	if !haveEnded() {
+		killAll()
+		t.Errorf("a fake scan or its holder was still running %v after its test's process was killed", holderLimit)
+	}
 }
 
 // openPipe makes the pipe name in folder and opens it to read and write, so the open waits for no other end: the
@@ -441,11 +529,10 @@ func expectEnds(t *testing.T, process *exec.Cmd) {
 	}
 }
 
-// watchHolder makes the pipe lifeline in folder and opens it to read, before a fake scan there starts its holder,
-// which keeps lifeline's writing end until it exits. The function it gives, called once the test has closed the
-// writing end of release, waits for that holder to exit, and kills it and fails the test when it hasn't within
-// holderLimit, so no run of a test, passing or failing, leaves a holder behind.
-func watchHolder(t *testing.T, folder string) func() {
+// watchLifeline makes the pipe lifeline in folder and opens it to read, before a fake scan there starts its holder,
+// as the two of them hold its writing end until each exits. The function it gives, called once the pipes they wait on
+// have no writer left, waits for both to exit, and reports whether they did within holderLimit.
+func watchLifeline(t *testing.T, folder string) func() bool {
 	t.Helper()
 	lifeline := filepath.Join(folder, "lifeline")
 	if err := syscall.Mkfifo(lifeline, 0o600); err != nil {
@@ -455,14 +542,7 @@ func watchHolder(t *testing.T, folder string) func() {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return func() {
-		t.Helper()
-		pid, err := os.ReadFile(filepath.Join(folder, "holder.json"))
-		if err != nil {
-			// The fake scan started no holder, so it holds no writing end to wait for.
-			_ = syscall.Close(fd)
-			return
-		}
+	return func() bool {
 		ended := make(chan error, 1)
 		go func() {
 			ended <- readToEnd(fd)
@@ -470,16 +550,29 @@ func watchHolder(t *testing.T, folder string) func() {
 		}()
 		select {
 		case <-ended:
+			return true
 		case <-time.After(holderLimit):
-			// The holder still holds the lifeline, so the recorded process is it.
-			var pids []string
-			if json.Unmarshal(pid, &pids) == nil && len(pids) == 1 {
-				if n, err := strconv.Atoi(pids[0]); err == nil {
-					_ = syscall.Kill(n, syscall.SIGKILL)
-				}
-			}
-			t.Errorf("the fake scan's holder was still running %v after its test closed the pipe", holderLimit)
+			return false
 		}
+	}
+}
+
+// watchHolder watches the lifeline of the fake scan in folder (watchLifeline). The function it gives, called once the
+// test has closed the writing end of release and the scan was killed, waits for its holder to exit, and kills it and
+// fails the test when it hasn't within holderLimit, so no run of a test, passing or failing, leaves a holder behind.
+func watchHolder(t *testing.T, folder string) func() {
+	t.Helper()
+	hasEnded := watchLifeline(t, folder)
+	return func() {
+		t.Helper()
+		if hasEnded() {
+			return
+		}
+		// The holder still holds the lifeline, so the recorded process is it.
+		if pid, err := strconv.Atoi(recorded(t, folder, "holder.json")[0]); err == nil {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+		}
+		t.Errorf("the fake scan's holder was still running %v after its test closed the pipe", holderLimit)
 	}
 }
 

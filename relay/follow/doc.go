@@ -47,13 +47,16 @@
 // a service beside the relay reads the relay's own port on loopback, without the gate in front of it. A ScanSource
 // runs a command that prints stored events as JSON lines, such as the relay's own scan of its database, never
 // through a shell; it reads no live event, so a follower takes it as Options.Stored, for its backfill, beside a
-// SocketSource for what arrives.
+// SocketSource for what arrives. Both are RawSources, which give each event's JSON as their relay sent it too, and
+// RunRaw hands it on beside the event, for a service that serves the events again as they are, such as a search
+// relay.
 //
 // Every bound is a count: the events a page asks for, which it takes whole before it hands any on, so handle's time
 // never holds a read open; the arriving events held until it hands them on; the IDs it remembers; and the IDs each of
 // Reconcile's reads asks for. A ScanSource's lines are held to a length too. A second read whole, with no limit, holds
-// no more, as it hands its events on as they come. It logs what it does through Options.Log: its states' changes, its
-// backfills' counts and its failures, never an event or its ID.
+// no more, as it hands its events on as they come. It logs what goes wrong through Options.Log, and what it works
+// around, never an event or its ID; a follower whose work goes right writes no line, as it tells its states to
+// Options.OnState and its events to handle, which a program counts as it chooses.
 //
 // Level: organism.
 package follow

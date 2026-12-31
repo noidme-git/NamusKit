@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"maxMessage\":131072,\"socketOnly\":true,\"url\":\"ws://[::1]:7777/\"}")

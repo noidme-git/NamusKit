@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
 	"path/filepath"
 
 	"github.com/noidme-git/NamusKit/relay/contract"
@@ -12,21 +13,23 @@ import (
 
 // Client gives a control socket's ops to the service that listens on it, as the contract seams that do them
 // (Evicter, BlobRemover, Reconciler and HealthReporter), so the code that gives orders takes those seams. Each call
-// checks its values as the seam says, then that the socket and its folder are their owner's alone, and then makes a
-// connection of its own; so a service that isn't running, or that has started again, costs one call an error, and
-// the client nothing. Several goroutines may use a client at once.
+// checks its values as the seam says, then that the socket and its folder are their owner's alone, and that their
+// owner is the program's own user, and then makes a connection of its own; so a service that isn't running, or that
+// has started again, costs one call an error, and the client nothing. Several goroutines may use a client at once.
 //
 // A call returns ctx's error when ctx ends first; an answer that refuses the request or says the service failed as a
 // strict.Problem with the answer's words, which errors.Is finds among UnknownOp, Failed and the problems a service
-// gives; NotAnAnswer for a line that isn't an answer to the request; and an error from the system when it can't
-// reach the socket, as when the service isn't running.
+// gives; NotAnAnswer for a line that isn't an answer to the request; OpenFolder, OpenSocket, NotASocket or
+// ForeignOwner, sending nothing, for a socket it won't trust; and an error from the system when it can't reach the
+// socket, as when the service isn't running.
 type Client struct {
-	path string
+	path  string
+	owner int // the user's ID the socket and its folder must belong to: the program's own
 }
 
-// NewClient makes a client of the control socket at path.
+// NewClient makes a client of the control socket at path, which the program's own user must own.
 func NewClient(path string) *Client {
-	return &Client{path: path}
+	return &Client{path: path, owner: os.Geteuid()}
 }
 
 // Evict asks the service to evict e, as contract.Evicter says. It returns e's refusals, and sends nothing, for an
@@ -82,14 +85,7 @@ func (c *Client) call(ctx context.Context, r request) (response, error) {
 	if err != nil {
 		return response{}, err
 	}
-	if err := checkFolder(filepath.Dir(c.path)); err != nil {
-		return response{}, err
-	}
-	if err := checkSocket(c.path); err != nil {
-		return response{}, err
-	}
-	var dialer net.Dialer
-	conn, err := dialer.DialContext(ctx, "unix", c.path)
+	conn, err := dialSocket(ctx, c.path, c.owner)
 	if err != nil {
 		return response{}, err
 	}
@@ -104,6 +100,28 @@ func (c *Client) call(ctx context.Context, r request) (response, error) {
 		return response{}, err
 	}
 	return answer, answer.check(r.Op)
+}
+
+// DialSocket connects to the socket at path, once it has checked that the socket and its folder are their owner's
+// alone, and that their owner is the program's own user, as a Client checks a control socket's before each call, for
+// a caller that speaks a protocol of its own over it. It returns OpenFolder for a folder that others than its owner
+// may use, or a link in its place; NotASocket for a file that isn't a socket; OpenSocket for a socket that others
+// than its owner may use; ForeignOwner for a socket or a folder that another user than the program's own owns; ctx's
+// error when ctx ends first; and an error from the system when no server answers on it.
+func DialSocket(ctx context.Context, path string) (net.Conn, error) {
+	return dialSocket(ctx, path, os.Geteuid())
+}
+
+// dialSocket is DialSocket, with the owner's, a user's ID, the socket and its folder must belong to, alone.
+func dialSocket(ctx context.Context, path string, owner int) (net.Conn, error) {
+	if err := checkFolder(filepath.Dir(path), owner); err != nil {
+		return nil, err
+	}
+	if err := checkSocket(path, owner); err != nil {
+		return nil, err
+	}
+	var dialer net.Dialer
+	return dialer.DialContext(ctx, "unix", path)
 }
 
 // exchange writes line on conn and reads the answer's line; NotAnAnswer for one too long, or that isn't an answer's

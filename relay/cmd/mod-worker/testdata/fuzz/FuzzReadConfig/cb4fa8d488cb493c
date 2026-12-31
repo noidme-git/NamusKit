@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"instance\":\"instance.json\",\"relay\":{\"url\":\"ws://[::1]:7777/\",\"maxMessage\":131072,\"socketOnly\":true},\"store\":[\"/usr/local/bin/relay-store\"],\"drafts\":\"/srv/drafts\",\"bans\":\"/srv/bans\",\"export\":{\"listen\":\"[::1]:7790\",\"origin\":\"https://:443\",\"burst\":0}}")

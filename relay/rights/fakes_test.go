@@ -158,7 +158,8 @@ func (f *fakeCases) get(n cases.TicketNumber) cases.Case {
 // fakeRelay is a relay and the services beside it, in memory, as a vanishing's plan acts on them: the relay's
 // events, the blob server's owners, the policy's first-seen rows, quotas and hold store, search, the push relay's
 // passes, the ban file and the evidence store. Its Run runs a plan's steps on them, as each step's kind says (package
-// plans), and moves the plan's case in its case store.
+// plans), and moves the plan's case in its case store, or runs nothing when the case can't make that move, as the
+// executor does.
 type fakeRelay struct {
 	lock        sync.Mutex
 	now         func() time.Time
@@ -174,6 +175,7 @@ type fakeRelay struct {
 	sealed      map[string][]string // the IDs of the events sealed for each ticket
 	sealedBlobs map[string][]string // the hashes of the blobs sealed for each ticket
 	ran         []plans.Plan
+	meanwhile   func() // what happens once, after the next plan was made and before it runs; nil for nothing
 }
 
 // heldEvent is an event the hold store holds, and the ticket number of the case its hold is for.
@@ -196,8 +198,21 @@ func newFakeRelay(now func() time.Time, store *fakeCases) *fakeRelay {
 
 // Run runs plan on the relay, step by step, as an executor does.
 func (f *fakeRelay) Run(ctx context.Context, plan plans.Plan) error {
+	if happens := f.meanwhile; happens != nil {
+		f.meanwhile = nil
+		happens()
+	}
 	f.lock.Lock()
 	defer f.lock.Unlock()
+	if last := plan.Steps[len(plan.Steps)-1]; last.Kind == plans.KindMove {
+		number, err := cases.ParseTicketNumber(plan.Ticket)
+		if err != nil {
+			return err
+		}
+		if !cases.CanMove(f.cases.get(number).State(), last.To) {
+			return fmt.Errorf("fake relay: a plan for a case that moved on: %w", cases.NotAMove)
+		}
+	}
 	f.ran = append(f.ran, plan)
 	for _, step := range plan.Steps {
 		if err := f.run(ctx, plan, step); err != nil {

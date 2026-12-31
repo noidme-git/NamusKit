@@ -38,6 +38,9 @@ const (
 	OpenFolder strict.Problem = "a folder others than its owner may use"
 	// OpenSocket is a socket that others than its owner may use.
 	OpenSocket strict.Problem = "a socket others than its owner may use"
+	// ForeignOwner is a socket, or a socket's folder, that another user than the program's own owns: one the modes
+	// would keep to that user, root included, which the modes let past.
+	ForeignOwner strict.Problem = "a socket or a folder another user owns"
 	// NotASocket is a file at a socket's path that isn't a socket.
 	NotASocket strict.Problem = "not a socket"
 	// InUse is a socket another server answers on.

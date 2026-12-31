@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"ticket\":\"R-7K2M-9QXD-4HTA\",\"why\":\"spam\",\"steps\":[{\"kind\":\"hold\",\"events\":[\"x\"]}]}")

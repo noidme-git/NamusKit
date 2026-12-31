@@ -11,6 +11,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // A signed note: NIP-19's sample key's "hello" at 1700000000, with no tags. Its ID and signature were made by
@@ -142,6 +143,7 @@ func TestParseEventIsStrict(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseEvent", []byte(test.raw))
 			_, err := nostr.ParseEvent([]byte(test.raw))
 			if test.want == nil {
 				if err != nil {
@@ -182,6 +184,7 @@ func TestAnEventDecodesItselfStrictly(t *testing.T) {
 		{"null", `null`},
 	}
 	for _, test := range refused {
+		testkit.CheckSeeds(t, "FuzzParseEvent", []byte(test.raw))
 		var event nostr.Event
 		if err := json.Unmarshal([]byte(test.raw), &event); !errors.As(err, new(strict.Errors)) {
 			t.Errorf("json.Unmarshal of %s: got %v, want ParseEvent's refusal", test.name, err)
@@ -200,8 +203,9 @@ func TestAnEventDecodesItselfStrictly(t *testing.T) {
 	}
 }
 
-// IsEventID takes an event ID's form alone, as NIP-01 writes it: 64 lowercase hex digits.
-func TestIsEventID(t *testing.T) {
+// IsEventID and IsPublicKey take the form alone, as NIP-01 writes an event's id and its pubkey: 64 lowercase hex
+// digits.
+func TestIsEventIDAndIsPublicKey(t *testing.T) {
 	tests := []struct {
 		name string
 		text string
@@ -221,8 +225,11 @@ func TestIsEventID(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := nostr.IsEventID(test.text); got != test.want {
-				t.Errorf("IsEventID(%q) = %v, want %v", test.text, got, test.want)
+			for name, is := range map[string]func(string) bool{"IsEventID": nostr.IsEventID,
+				"IsPublicKey": nostr.IsPublicKey} {
+				if got := is(test.text); got != test.want {
+					t.Errorf("%s(%q) = %v, want %v", name, test.text, got, test.want)
+				}
 			}
 		})
 	}

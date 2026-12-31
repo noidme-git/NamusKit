@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "push": {
+    "url": "https://push.example.org/push/v1",
+    "keyID": 1,
+    "key": "#secret:push-relay-key",
+    "labels": {"request": "#secret:push-request-label", "answer": "#secret:push-answer-label"},
+    "templates": "@listings.json",
+    "template": "area.match"
+  },
+  "limits": {
+    "lengths": [3, 6],
+    "maxValues": 64,
+    "maxWordBytes": 128,
+    "maxPassBytes": 1024,
+    "maxLifetime": "30d",
+    "skew": "1m",
+    "maxCounted": 32,
+    "minQuietPeriod": "15m"
+  }
+}

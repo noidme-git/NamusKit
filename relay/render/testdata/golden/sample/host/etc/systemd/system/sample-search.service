@@ -1,0 +1,55 @@
+# The search relay of the instance sample, rendered from the instance.
+# Render it again rather than edit it: the next render replaces it.
+
+[Unit]
+Description=sample search relay
+Wants=network-online.target
+After=network-online.target sample-relay.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=sample-search
+Group=sample-search
+Environment=GOTRACEBACK=none
+ExecStart=/opt/relay/sample/bin/search-relay -instance /etc/relay/sample/sample.json -control /run/sample-search/control.sock -bans /var/lib/sample/relay/bans.jsonl -relay-max-message 131072 -socket-only -client-address-header x-client-address
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+UMask=0077
+MemorySwapMax=0
+LimitNOFILE=65536
+LimitCORE=0
+ReadWritePaths=/var/lib/sample/search
+RuntimeDirectory=sample-search
+RuntimeDirectoryMode=0700
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ProtectProc=invisible
+ProcSubset=pid
+RemoveIPC=yes
+PrivateIPC=yes
+SocketBindDeny=any
+SocketBindAllow=tcp:7779
+
+[Install]
+WantedBy=multi-user.target

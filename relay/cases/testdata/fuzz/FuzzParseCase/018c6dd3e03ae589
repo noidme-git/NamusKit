@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"report-1\",\"kind\":\"report\",\"subject\":{\"type\":\"blob\",\"value\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"reason\":\"spam\",\"class\":\"complaints\",\"reporter\":\"sealed:r1\",\"evidence\":[\"sealed:e1\",\"sealed:e2\"],\"due\":{\"acknowledge\":1800086400,\"resolve\":1800129600},\"trail\":[{\"state\":\"received\",\"at\":1800000000},{\"state\":\"acknowledged\",\"at\":1800000060}]}")

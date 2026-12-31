@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"c61df18b58d40737f274b8edfa939a520623019d8cd5ff274f9dcd4f768faa55\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"a zorblat and lamps and lamps and lamps and lamps \",\"sig\":\"5b7810636ebbf8206932c2e833e06573009de1feed4cc1776a4bd708735c9dcfe13d4efab41070e3a1729e5a06e3ddf0fe6bbde2a1cc349d0d68417a182b32ea\"}")

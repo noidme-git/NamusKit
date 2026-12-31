@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"806f5c858a66a44a2bb096d07bb870972ece98e0448013f2b0277ecf0e1c9441\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"a quibbet for sale\",\"sig\":\"586dd20d82e2125d46750085cbaf1e1d85f26506fbcc9f0b9a8df6ababe2284be08c120d2eb520c8cf71bf644177dd92f33fe1c8e4d1eb1e0e1d4b274715653d\"}")

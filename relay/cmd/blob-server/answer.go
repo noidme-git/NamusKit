@@ -79,7 +79,7 @@ func refusalIn(words refusalWords, err error) refusal {
 		return refusal{status: status, reason: nostr.Reason{Code: code, Words: words.of(ruleID(life)),
 			Rule: string(life)}}
 	case errors.As(err, &measure):
-		if measure.Measure == quota.MeasureStored {
+		if measure.Measure == quota.MeasureStored || measure.Measure == quota.MeasureStoredBlobs {
 			return refused(http.StatusInsufficientStorage, nostr.CodeError, measure.Error())
 		}
 		limited := refused(http.StatusTooManyRequests, nostr.CodeRateLimited, measure.Error())

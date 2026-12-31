@@ -1,6 +1,7 @@
 package push
 
 import (
+	"strings"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
@@ -154,6 +155,13 @@ type IDRule struct {
 	Prefix string `json:"prefix"`
 }
 
+// Takes reports whether a request may ask for id under the rule: only RuleAsked takes an ID, one of 1 to 64 ASCII
+// letters, digits, ".", "_" and "-" that starts with the rule's prefix. A sender checks with it that the IDs it asks
+// for fit a template.
+func (r IDRule) Takes(id string) bool {
+	return r.Rule == RuleAsked && isID(id, maxID) && strings.HasPrefix(id, r.Prefix)
+}
+
 // Rule is where an IDRule's ID comes from.
 type Rule string
 
@@ -177,8 +185,9 @@ func (r *Rule) UnmarshalText(text []byte) error {
 }
 
 // ParseTemplateSet reads a template set's file. It refuses, with strict.Errors listing every refusal at its JSON
-// path, a file strict refuses (a template with a key it doesn't take, such as a body, among them), a value shaped
-// like a key (config.InlineKey), and a set that breaks one of the format's rules.
+// path within the bounds a strict.Collector keeps, a file strict refuses (a template with a key it doesn't take, such
+// as a body, among them), a value shaped like a key (config.InlineKey), and a set that breaks one of the format's
+// rules.
 func ParseTemplateSet(data []byte) (TemplateSet, error) {
 	var read TemplateSet
 	if err := strict.DecodeFile(data, &read, config.RefuseInlineKeys()); err != nil {
@@ -186,8 +195,8 @@ func ParseTemplateSet(data []byte) (TemplateSet, error) {
 	}
 	var check checker
 	read.check(&check)
-	if len(check.refusals) > 0 {
-		return TemplateSet{}, check.refusals
+	if err := check.refusals.Err(); err != nil {
+		return TemplateSet{}, err
 	}
 	return read, nil
 }

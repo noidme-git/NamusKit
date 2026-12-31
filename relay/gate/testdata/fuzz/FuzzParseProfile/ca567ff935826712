@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"budget\":{\"newKeysPerDevice\":{\"count\":3,\"per\":\"1M\"}},\"read\":[{\"who\":\"anyone\"}],\"write\":[{\"who\":\"anyone\"}]}")

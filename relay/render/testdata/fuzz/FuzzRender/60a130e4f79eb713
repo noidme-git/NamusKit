@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"instance.json\":\"{\\\"v\\\":1,\\\"name\\\":\\\"mini\\\",\\\"host\\\":{\\\"provider\\\":\\\"p\\\",\\\"region\\\":\\\"r\\\",\\\"size\\\":\\\"s\\\"},\\\"hostnames\\\":[\\\"relay.example.org\\\"],\\\"modules\\\":[{\\\"module\\\":\\\"relay\\\",\\\"data\\\":\\\"/var/lib/mini/relay\\\",\\\"port\\\":7777},{\\\"module\\\":\\\"gate\\\",\\\"data\\\":\\\"/var/lib/mini/gate\\\",\\\"port\\\":7778,\\\"profile\\\":\\\"gate.json\\\"}]}\"}")

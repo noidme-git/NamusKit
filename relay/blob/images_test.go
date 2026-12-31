@@ -30,20 +30,32 @@ func picture(width, height int) image.Image {
 
 // jpegOf encodes a width by height picture as a JPEG, as Go's encoder writes one: SOI, the tables, the frame, one
 // scan and EOI, with no APPn segment.
-func jpegOf(t *testing.T, width, height int) []byte {
+func jpegOf(t testing.TB, width, height int) []byte {
+	t.Helper()
+	return encodeJPEG(t, picture(width, height))
+}
+
+// pngOf encodes a width by height picture as a PNG: IHDR, IDAT and IEND.
+func pngOf(t testing.TB, width, height int) []byte {
+	t.Helper()
+	return encodePNG(t, picture(width, height))
+}
+
+// encodeJPEG encodes pixels as Go's encoder writes a JPEG, at quality 80.
+func encodeJPEG(t testing.TB, pixels image.Image) []byte {
 	t.Helper()
 	var out bytes.Buffer
-	if err := jpeg.Encode(&out, picture(width, height), &jpeg.Options{Quality: 80}); err != nil {
+	if err := jpeg.Encode(&out, pixels, &jpeg.Options{Quality: 80}); err != nil {
 		t.Fatal(err)
 	}
 	return out.Bytes()
 }
 
-// pngOf encodes a width by height picture as a PNG: IHDR, IDAT and IEND.
-func pngOf(t *testing.T, width, height int) []byte {
+// encodePNG encodes pixels as Go's encoder writes a PNG: IHDR, PLTE and tRNS for a paletted image, IDAT and IEND.
+func encodePNG(t testing.TB, pixels image.Image) []byte {
 	t.Helper()
 	var out bytes.Buffer
-	if err := png.Encode(&out, picture(width, height)); err != nil {
+	if err := png.Encode(&out, pixels); err != nil {
 		t.Fatal(err)
 	}
 	return out.Bytes()

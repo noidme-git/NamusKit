@@ -5,7 +5,7 @@
 //
 // It checks values only: the caller gives it the header, the request as the server received it, a window and the
 // time. It keeps nothing, so a credential passes more than once within its window; a server that must refuse a
-// second use keeps the IDs it has accepted for the window's length.
+// second use remembers the ID of each it accepts until that credential stops passing (Window.Ends).
 //
 // It also owns the header itself, for every credential that rides on the scheme "Nostr": ReadEvent reads the event
 // such a header carries, in the encodings the credential's own rules name, so a check of another kind of event, such
@@ -72,6 +72,13 @@ type Window struct {
 	Before time.Duration
 	// After is how long after it, for a client whose clock runs ahead.
 	After time.Duration
+}
+
+// Ends is when credential, an event Verify passes, stops passing: the first instant its created_at is more than
+// w.Before ago. A server that takes a credential once remembers it until then, by this window or one that ends sooner,
+// so no copy of it passes once the server has forgotten it.
+func (w Window) Ends(credential nostr.Event) time.Time {
+	return time.Unix(credential.CreatedAt, 0).Add(w.Before).Add(1)
 }
 
 // Verify reads header, the value of a request's Authorization header, as a NIP-98 credential for request, checked at
@@ -144,13 +151,12 @@ func isNostrScheme(scheme string) bool {
 
 // check runs every check but the signature's on a credential's event.
 func check(event nostr.Event, request Request, window Window, now time.Time) error {
-	created := time.Unix(event.CreatedAt, 0)
 	payloads := event.TagValues("payload")
 	bodyHash := sha256.Sum256(request.Body)
 	switch {
 	case event.Kind != Kind:
 		return WrongKind
-	case created.Before(now.Add(-window.Before)) || created.After(now.Add(window.After)):
+	case !now.Before(window.Ends(event)) || time.Unix(event.CreatedAt, 0).After(now.Add(window.After)):
 		return OutsideWindow
 	case !isOnly(event.TagValues("u"), request.URL):
 		return WrongURL

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"g-1\",\"state\":\"received\",\"kind\":\"grievance\",\"trail\":[{\"state\":\"received\",\"at\":1800000000}]}")

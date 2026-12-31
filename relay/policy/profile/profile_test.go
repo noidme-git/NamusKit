@@ -15,6 +15,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/policy/policytest"
 	"github.com/noidme-git/NamusKit/relay/policy/profile"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // trace records, in order, the checks of the test rules.
@@ -134,7 +135,7 @@ func faulty() *profile.Registry {
 		if !o.Decode(&options) {
 			return nil
 		}
-		if _, isNamed := o.Secret("$.key", options.Key); !isNamed {
+		if !o.Secret("$.key", options.Key) {
 			return nil
 		}
 		return note{id: "keyed"}
@@ -155,9 +156,20 @@ func faulty() *profile.Registry {
 }
 
 // build loads the profile text as p.json beside a list file, and builds it with the faulty registry and one secret.
-func build(text string) (*chain.Chain, error) {
+// FuzzBuild's seeds hold each profile it refuses.
+func build(t *testing.T, text string) (*chain.Chain, error) {
+	t.Helper()
+	built, err := loadAndBuild([]byte(text))
+	if err != nil {
+		testkit.CheckSeeds(t, "FuzzBuild", []byte(text))
+	}
+	return built, err
+}
+
+// loadAndBuild loads text as p.json beside a list file, and builds it with the faulty registry and one secret.
+func loadAndBuild(text []byte) (*chain.Chain, error) {
 	fsys := fstest.MapFS{
-		"p.json":          {Data: []byte(text)},
+		"p.json":          {Data: text},
 		"lists/words.txt": {Data: []byte("no\n")},
 	}
 	loaded, err := profile.Load(fsys, "p.json")
@@ -187,7 +199,7 @@ func TestBuildGivesEveryFaultAtOnce(t *testing.T) {
 		{Path: "$.rules[4]", Problem: strict.Problem(chain.RepeatedRuleID)},
 		{Path: "$.reasons.failed", Problem: strict.Problem(chain.BadFailedWords)},
 	}
-	c, err := build(text)
+	c, err := build(t, text)
 	if got, isErrors := errors.AsType[strict.Errors](err); c != nil || !isErrors || !slices.Equal(got, want) {
 		t.Errorf("got %v, %v\nwant %v", c, err, want)
 	}
@@ -212,7 +224,7 @@ func TestLoadGivesEveryFaultAtOnce(t *testing.T) {
 		{Path: `$.sets["lists/words.txt"]`, Problem: profile.BadSetName},
 		{Path: "$.rules[0].options.key", Problem: config.InlineKey},
 	}
-	c, err := build(text)
+	c, err := build(t, text)
 	if got, isErrors := errors.AsType[strict.Errors](err); c != nil || !isErrors || !slices.Equal(got, want) {
 		t.Errorf("got %v, %v\nwant %v", c, err, want)
 	}
@@ -270,10 +282,14 @@ func TestProfileFaults(t *testing.T) {
 			strict.Errors{{Path: "$.otherTypes", Problem: profile.UnknownOtherTypes}}},
 		{"other types answered in another case", `{"v": 1, "otherTypes": "Silent", "rules": [{"rule": "count"}]}`,
 			strict.Errors{{Path: "$.otherTypes", Problem: profile.UnknownOtherTypes}}},
+		{"notes that aren't a list", `{"v": 1, "notes": "one note", "rules": [{"rule": "count"}]}`,
+			strict.Errors{{Path: "$.notes", Problem: strict.WrongType}}},
+		{"a note that isn't text", `{"v": 1, "notes": ["a note", 2], "rules": [{"rule": "count"}]}`,
+			strict.Errors{{Path: "$.notes[1]", Problem: strict.WrongType}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			c, err := build(test.text)
+			c, err := build(t, test.text)
 			if got, isErrors := errors.AsType[strict.Errors](err); c != nil || !isErrors || !slices.Equal(got, test.want) {
 				t.Errorf("got %v, %v\nwant %v", c, err, test.want)
 			}
@@ -291,10 +307,12 @@ func TestProfileBuilds(t *testing.T) {
 			`{"v": 1, "rules": [{"rule": "note", "options": {"id": "a", "words": "@lists/words.txt"}}]}`},
 		{"a rule with no options", `{"v": 1, "rules": [{"rule": "count"}]}`},
 		{"a rule's words", `{"v": 1, "rules": [{"rule": "worded", "options": {"words": "tag [0] is empty"}}]}`},
+		{"notes for whoever reads it", `{"v": 1, "notes": ["the rate is a guess", "kind 1 is for tests"],
+		  "rules": [{"rule": "count"}]}`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if c, err := build(test.text); c == nil || err != nil {
+			if c, err := build(t, test.text); c == nil || err != nil {
 				t.Errorf("got %v, %v, want a chain", c, err)
 			}
 		})
@@ -336,6 +354,7 @@ func TestBuildStopsAtTheBound(t *testing.T) {
 	})
 	entries := strings.Repeat(`{"rule": "refusing"},`, 20)
 	text := `{"v": 1, "rules": [` + strings.TrimSuffix(entries, ",") + `]}`
+	testkit.CheckSeeds(t, "FuzzBuild", []byte(text))
 	loaded, err := profile.Load(fstest.MapFS{"p.json": {Data: []byte(text)}}, "p.json")
 	if err != nil {
 		t.Fatal(err)

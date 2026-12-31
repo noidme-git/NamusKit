@@ -18,7 +18,6 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/casejournal"
 	"github.com/noidme-git/NamusKit/relay/cases"
-	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/executor"
 	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/keyfile"
@@ -67,11 +66,7 @@ func auditKey(t *testing.T, seed string) keyfile.Key {
 	if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	var secret config.Secret
-	if err := secret.UnmarshalText([]byte("#secret:audit")); err != nil {
-		t.Fatal(err)
-	}
-	key, err := keyfile.Load(config.Scope{Secrets: map[string]string{"audit": path}}, secret)
+	key, err := keyfile.LoadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,6 +98,14 @@ func acknowledged(t *testing.T, store *casejournal.Store, c cases.Case) cases.Ti
 	return file.Number
 }
 
+// appealed moves the decided case numbered n back to reviewing, as an appeal does, so a plan may decide it again.
+func appealed(t *testing.T, store *casejournal.Store, n cases.TicketNumber) {
+	t.Helper()
+	if _, err := store.Apply(n, casejournal.Move(cases.Reviewing), "staff:moderator-1"); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+}
+
 // states are the states a case's trail has passed through, in order.
 func states(t *testing.T, store *casejournal.Store, n cases.TicketNumber) []cases.State {
 	t.Helper()
@@ -117,17 +120,19 @@ func states(t *testing.T, store *casejournal.Store, n cases.TicketNumber) []case
 	return passed
 }
 
-// runner is a fake executor.Runner. It records each step it runs, and answers as Answer says.
+// runner is a fake executor.Runner. It records each step it runs, with when it was given the step first started, and
+// answers as Answer says.
 type runner struct {
 	// Answer gives Run's answer for a step, and how many times it was run before, from 0; nil succeeds every time.
 	Answer func(step plans.Step, before int) error
 
-	lock sync.Mutex
-	ran  []plans.Step // every step Run was given, in order, failed ones too
+	lock    sync.Mutex
+	ran     []plans.Step // every step Run was given, in order, failed ones too
+	started []time.Time  // when Run was told each of those first started
 }
 
-// Run records step, then returns ctx's error when ctx has ended, or else Answer's.
-func (r *runner) Run(ctx context.Context, plan plans.Plan, step plans.Step) error {
+// Run records step and started, then returns ctx's error when ctx has ended, or else Answer's.
+func (r *runner) Run(ctx context.Context, plan plans.Plan, step plans.Step, started time.Time) error {
 	r.lock.Lock()
 	before := 0
 	for _, ran := range r.ran {
@@ -136,6 +141,7 @@ func (r *runner) Run(ctx context.Context, plan plans.Plan, step plans.Step) erro
 		}
 	}
 	r.ran = append(r.ran, step)
+	r.started = append(r.started, started)
 	r.lock.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
@@ -144,6 +150,20 @@ func (r *runner) Run(ctx context.Context, plan plans.Plan, step plans.Step) erro
 		return nil
 	}
 	return r.Answer(step, before)
+}
+
+// steps are the steps Run was given, in order.
+func (r *runner) steps() []plans.Step {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	return slices.Clone(r.ran)
+}
+
+// startedAt is when Run was told the step it was given at index, from 0, first started.
+func (r *runner) startedAt(index int) time.Time {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	return r.started[index]
 }
 
 // kinds are the kinds of the steps Run was given, in order.

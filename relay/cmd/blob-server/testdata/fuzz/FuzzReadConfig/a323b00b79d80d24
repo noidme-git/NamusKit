@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1, \"listen\": \":8080\", \"limits\": {\"read\": \"0s\"}, \"namespaces\": [{\"name\": \"photos\", \"hosts\": [\"media.example.com\"], \"store\": \"/srv/blobs/photos\", \"profile\": \"p.json\", \"bans\": \"/srv/relay/bans\", \"drafts\": \"/srv/relay/drafts\", \"control\": \"/run/relay/photos.sock\"}]}\n")

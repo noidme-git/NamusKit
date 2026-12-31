@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\n  \"v\": 1,\n  \"reasons\": {\"held\": \"waiting for a moderator\"},\n  \"rules\": [\n    {\"rule\": \"note\", \"options\": {\"id\": \"first\", \"answer\": \"hold\"}},\n    {\"rule\": \"note\", \"options\": {\"id\": \"second\", \"answer\": \"hold\"}}\n  ]\n}\n")

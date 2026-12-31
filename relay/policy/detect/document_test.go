@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/policy/detect"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // The text screen format article's example document, and its default screen, load.
@@ -60,9 +61,14 @@ func TestReadLoadsTheFormat(t *testing.T) {
   {"id": "n", "type": "digits", "class": "c", "minRun": 1e1, "maxGap": 0}]}`},
 		{"the longest name", `{"v": 1, "detectors": [{"id": "` + strings.Repeat("a", 64) + `", "type": "email",
   "class": "a.b-c"}]}`},
+		{"every escape JSON has, and a character past the first plane as a surrogate pair", `{"v": 1,
+  "detectors": [], "lists": {"a": ["\"\\\/\b\f\n\r\t \u00e9\ud83d\ude00 x"]}}`},
+		{"numbers with a signed exponent, a capital E, and a negative zero", `{"v": 0.1e+1, "detectors": [
+  {"id": "n", "type": "digits", "class": "c", "minRun": 80E-1, "maxGap": -0}]}`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzRead", []byte(test.document))
 			screen, err := detect.Read([]byte(test.document))
 			if err != nil || screen == nil {
 				t.Fatalf("Read = %v, %v, want a screen", screen, err)
@@ -75,7 +81,8 @@ func TestReadLoadsTheFormat(t *testing.T) {
 // it's at, the first the kit's own reader finds: the JSON, then the version, the keys and kinds as they're read, the
 // limits, the lists in their names' order, and the detectors in theirs.
 func TestReadRefusesWithThePath(t *testing.T) {
-	deep := strings.Repeat("[", 129) + strings.Repeat("]", 129)
+	// Arrays in the document's object, so the object and the arrays nest one level deeper than the arrays alone.
+	deep := strings.Repeat("[", 128) + strings.Repeat("]", 128)
 	notDeep := strings.Repeat("[", 127) + strings.Repeat("]", 127)
 	tests := []struct {
 		name     string
@@ -99,11 +106,15 @@ func TestReadRefusesWithThePath(t *testing.T) {
 		{"a number too large for a double", `{"v": 1e400, "detectors": []}`, "", detect.Malformed},
 		{"a number too close to zero for a double", `{"v": 1e-400, "detectors": []}`, "", detect.Malformed},
 		{"an integer a double only approximates", `{"v": 9007199254740993, "detectors": []}`, "", detect.Malformed},
+		{"an integer a double only approximates, written as a double writes it, is a number",
+			`{"v": 1234567890123456800, "detectors": []}`, "/v", detect.NewerVersion},
+		{"a zero with an exponent past any double's is a number", `{"v": 1, "detectors": [],
+  "x": 0e99999999999999999999}`, "/x", detect.UnexpectedKey},
 		{"a leading zero", `{"v": 01, "detectors": []}`, "", detect.Malformed},
-		{"arrays nested 129 deep", `{"v": 1, "detectors": [], "x": ` + deep + `}`, "", detect.Malformed},
+		{"an object and arrays nested 129 deep", `{"v": 1, "detectors": [], "x": ` + deep + `}`, "", detect.Malformed},
 		{"data after the document", `{"v": 1, "detectors": []} {}`, "", detect.Malformed},
 		{"a document that isn't an object", `[]`, "", detect.WrongType},
-		{"arrays nested 128 deep are JSON", `{"v": 1, "detectors": [], "x": ` + notDeep + `}`, "/x",
+		{"an object and arrays nested 128 deep are JSON", `{"v": 1, "detectors": [], "x": ` + notDeep + `}`, "/x",
 			detect.UnexpectedKey},
 		// The version and the document's keys.
 		{"no version", `{"detectors": []}`, "/v", detect.MissingKey},
@@ -272,6 +283,7 @@ func TestReadRefusesWithThePath(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzRead", []byte(test.document))
 			screen, err := detect.Read([]byte(test.document))
 			var refused *detect.DocumentError
 			if !errors.As(err, &refused) {

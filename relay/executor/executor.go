@@ -31,11 +31,15 @@ const (
 	ErrNoTarget Error = "executor: a step whose target the executor wasn't given"
 	// ErrBusy is a plan for a case whose last plan hasn't finished: Resume finishes that one first.
 	ErrBusy Error = "executor: a plan for a case whose last plan hasn't finished"
+	// ErrStale is a plan whose move its case can't make from where it stands, as one made before another decision
+	// moved the case on. The error that wraps it wraps cases.NotAMove too.
+	ErrStale Error = "executor: a plan whose move its case can't make from where it stands"
 	// ErrDamaged is a journal record that isn't one the executor writes: a run that doesn't follow the one before
 	// it; a step started out of order or twice, or done or failed out of order or before it started; a step's record
-	// of a run that failed; a step's record without a time a record holds, or a plan's with one; or a record that
-	// isn't exactly one of a plan, a step's start, a step's end and a step's failure. The error that wraps it names
-	// the line, the header line 1, never its text.
+	// of a run that failed; a step's record without a time a record holds, or a plan's with one; a plan's record
+	// ordered by one who isn't a member of staff, or a step's that names who ordered it; or a record that isn't
+	// exactly one of a plan, a step's start, a step's end and a step's failure. The error that wraps it names the
+	// line, the header line 1, never its text.
 	ErrDamaged Error = "executor: a journal record that isn't one the executor writes"
 	// ErrNotImported is an import step's event that the relay's store doesn't hold once it's imported, as when the
 	// relay refused it without saying so: the step runs again, so the release after it waits until the store has
@@ -44,6 +48,9 @@ const (
 	// ErrFinal is a step's failure that trying the step again can't mend, as for an event the hold store no longer
 	// holds. A target's error that wraps it ends the step's run there, failed.
 	ErrFinal Error = "executor: a failure that trying the step again can't mend"
+	// ErrNotStaff is a run RunBy is asked for by one who isn't a member of staff, as casejournal.Actor.IsStaff
+	// names one.
+	ErrNotStaff Error = "executor: a run ordered by one who isn't a member of staff"
 )
 
 // final is err as a failure that trying the step again can't mend: it wraps ErrFinal, then err.
@@ -51,8 +58,8 @@ func final(err error) error {
 	return fmt.Errorf("%w: %w", ErrFinal, err)
 }
 
-// Actor is who the case journal records the executor's moves as made by: the module that carried out the
-// decision.
+// Actor is who the case journal records the moves of the runs Run gives as made by: the module that carried out the
+// decision. A run RunBy gives a member of staff moves its case as theirs.
 const Actor casejournal.Actor = "system:executor"
 
 // DefaultImportTries is how many times the executor tries an import step whose events the relay's store doesn't
@@ -108,6 +115,10 @@ type Executor struct {
 }
 
 // book is what a journal's records say of its runs: the last run's number, and the runs that haven't finished.
+//
+// Bound: one run for each case whose last plan hasn't finished, as Run refuses another plan for that case
+// (ErrBusy), and a run leaves once it has finished or failed, as TestARunWaitsForItsCasesLastPlanToFinish and
+// TestResumeReturnsOnceEachRunHasFinishedOrFailed show; the case journal bounds the cases.
 type book struct {
 	last int          // the last run's number, 0 before the first
 	runs map[int]*run // the runs that haven't finished, by number
@@ -117,9 +128,18 @@ type book struct {
 type run struct {
 	number  int
 	plan    plans.Plan
-	times   []StepTimes // when each step started and ended, one for each step
-	next    int         // the first step not yet done
-	claimed bool        // a Run or a Resume is running it
+	by      casejournal.Actor // the member of staff who ordered it (RunBy); empty for the executor's own (Run)
+	times   []StepTimes       // when each step started and ended, one for each step
+	next    int               // the first step not yet done
+	claimed bool              // a Run or a Resume is running it
+}
+
+// actor is who the case journal records r's move as made by: the member of staff who ordered it, or the executor.
+func (r *run) actor() casejournal.Actor {
+	if r.by == "" {
+		return Actor
+	}
+	return r.by
 }
 
 // Open opens the executor whose journal o names, making the journal when it isn't there, and reads back the runs it
@@ -173,12 +193,30 @@ func Open(o Options) (*Executor, error) {
 // can't mend, a target's error that wraps ErrFinal or an import's whose events the relay's store still doesn't hold
 // after Options.ImportTries tries, ends the run: Run journals the step failed, runs none of the steps after it, and
 // returns that failure, wrapping ErrFinal, so the case may take another plan. It returns nil once the last step is
-// done. It refuses, writing nothing, a plan plans.ParsePlan would refuse (strict.Errors), one with a step whose target
-// the executor wasn't given (a wrapped ErrNoTarget), and one for a case whose last plan hasn't finished (ErrBusy). It
-// returns ctx's error when ctx ends before the run finishes, as while it waits to run a step again; the journal's when
-// a record can't be written; and cases.BadTime when the clock gives a time a record can't hold, as one before 1970,
-// before the step it would date runs: then the run stays in the journal, unfinished, and Resume goes on with it.
+// done. It refuses, writing nothing, a plan plans.ParsePlan would refuse (strict.Errors); one with a step whose target
+// the executor wasn't given (a wrapped ErrNoTarget); one for a case whose last plan hasn't finished (ErrBusy); and one
+// that moves its case, when the case can't make that move from where it stands (a wrapped ErrStale), or the case
+// journal doesn't have it (casejournal.ErrNoCase). It returns ctx's error when ctx ends before the run finishes, as
+// while it waits to run a step again; the journal's when a record can't be written; and cases.BadTime when the clock
+// gives a time a record can't hold, as one before 1970, before the step it would date runs: then the run stays in the
+// journal, unfinished, and Resume goes on with it.
 func (e *Executor) Run(ctx context.Context, plan plans.Plan) error {
+	return e.run(ctx, plan, "")
+}
+
+// RunBy runs plan as Run does, for by, the member of staff who ordered it: the run's move, the decision, is by them
+// in the case journal, rather than by the executor (Actor), and the run's first record names them, so the run goes on
+// as theirs after a stop. It refuses, writing nothing, a run for one who isn't a member of staff (ErrNotStaff), as
+// casejournal.Actor.IsStaff names one, and then the plans Run refuses.
+func (e *Executor) RunBy(ctx context.Context, plan plans.Plan, by casejournal.Actor) error {
+	if !by.IsStaff() {
+		return ErrNotStaff
+	}
+	return e.run(ctx, plan, by)
+}
+
+// run is Run, for by, a member of staff, or "" for the executor's own.
+func (e *Executor) run(ctx context.Context, plan plans.Plan, by casejournal.Actor) error {
 	written, err := plan.MarshalJSON()
 	if err != nil {
 		return err
@@ -190,7 +228,7 @@ func (e *Executor) Run(ctx context.Context, plan plans.Plan) error {
 	if err := e.targets.check(plan.Steps); err != nil {
 		return err
 	}
-	r, err := e.start(plan)
+	r, err := e.start(plan, by)
 	if err != nil {
 		return err
 	}
@@ -226,9 +264,10 @@ func (e *Executor) Close() error {
 	return e.journal.Close()
 }
 
-// start journals plan as a new run, claimed for the caller. It refuses a plan for a case with a run that hasn't
-// finished.
-func (e *Executor) start(plan plans.Plan) (*run, error) {
+// start journals plan as a new run, by by, a member of staff, or "" for the executor's own, claimed for the caller.
+// It refuses a plan for a case with a run that hasn't finished, then one whose move its case can't make: a case's
+// runs start one at a time here, so of two decisions made from where a case stood, only the first runs.
+func (e *Executor) start(plan plans.Plan, by casejournal.Actor) (*run, error) {
 	e.lock.Lock()
 	defer e.lock.Unlock()
 	for _, r := range e.book.runs {
@@ -236,7 +275,14 @@ func (e *Executor) start(plan plans.Plan) (*run, error) {
 			return nil, ErrBusy
 		}
 	}
-	r, err := e.write(record{Run: e.book.last + 1, Plan: &plan})
+	if err := e.targets.canMove(plan); err != nil {
+		return nil, err
+	}
+	rec := record{Run: e.book.last + 1, Plan: &plan}
+	if by != "" {
+		rec.By = &by
+	}
+	r, err := e.write(rec)
 	if err != nil {
 		return nil, err
 	}
@@ -285,7 +331,7 @@ func (e *Executor) try(ctx context.Context, r *run, index int) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		err := e.targets.run(ctx, e.now(), r.plan, step)
+		err := e.targets.run(ctx, e.now(), r, index)
 		if err == nil {
 			return nil
 		}
@@ -365,21 +411,25 @@ func (e *Executor) read(seen func(r *run)) (book, error) {
 }
 
 // apply applies rec, the journal's next record, to the book, and returns the run it's of: a plan starts the run
-// after the last; a step's start is its run's next step's, once; a step's end is that step's once it has started,
-// and finishes the run when it's the last; and a step's failure is that step's once it has started, and ends the run.
-// A step's record holds the time it was, and a plan's holds none. It refuses any other record with ErrDamaged.
+// after the last, by the member of staff it names, if any; a step's start is its run's next step's, once; a step's end
+// is that step's once it has started, and finishes the run when it's the last; and a step's failure is that step's
+// once it has started, and ends the run. A step's record holds the time it was and names no one, and a plan's holds
+// no time. It refuses any other record with ErrDamaged.
 func (b *book) apply(rec record) (*run, error) {
 	if rec.Plan != nil {
-		if rec.marks() > 0 || rec.At != nil || rec.Run != b.last+1 {
+		if rec.marks() > 0 || rec.At != nil || rec.Run != b.last+1 || rec.By != nil && !rec.By.IsStaff() {
 			return nil, ErrDamaged
 		}
 		r := &run{number: rec.Run, plan: *rec.Plan, times: make([]StepTimes, len(rec.Plan.Steps))}
+		if rec.By != nil {
+			r.by = *rec.By
+		}
 		b.last = rec.Run
 		b.runs[rec.Run] = r
 		return r, nil
 	}
 	r, found := b.runs[rec.Run]
-	if !found || rec.marks() != 1 || rec.At == nil || !isTime(*rec.At) {
+	if !found || rec.marks() != 1 || rec.At == nil || !isTime(*rec.At) || rec.By != nil {
 		return nil, ErrDamaged
 	}
 	at, step := time.Unix(*rec.At, 0).UTC(), &r.times[r.next]
@@ -415,6 +465,8 @@ type record struct {
 	Run int `json:"run"`
 	// Plan is the run's plan, on the record that starts it.
 	Plan *plans.Plan `json:"plan,omitempty"`
+	// By is the member of staff who ordered the run, on the record that starts a run RunBy gave; none for Run's.
+	By *casejournal.Actor `json:"by,omitempty"`
 	// Started is the place of the step started, from 0, on a record of a step's start.
 	Started *int `json:"started,omitempty"`
 	// Done is the place of the step done, from 0, on a record of a step's end.

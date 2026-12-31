@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // The request the credentials below are for, checked at one time with a window that differs on either side.
@@ -103,6 +105,7 @@ func TestVerifyAccepts(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzVerify", []byte(test.header))
 			event, err := httpauth.Verify(test.header, test.request, window, now)
 			if err != nil {
 				t.Fatalf("Verify: %v", err)
@@ -197,6 +200,7 @@ func TestVerifyRefuses(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzVerify", []byte(test.header))
 			event, err := httpauth.Verify(test.header, test.request, window, now)
 			if !errors.Is(err, test.want) {
 				t.Errorf("Verify: got %.200v, want %v", err, test.want)
@@ -211,10 +215,41 @@ func TestVerifyRefuses(t *testing.T) {
 	}
 }
 
+// TestACredentialPassesUntilItsWindowEnds: Ends is the first instant a credential no longer passes, whenever in the
+// window it was made and however long the window is, so a server that remembers one until then refuses each copy of it
+// that Verify would pass.
+func TestACredentialPassesUntilItsWindowEnds(t *testing.T) {
+	alice := nostrtest.NewSigner("alice")
+	put := httpauth.Request{Method: "PUT", URL: sampleURL, Body: sampleBody}
+	for _, test := range []struct {
+		name   string
+		made   int64
+		window httpauth.Window
+	}{
+		{"made at the time of the check", checkedAt, window},
+		{"made at the window's start", checkedAt - 60, window},
+		{"made at the window's end", checkedAt + 10, window},
+		{"a window of no time before the check", checkedAt, httpauth.Window{}},
+		{"the longest window", checkedAt, httpauth.Window{Before: math.MaxInt64}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			event := credential(t, alice, func(e *nostr.Event) { e.CreatedAt = test.made })
+			ends := test.window.Ends(event)
+			if _, err := httpauth.Verify(header(t, event), put, test.window, ends.Add(-1)); err != nil {
+				t.Errorf("Verify, an instant before the credential's window ends: %v", err)
+			}
+			if _, err := httpauth.Verify(header(t, event), put, test.window, ends); err != httpauth.OutsideWindow {
+				t.Errorf("Verify as the credential's window ends: %v, want OutsideWindow", err)
+			}
+		})
+	}
+}
+
 // A credential nested deeper than strict reads is refused where the nesting passes strict's deepest, before anything
 // past it is read: a header can't make the check's stack or memory grow with its length.
 func TestVerifyStopsAtDeepNesting(t *testing.T) {
 	nested := "Nostr " + base64.StdEncoding.EncodeToString([]byte(strings.Repeat("[", 100_000)))
+	testkit.CheckSeeds(t, "FuzzVerify", []byte(nested))
 	_, err := httpauth.Verify(nested, httpauth.Request{Method: "GET", URL: sampleURL}, window, now)
 	var refusals strict.Errors
 	if !errors.Is(err, httpauth.NotAnEvent) || !errors.As(err, &refusals) || len(refusals) == 0 {

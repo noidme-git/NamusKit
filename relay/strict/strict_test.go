@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // owner is embedded in profile, so its key is one of profile's.
@@ -140,6 +141,7 @@ func TestDecodeFile(t *testing.T) {
 				}
 				return
 			}
+			testkit.CheckSeeds(t, "FuzzDecode", []byte(test.input))
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) {
 				t.Fatalf("got %v, want %v", err, test.want)
@@ -175,7 +177,9 @@ func TestDecodeFileStoresWhatTheFileSays(t *testing.T) {
 
 func TestARefusedDocumentStoresNothing(t *testing.T) {
 	got := profile{Name: "before"}
-	if err := strict.DecodeFile([]byte(`{"v":2,"name":"after","q":1}`), &got); err == nil {
+	refused := []byte(`{"v":2,"name":"after","q":1}`)
+	testkit.CheckSeeds(t, "FuzzDecode", refused)
+	if err := strict.DecodeFile(refused, &got); err == nil {
 		t.Fatal("took an unknown key")
 	}
 	if got.Name != "before" || got.V != 0 {
@@ -205,7 +209,9 @@ func TestDecodeTakesAValueWithoutV(t *testing.T) {
 	if got != (event{ID: "a", Kind: 1}) {
 		t.Errorf("got %+v", got)
 	}
-	err := strict.Decode([]byte(`{"id":"a","ID":"b","kind":1,"kind":2}`), &got)
+	twice := []byte(`{"id":"a","ID":"b","kind":1,"kind":2}`)
+	testkit.CheckSeeds(t, "FuzzDecode", twice)
+	err := strict.Decode(twice, &got)
 	want := strict.Errors{{Path: "$.ID", Problem: strict.KeyInAnotherCase}, {Path: "$.kind", Problem: strict.DuplicateKey}}
 	var refusals strict.Errors
 	if !errors.As(err, &refusals) || !slices.Equal(refusals, want) {
@@ -214,7 +220,9 @@ func TestDecodeTakesAValueWithoutV(t *testing.T) {
 }
 
 func TestErrorsReadAsOneLine(t *testing.T) {
-	err := strict.DecodeFile([]byte("{\"q\":1,\"a\\nb\":2}"), &profile{})
+	unknown := []byte("{\"q\":1,\"a\\nb\":2}")
+	testkit.CheckSeeds(t, "FuzzDecode", unknown)
+	err := strict.DecodeFile(unknown, &profile{})
 	if err == nil {
 		t.Fatal("took unknown keys")
 	}
@@ -260,7 +268,9 @@ type halves struct {
 
 func TestAValueThatDecodesItselfNamesItsProblem(t *testing.T) {
 	var got halves
-	err := strict.DecodeFile([]byte(`{"v":1,"halves":[2,3,"x"]}`), &got)
+	odd := []byte(`{"v":1,"halves":[2,3,"x"]}`)
+	testkit.CheckSeeds(t, "FuzzDecode", odd)
+	err := strict.DecodeFile(odd, &got)
 	want := strict.Errors{{Path: "$.halves[1]", Problem: oddNumber}, {Path: "$.halves[2]", Problem: strict.ValueRefused}}
 	var refusals strict.Errors
 	if !errors.As(err, &refusals) || !slices.Equal(refusals, want) {
@@ -312,6 +322,7 @@ func TestRefuseText(t *testing.T) {
 				}
 				return
 			}
+			testkit.CheckSeeds(t, "FuzzDecode", []byte(test.input))
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) || !slices.Equal(refusals, test.want) {
 				t.Fatalf("got %v\nwant %v", err, test.want)
@@ -371,6 +382,7 @@ func TestDecodeStopsPastTheDeepestNesting(t *testing.T) {
 				}
 				return
 			}
+			testkit.CheckSeeds(t, "FuzzDecode", []byte(test.input))
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) {
 				t.Fatalf("got %T, want %d refusals", err, len(test.want))
@@ -404,6 +416,7 @@ func TestDecodeStopsAtTheMostRefusals(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzDecode", []byte(test.input))
 			err := strict.Decode([]byte(test.input), &map[string]int{})
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) {
@@ -423,6 +436,7 @@ func TestDecodeStopsAtTheMostRefusals(t *testing.T) {
 func TestRefusalPathsStayShort(t *testing.T) {
 	key := strings.Repeat("é", 65)
 	input := strings.Repeat(`{"`+key+`":`, 127) + `{"z":1,"z":1,"z":1}` + strings.Repeat("}", 127)
+	testkit.CheckSeeds(t, "FuzzDecode", []byte(input))
 	err := strict.Decode([]byte(input), new(any))
 	var refusals strict.Errors
 	if !errors.As(err, &refusals) || len(refusals) != 2 {
@@ -501,6 +515,7 @@ func TestJoinedRefusalPathsStayShort(t *testing.T) {
 	key := strings.Repeat("é", 65)
 	leaf := strings.Repeat(`{"`+key+`":`, 60) + "1" + strings.Repeat("}", 60)
 	input := strings.Repeat(`{"next":`, 60) + `{"leaf":` + leaf + "}" + strings.Repeat("}", 60)
+	testkit.CheckSeeds(t, "FuzzDecode", []byte(input))
 	err := strict.Decode([]byte(input), &branch{})
 	var refusals strict.Errors
 	if !errors.As(err, &refusals) || len(refusals) != 1 || refusals[0].Problem != strict.WrongType {
@@ -580,6 +595,7 @@ func TestDecodeReadsMapKeysAsEncodingJSONDoes(t *testing.T) {
 				}
 				return
 			}
+			testkit.CheckSeeds(t, "FuzzDecode", []byte(test.input))
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) || !slices.Equal(refusals, test.want) {
 				t.Errorf("got %v, want %v", err, test.want)
@@ -588,7 +604,9 @@ func TestDecodeReadsMapKeysAsEncodingJSONDoes(t *testing.T) {
 	}
 	// A key the caller's rules refuse isn't given to its type's decoder, as a value isn't.
 	const hidden strict.Problem = "hidden text"
-	err := strict.Decode([]byte(`{"days":{"hush":"a"}}`), &keyed{},
+	hiddenKey := []byte(`{"days":{"hush":"a"}}`)
+	testkit.CheckSeeds(t, "FuzzDecode", hiddenKey)
+	err := strict.Decode(hiddenKey, &keyed{},
 		strict.RefuseText(hidden, func(text string) bool { return text == "hush" }))
 	want := strict.Errors{{Path: "$.days[?]", Problem: hidden}}
 	var refusals strict.Errors
@@ -616,6 +634,7 @@ func TestARefusedDocumentWritesNothingItsFieldsHold(t *testing.T) {
 	got := pointed{Note: &note, Sets: map[string]int{"a": 1}, List: []rule{{ID: "before"}},
 		Any: &owner{Owner: "before"}}
 	input := `{"note":"after","sets":{"b":2},"list":[{"id":"after"}],"any":{"owner":"after"},"count":1}`
+	testkit.CheckSeeds(t, "FuzzDecode", []byte(input))
 	err := strict.Decode([]byte(input), &got)
 	want := strict.Errors{{Path: "$", Problem: strict.ValueRefused}}
 	var refusals strict.Errors
@@ -746,6 +765,7 @@ func TestAFieldOfAnyValueIsReadAsThePointerItHolds(t *testing.T) {
 				}
 				return
 			}
+			testkit.CheckSeeds(t, "FuzzDecode", []byte(test.input))
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) || !slices.Equal(refusals, test.want) {
 				t.Errorf("got %v, want %v", err, test.want)
@@ -777,7 +797,9 @@ func TestAValueThatDecodesItselfStrictlyKeepsItsPaths(t *testing.T) {
 	var got struct {
 		Pairs []pairs `json:"pairs"`
 	}
-	err := strict.Decode([]byte(`{"pairs":[[{"a":1}],[{"a":1},{"a":"x","b":2}]]}`), &got)
+	pairsRefused := []byte(`{"pairs":[[{"a":1}],[{"a":1},{"a":"x","b":2}]]}`)
+	testkit.CheckSeeds(t, "FuzzDecode", pairsRefused)
+	err := strict.Decode(pairsRefused, &got)
 	want := strict.Errors{
 		{Path: "$.pairs[1][1].a", Problem: strict.WrongType}, {Path: "$.pairs[1][1].b", Problem: strict.UnknownKey},
 	}

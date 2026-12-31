@@ -216,15 +216,7 @@ func openBackup(args []string) error {
 	if err != nil {
 		return err
 	}
-	absolute, err := filepath.Abs(keyPath)
-	if err != nil {
-		return err
-	}
-	var secret config.Secret
-	if err := secret.UnmarshalText([]byte("#secret:backup-key")); err != nil {
-		return err
-	}
-	key, err := keyfile.Load(config.Scope{Secrets: map[string]string{"backup-key": absolute}}, secret)
+	key, err := keyfile.LoadFile(keyPath)
 	if err != nil {
 		return err
 	}

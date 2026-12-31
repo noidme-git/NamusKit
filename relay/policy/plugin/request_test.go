@@ -15,6 +15,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/policy"
 	"github.com/noidme-git/NamusKit/relay/policy/plugin"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // signed is an event alice signed, and its JSON as a relay sends it.
@@ -78,6 +79,7 @@ func TestParseRequest(t *testing.T) {
 			if test.raw != nil {
 				given = test.raw
 			}
+			testkit.CheckSeeds(t, "FuzzRequestLine", withEvent(test.line, given))
 			got, err := plugin.ParseRequest(withEvent(test.line, given))
 			if err != nil {
 				t.Fatal(err)
@@ -183,6 +185,7 @@ func TestParseRequestRefuses(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzRequestLine", withEvent(test.line, raw))
 			got, err := plugin.ParseRequest(withEvent(test.line, raw))
 			refusals, isErrors := errors.AsType[strict.Errors](err)
 			if !isErrors || !slices.Equal(refusals, test.want) {
@@ -217,6 +220,7 @@ func TestEventID(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzRequestLine", withEvent(test.line, raw))
 			if got := plugin.EventID(withEvent(test.line, raw)); got != test.want {
 				t.Errorf("got %q, want %q", got, test.want)
 			}

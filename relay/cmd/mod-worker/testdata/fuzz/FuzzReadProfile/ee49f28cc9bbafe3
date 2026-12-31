@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1,\n\t\t\"keys\": {\"operator\": \"#secret:operator-key\", \"report\": \"#secret:report-key\", \"audit\": \"#secret:audit-key\",\n\t\t\t\"master\": \"#secret:master-key\", \"evidence\": \"#secret:evidence-key\"},\n\t\t\"catalogue\": \"catalogue.json\", \"standing\": \"lists/standing\",\n\t\t\"clocks\": {\"standard\": {\"acknowledgeWithin\": \"1d\", \"resolveWithin\": \"15d\"}},\n\t\t\"notices\": {\"templates\": \"notices\", \"fallback\": [\"en\"]},\n\t\t\"alerts\": {\"rota\": \"rota.json\", \"webhook\": {\"url\": \"#secret:alert-webhook\"}}}")

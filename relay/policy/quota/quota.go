@@ -154,15 +154,16 @@ const (
 //
 // As its chain accepts an event, and only then, it records what the event teaches the relay: through
 // policy.FactsWriter.SetAddress, the slot a version takes, which a sold or closed version gives up, when it lapses,
-// which version is its item's newest, its item's first published date and its renewals; or, for a deletion, the slot
-// of each item of its author's it names by address, unless that item's newest version was made after it; and,
-// through policy.FactsWriter.SetTally, what its daily caps count, in tallies named "<id>:new:<key>",
-// "<id>:edits:<address>" and "<id>:network:<network>", and, from a key's first item on, a tally named
-// "<id>:started:<key>" that never lapses, by which it knows the key is new no more. As its chain holds an event for
-// review, it records only those tallies (policy.HoldCommitter), so the events a key sends for review count toward its
-// caps as those the relay takes do, and a key, or a network, can't send more for review a day than it could have had
-// taken: a held version of an item the relay doesn't keep starts a new item, and a version made while one waits for
-// review (policy.Facts.HeldAt) is an edit of that item.
+// which version is its item's newest, its item's first published date and its renewals; or, for a deletion, the slot of
+// each item of its author's it names by address, unless that item's newest version was made after it; and, through
+// policy.FactsWriter.SetTally, what its daily caps count, in tallies named "<id>:new:<key>", "<id>:edits:<address>" and
+// "<id>:network:<network>", and, from a key's first item on, a tally named "<id>:started:<key>" that never lapses, by
+// which it knows the key is new no more, until a relay forgets it to keep its facts within their bound
+// (policy.FactsWriter.SetTally): then the key's next new item counts toward its network's new keys again. As its chain
+// holds an event for review, it records only those tallies (policy.HoldCommitter), so the events a key sends for review
+// count toward its caps as those the relay takes do, and a key, or a network, can't send more for review a day than it
+// could have had taken: a held version of an item the relay doesn't keep starts a new item, and a version made while
+// one waits for review (policy.Facts.HeldAt) is an edit of that item.
 type Quota struct {
 	id       string
 	kinds    []nostr.Kind

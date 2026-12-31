@@ -1,7 +1,6 @@
 package ws_test
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/tls"
@@ -65,7 +64,7 @@ func dialOver(t *testing.T, answer string) dialing {
 		}
 		dialed <- result{conn, err}
 	}()
-	server := &peer{t: t, conn: serverEnd, reader: bufio.NewReader(serverEnd)}
+	server := newPeer(t, serverEnd, false)
 	request, err := http.ReadRequest(server.reader)
 	if err != nil {
 		t.Fatalf("reading the handshake: %v", err)
@@ -149,8 +148,9 @@ func TestTheAnswersCapEndsWithTheAnswer(t *testing.T) {
 	if dialed.err != nil {
 		t.Fatalf("Dial: %v", dialed.err)
 	}
+	frame := append(header(true, 0, opBinary, false, 1000), filled(1, 1000)...)
 	read := readAsync(dialed.conn)
-	dialed.server.raw(append(header(true, 0, opBinary, false, 1000), filled(1, 1000)...))
+	dialed.server.raw(frame)
 	if got := <-read; got.err != nil || !bytes.Equal(got.data, filled(1, 1000)) {
 		t.Fatalf("read %d bytes, %v; want the 1000 after the answer", len(got.data), got.err)
 	}
@@ -161,8 +161,9 @@ func TestAClientFailsOnAMaskedFrame(t *testing.T) {
 	if dialed.err != nil {
 		t.Fatalf("Dial: %v", dialed.err)
 	}
+	maskedHello := append(header(true, 0, opText, true, 5), masked([]byte("Hello"))...)
 	read := readAsync(dialed.conn)
-	dialed.server.raw(append(header(true, 0, opText, true, 5), masked([]byte("Hello"))...))
+	dialed.server.raw(maskedHello)
 	dialed.server.expectClose(1002)
 	dialed.server.expectEnd()
 	expectCloseError(t, (<-read).err, ws.CloseError{Code: ws.ProtocolError})

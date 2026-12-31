@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"bc54e6a7af4f47a1673c5698e68edecdfc330300ed30445265b024cc4f07502b\",\"pubkey\":\"4ee9c011624836f0264a6af3048ceb0eee2d63f6b4f6ee61bc107612d56bf8cf\",\"created_at\":1798200000,\"kind\":30402,\"tags\":[[\"d\",\"desk-1\"],[\"title\",\"Support desk, oak\"]],\"content\":\"a help desk for a small office\",\"sig\":\"8e6c49de5efc65dc0ddca0eb12332fe677b49459265f4d2ebbd044c4ac37d8bf2573911333db1a7b24b6c258b39d0a5dc6bd9f7dae758db0ace4880f563d5667\"}")

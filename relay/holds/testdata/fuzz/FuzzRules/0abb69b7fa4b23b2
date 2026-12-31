@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("[{\"name\":\"hold.a\",\"reporters\":1},{\"name\":\"hold.a\",\"reporters\":1}]")

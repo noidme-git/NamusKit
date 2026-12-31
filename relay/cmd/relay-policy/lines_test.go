@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 func TestALineTheProgramCantReadIsRefusedAndTheNextIsAnswered(t *testing.T) {
@@ -24,6 +26,12 @@ func TestALineTheProgramCantReadIsRefusedAndTheNextIsAnswered(t *testing.T) {
 		{"a line a byte longer than the program reads, which it refuses unread", `{"event":{"id":"` + hello.ID +
 			`"},"padding":"` + strings.Repeat("x", maxLine) + `"}`, failure("")},
 	} {
+		// FuzzServe's seeds hold each line and the request after it, but for the line longer than the program reads,
+		// whose megabyte the seeds don't keep.
+		if len(bad.line) <= maxLine {
+			testkit.CheckSeeds(t, "FuzzServe",
+				[]byte(bad.line+"\n"+newRequest(t, hello, clockAt(10, 0, 0), homeAddress)+"\n"))
+		}
 		talk(t, p, []exchange{bad, {"a request after " + bad.name, newRequest(t, hello, clockAt(10, 0, 0), homeAddress),
 			accepted(hello)}})
 	}
@@ -38,6 +46,7 @@ func TestARequestOfAnotherTypeIsRefusedUnlessTheProfileLeavesItUnanswered(t *tes
 	// A request of a type the program has no rule for, about hello.
 	other := strings.Replace(newRequest(t, hello, clockAt(10, 0, 0), homeAddress), `"type":"new"`, `"type":"lookup"`,
 		1)
+	testkit.CheckSeeds(t, "FuzzServe", []byte(other+"\n"+newRequest(t, after, clockAt(10, 0, 0), homeAddress)+"\n"))
 	for _, each := range []struct {
 		name, header string
 		want         string // the reply to other, or "" for none

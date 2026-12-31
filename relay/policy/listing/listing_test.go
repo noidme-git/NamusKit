@@ -1,11 +1,13 @@
 package listing_test
 
 import (
+	"testing"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/policy"
 	"github.com/noidme-git/NamusKit/relay/policy/policytest"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // now is when every event here is decided.
@@ -26,6 +28,13 @@ func input(kind nostr.Kind, tags ...[]string) policy.Input {
 // check runs r on in with no facts, as a chain would.
 func check(r policy.Rule, in policy.Input) (policy.Verdict, bool) {
 	return r.Check(in, &policytest.Facts{})
+}
+
+// seeded is in, once the seeds of FuzzCheck hold its event: every unit test here checks its events through it.
+func seeded(t *testing.T, in policy.Input) policy.Input {
+	t.Helper()
+	testkit.CheckSeeds(t, "FuzzCheck", in.Raw)
+	return in
 }
 
 // refusal is the verdict that refuses an event as invalid, with words, by rule, at field.

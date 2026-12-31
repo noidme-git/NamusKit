@@ -70,7 +70,7 @@ func (c watchedClock) expectWait(t *testing.T, want time.Duration) {
 type running struct {
 	follower *follow.Follower
 	handled  chan nostr.Event
-	gated    chan struct{}    // while it holds a signal, handle waits for open before it hands an event on
+	gated    chan struct{}    // while it holds a signal, shut's, handle waits for open before it hands an event on
 	holding  chan nostr.Event // the event handle waits with, while gated
 	states   chan follow.State
 	done     chan struct{} // closed once Run has returned
@@ -137,6 +137,12 @@ func (r *running) held(t *testing.T, id int) {
 	if got := <-r.holding; got.ID != event(id, 0, 0).ID {
 		t.Fatalf("handle holds %v, want %d", numbers([]string{got.ID}), id)
 	}
+}
+
+// shut has handle hold the next event it's given, and wait for open. Once it holds that one (held), the follower has
+// done all it does for the events before it. A test shuts it once it has taken every event handed on.
+func (r *running) shut() {
+	r.gated <- struct{}{}
 }
 
 // open lets handle hand events on again.

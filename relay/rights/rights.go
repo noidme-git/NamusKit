@@ -45,7 +45,8 @@ type Cases interface {
 // runs, so a plan a stop cut short goes on from where it was.
 type Executor interface {
 	// Run runs plan, every step in order, and returns once its last step has run, or with the error that stopped
-	// it.
+	// it. Of a plan whose move its case can't make by then, as one decided meanwhile, it runs nothing, and returns an
+	// error that wraps cases.NotAMove.
 	Run(ctx context.Context, plan plans.Plan) error
 }
 

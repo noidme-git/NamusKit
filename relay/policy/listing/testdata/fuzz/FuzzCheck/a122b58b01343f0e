@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"37ea58553fb2dd9a2e9715df0e871cf347665873099dc4cec5864fc373fab32d\",\"pubkey\":\"0fe8490389d3c2205849284280006a7bf6af5fdf8302c76f582ca20e0d88507c\",\"created_at\":1798804800,\"kind\":30402,\"tags\":[[\"d\",\"item-1\"],[\"title\",\"An item\"],[\"g\",\"s3q\"],[\"g\",\"s3q8\"],[\"g\",\"s3q8b\"],[\"g\",\"s3q8bn\"]],\"content\":\"Details.\",\"sig\":\"0863914a80351acbc093c1cea56be814f305c6195b95ec7a2d4a4f21554c179a7e7fa02b506ed791fb7b3e3666872a1f0fcf5e73615e436d5c0510df036baab8\"}")

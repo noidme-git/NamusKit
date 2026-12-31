@@ -84,7 +84,7 @@ func (p ReadPolicy) refusal(who Who, s Session, filter nostr.Filter) (Refusal, b
 			return ReadNeedsRecipient, true
 		}
 		for _, key := range recipients {
-			if !isKey(key) || !s.loggedInAs(key) && s.claimed(key) {
+			if !nostr.IsPublicKey(key) || !s.loggedInAs(key) && s.claimed(key) {
 				return ReadNeedsRecipientLogin, true
 			}
 		}

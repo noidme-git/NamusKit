@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"name\":\"x\",\"Name\":\"y\",\"q\":1,\"rules\":[{\"id\":\"a\",\"id\":\"b\"}]}")

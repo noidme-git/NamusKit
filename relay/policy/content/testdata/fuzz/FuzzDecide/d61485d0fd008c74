@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"bcb6598c8b57cb682627c634d2fdf8fa39772a23648998a75e7720fd38aab6c6\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"a snorf, gently used\",\"sig\":\"e57586153683fe5b11892c2ce06fade71b55d323bc5f94684573ea4f6b224e66897b6519cccd945bb64ac1c207d28d98b0fde909b55b74644587a0a6496ec03f\"}")

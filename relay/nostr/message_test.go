@@ -9,6 +9,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 func TestAClientsMessagesAreWrittenAsNIP01GivesThem(t *testing.T) {
@@ -98,6 +99,7 @@ func TestParseRelayMessageReadsWhatARelaySends(t *testing.T) {
 		{`["COUNT","feed",{"count":5}]`, nostr.RelayMessage{Type: "COUNT"}},
 	}
 	for _, test := range tests {
+		testkit.CheckSeeds(t, "FuzzParseRelayMessage", []byte(test.raw))
 		got, err := nostr.ParseRelayMessage([]byte(test.raw))
 		if err != nil {
 			t.Errorf("%s: %v", test.raw, err)
@@ -143,12 +145,74 @@ func TestParseRelayMessageIsStrict(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseRelayMessage", []byte(test.raw))
 			got, err := nostr.ParseRelayMessage([]byte(test.raw))
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) || !slices.Equal(refusals, test.want) {
 				t.Errorf("got %#v, %v\nwant %v", got, err, test.want)
 			}
 		})
+	}
+}
+
+func TestParseRelayMessageStoredGivesAnEventAsTheRelaySentIt(t *testing.T) {
+	// The event as a relay may have stored it: its keys in another order, spaces between them, and an escape where
+	// MarshalJSON writes the letter. ParseEvent reads it as cleanEvent.
+	stored := `{ "sig": "` + sampleSig + `", "content": "h\u0065llo", "kind": 1, "created_at": 1700000000,` +
+		` "tags": [["p", "` + samplePubKey + `"], ["t", "go"]], "pubkey": "` + samplePubKey + `", "id": "` + sampleID +
+		`" }`
+	tests := []struct {
+		name string
+		raw  string
+		want string // the event's bytes ParseRelayMessageStored gives, or "" for none
+	}{
+		{"an event", `[ "EVENT", "feed", ` + stored + ` ]`, stored},
+		{"an event written as MarshalJSON writes it", `["EVENT","feed",` + cleanEvent + `]`, cleanEvent},
+		{"an end of stored events", `["EOSE","feed"]`, ""},
+		{"a closed subscription", `["CLOSED","feed","error: shutting down"]`, ""},
+		{"a notice", `["NOTICE","hello"]`, ""},
+		{"an OK", `["OK","` + sampleID + `",true,""]`, ""},
+		{"a challenge", `["AUTH","challenge"]`, ""},
+		{"another label", `["COUNT","feed",{"count":3}]`, ""},
+		{"an event with a subscription over 64 bytes", `["EVENT","` + strings.Repeat("s", 65) + `",` + stored + `]`,
+			""},
+		{"an event with no sig", `["EVENT","feed",` + edited(`,"sig":"`+sampleSig+`"`, "") + `]`, ""},
+		{"an event that isn't an object", `["EVENT","feed","` + sampleID + `"]`, ""},
+		{"no array", `{"EVENT":"feed"}`, ""},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, event, err := nostr.ParseRelayMessageStored([]byte(test.raw))
+			want, wantErr := nostr.ParseRelayMessage([]byte(test.raw))
+			if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(err, wantErr) {
+				t.Errorf("got %#v, %v\nwant %#v, %v, as ParseRelayMessage reads it", got, err, want, wantErr)
+			}
+			if string(event) != test.want || (test.want == "") != (event == nil) {
+				t.Errorf("the event's bytes:\n got %q\nwant %q", event, test.want)
+			}
+		})
+	}
+	clean, err := nostr.ParseEvent([]byte(cleanEvent))
+	if err != nil {
+		t.Fatalf("ParseEvent: %v", err)
+	}
+	if got, _, _ := nostr.ParseRelayMessageStored([]byte(`["EVENT","feed",` + stored + `]`)); !reflect.DeepEqual(
+		got.Event, clean) {
+		t.Errorf("the event read:\n got %#v\nwant %#v", got.Event, clean)
+	}
+}
+
+func TestParseRelayMessageStoredKeepsNoBufferOfItsCaller(t *testing.T) {
+	raw := []byte(`["EVENT","feed",` + cleanEvent + `]`)
+	_, event, err := nostr.ParseRelayMessageStored(raw)
+	if err != nil {
+		t.Fatalf("ParseRelayMessageStored: %v", err)
+	}
+	for at := range raw {
+		raw[at] = ' ' // a reader fills its buffer with the next line
+	}
+	if string(event) != cleanEvent {
+		t.Errorf("the event's bytes changed with the caller's buffer:\n got %q\nwant %q", event, cleanEvent)
 	}
 }
 

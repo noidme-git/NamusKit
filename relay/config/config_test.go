@@ -3,6 +3,7 @@ package config_test
 import (
 	"encoding/json"
 	"errors"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // rule is a profile's rule with one field of each of config's types.
@@ -28,12 +30,15 @@ type profile struct {
 	Extra json.RawMessage   `json:"extra"`
 }
 
-// decodeRule reads one rule's field, given as JSON, through strict, as a profile's loader reads it.
+// decodeRule reads one rule's field, given as JSON, through strict, as a profile's loader reads it. FuzzValues's seeds
+// hold each profile it refuses.
 func decodeRule(t *testing.T, field, value string) (rule, error) {
 	t.Helper()
 	var got profile
-	err := strict.DecodeFile([]byte(`{"v":1,"rules":[{"`+field+`":`+value+`}]}`), &got)
+	doc := []byte(`{"v":1,"rules":[{"` + field + `":` + value + `}]}`)
+	err := strict.DecodeFile(doc, &got)
 	if err != nil {
+		testkit.CheckSeeds(t, "FuzzValues", doc)
 		return rule{}, err
 	}
 	if len(got.Rules) != 1 {
@@ -287,6 +292,9 @@ func TestAppNames(t *testing.T) {
 		{"a b", false}, {"a/b", false}, {"..", false}, {"é", false}, {"a" + strings.Repeat("0", 32), false},
 	}
 	for _, test := range tests {
+		if !test.want {
+			testkit.CheckSeeds(t, "FuzzNames", []byte(test.text))
+		}
 		got := config.IsAppName(test.text)
 		if got != test.want {
 			t.Errorf("IsAppName(%q) = %v, want %v", test.text, got, test.want)
@@ -309,6 +317,9 @@ func TestPlainNamesAndRelativePaths(t *testing.T) {
 		{"a/b", false}, {"é", false}, {strings.Repeat("k", 65), false},
 	}
 	for _, test := range names {
+		if !test.want {
+			testkit.CheckSeeds(t, "FuzzNames", []byte(test.text))
+		}
 		if got := config.IsName(test.text); got != test.want {
 			t.Errorf("IsName(%q) = %v, want %v", test.text, got, test.want)
 		}
@@ -322,6 +333,9 @@ func TestPlainNamesAndRelativePaths(t *testing.T) {
 		{"a/.hidden", false}, {`a\b`, false}, {"a/x y", false}, {"a/" + strings.Repeat("k", 65), false},
 	}
 	for _, test := range paths {
+		if !test.want {
+			testkit.CheckSeeds(t, "FuzzNames", []byte(test.text))
+		}
 		if got := config.IsRelativePath(test.text); got != test.want {
 			t.Errorf("IsRelativePath(%q) = %v, want %v", test.text, got, test.want)
 		}
@@ -341,6 +355,9 @@ func TestAbsolutePaths(t *testing.T) {
 		{"/var/lib/blob\n", false}, {"/var/lib/\tblob", false}, {"/var/lib/blob\x00", false}, {"/var/lib/\x7f", false},
 	}
 	for _, test := range tests {
+		if !test.want {
+			testkit.CheckSeeds(t, "FuzzNames", []byte(test.text))
+		}
 		if got := config.IsAbsolutePath(test.text); got != test.want {
 			t.Errorf("IsAbsolutePath(%q) = %v, want %v", test.text, got, test.want)
 		}
@@ -364,6 +381,7 @@ func TestOverlaps(t *testing.T) {
 		{"/srv/blobs/photos", "/srv/blobs/transit", false},
 	}
 	for _, test := range tests {
+		testkit.CheckSeeds(t, "FuzzNames", []byte(test.a+"\x00"+test.b))
 		if got := config.Overlaps(test.a, test.b); got != test.want {
 			t.Errorf("Overlaps(%q, %q) = %v, want %v", test.a, test.b, got, test.want)
 		}
@@ -389,8 +407,82 @@ func TestHostnames(t *testing.T) {
 		{strings.Repeat(long+".", 3) + strings.Repeat("a", 62), false},
 	}
 	for _, test := range tests {
+		if !test.want {
+			testkit.CheckSeeds(t, "FuzzNames", []byte(test.text))
+		}
 		if got := config.IsHostname(test.text); got != test.want {
 			t.Errorf("IsHostname(%q) = %v, want %v", test.text, got, test.want)
+		}
+	}
+}
+
+// IsServiceURL is the one rule for a URL a program of the relay sends requests to, such as a webhook, a canary's or
+// an alert's: https, or http only to a loopback address written as one, so cleartext goes no further than the
+// machine; with a host, and no user info, fragment or opaque part.
+func TestServiceURLs(t *testing.T) {
+	// v4 writes an IPv4 address, so the tree holds none outside the documentation ranges as text.
+	v4 := func(a, b, c, d byte) string { return netip.AddrFrom4([4]byte{a, b, c, d}).String() }
+	tests := []struct {
+		text string
+		want bool
+	}{
+		{"https://alerts.example.org/hook", true},
+		{"https://alerts.example.org:8443/hook?to=desk", true},
+		{"https://192.0.2.10/hook", true},
+		{"http://" + v4(127, 0, 0, 1) + ":8080/hook", true},
+		{"http://[::1]:8080/hook", true},
+		{"http://" + v4(127, 0, 0, 2) + "/hook", true},
+		{"http://[::ffff:" + v4(127, 0, 0, 1) + "]/hook", true},
+		{"http://alerts.example.org/hook", false},
+		{"http://localhost:8080/hook", false},
+		{"http://192.0.2.10/hook", false},
+		{"https://ops@alerts.example.org/hook", false},
+		{"https://alerts.example.org/hook#part", false},
+		{"https:alerts.example.org/hook", false},
+		{"https:///hook", false},
+		{"ftp://alerts.example.org/hook", false},
+		{"wss://relay.example.org/", false},
+		{"//alerts.example.org/hook", false},
+		{"alerts.example.org/hook", false},
+		{"https://alerts.example.org/\x7f", false},
+		{"https://alerts example.org/hook", false},
+		{"", false},
+	}
+	for _, test := range tests {
+		testkit.CheckSeeds(t, "FuzzNames", []byte(test.text))
+		if got := config.IsServiceURL(test.text); got != test.want {
+			t.Errorf("IsServiceURL(%q) = %v, want %v", test.text, got, test.want)
+		}
+	}
+}
+
+// IsOrigin is the one rule for the https origin a file says a service is reached at: https, a hostname, and a port
+// where it needs one, written as a request's credential writes them before its path, with nothing after.
+func TestOrigins(t *testing.T) {
+	tests := []struct {
+		text string
+		want bool
+	}{
+		{"https://relay.example.org", true}, {"https://localhost", true}, {"https://relay.example.org:8443", true},
+		{"https://relay.example.org:1", true}, {"https://relay.example.org:65535", true},
+		{"", false}, {"https://", false}, {"https://:443", false}, {"relay.example.org", false},
+		{"//relay.example.org", false}, {"https:relay.example.org", false}, {"http://relay.example.org", false},
+		{"HTTPS://relay.example.org", false}, {"https://Relay.example.org", false}, {"https://192.0.2.10", false},
+		{"https://[2001:db8::1]:8443", false}, {"https://ops@relay.example.org", false},
+		{"https://relay.example.org/", false}, {"https://relay.example.org/watch", false},
+		{"https://relay.example.org?", false}, {"https://relay.example.org#", false},
+		{"https://relay.example.org:8443?to=desk", false}, {"https://relay.example.org:", false},
+		{"https://relay.example.org:0", false}, {"https://relay.example.org:0443", false},
+		{"https://relay.example.org:+443", false}, {"https://relay.example.org:65536", false},
+		{"https://relay.example.org:https", false}, {"https://relay.example.org:443:443", false},
+		{" https://relay.example.org", false}, {"https://relay.example.org\n", false},
+	}
+	for _, test := range tests {
+		if !test.want {
+			testkit.CheckSeeds(t, "FuzzNames", []byte(test.text))
+		}
+		if got := config.IsOrigin(test.text); got != test.want {
+			t.Errorf("IsOrigin(%q) = %v, want %v", test.text, got, test.want)
 		}
 	}
 }
@@ -423,6 +515,9 @@ func TestInlineKeys(t *testing.T) {
 		{"a bearer token", `{"v":1,"words":{"a":"` + token + `"}}`, inline("$.words.a")},
 		{"a bearer token after a header's name", `{"v":1,"words":{"a":"Authorization:bearer\t` +
 			strings.Repeat("A1", 8) + `"}}`, inline("$.words.a")},
+		{"bearer only as the end of a longer word", `{"v":1,"words":{"a":"forbearer ` + strings.Repeat("A1", 8) +
+			`","b":"bearerbearer ` + strings.Repeat("A1", 8) + `","c":"xBearerBearer\t` + strings.Repeat("A1", 8) +
+			`"}}`, nil},
 		{"a key-shaped key", `{"v":1,"words":{"` + hex + `":"x"}}`, inline("$.words[?]")},
 		{"a key-shaped value under a key-shaped key", `{"v":1,"words":{"` + hex + `":"` + nostrSecret + `"}}`,
 			inline("$.words[?]", "$.words[?]")},
@@ -440,6 +535,7 @@ func TestInlineKeys(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzValues", []byte(test.input))
 			var got profile
 			err := strict.DecodeFile([]byte(test.input), &got, config.RefuseInlineKeys())
 			if test.want == nil {

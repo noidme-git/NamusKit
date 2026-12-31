@@ -57,7 +57,7 @@ func TestCatalogueTakesOneLeafWithItsAncestorsAndItsLabels(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if v, has := check(r, input(listingKind, test.tags...)); has {
+			if v, has := check(r, seeded(t, input(listingKind, test.tags...))); has {
 				t.Errorf("got %v, want no objection", v)
 			}
 		})
@@ -88,6 +88,8 @@ func TestCatalogueRefusesWhatTheCatalogueDoesntTake(t *testing.T) {
 			{"l", "players:40", "shop"}}, "label"},
 		{"a label in another namespace", [][]string{{"t", "games"}, {"t", "card-games"}, {"L", "shop"},
 			{"l", "players:4", "shop"}, {"L", "other"}, {"l", "cheap", "other"}}, "label"},
+		{"a label of the category's, marked with a namespace no L names", [][]string{{"t", "games"},
+			{"t", "board-games"}, {"L", "shop"}, {"l", "boxed", "other"}}, "label"},
 		{"an unmarked label", [][]string{{"t", "found-items"}, {"l", "cheap"}}, "label"},
 		{"a label with no L", [][]string{{"t", "games"}, {"t", "card-games"}, {"l", "players:4", "shop"}},
 			"label"},
@@ -95,7 +97,7 @@ func TestCatalogueRefusesWhatTheCatalogueDoesntTake(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			v, has := check(r, input(listingKind, test.tags...))
+			v, has := check(r, seeded(t, input(listingKind, test.tags...)))
 			words := map[string]string{"category": category, "label": label, "required": required}[test.want]
 			field := map[string]string{"category": "t", "label": "l", "required": "l"}[test.want]
 			if want := refusal(words, "catalogue."+test.want, field); !has || v != want {
@@ -106,7 +108,7 @@ func TestCatalogueRefusesWhatTheCatalogueDoesntTake(t *testing.T) {
 }
 
 func TestCatalogueReadsOnlyItsKinds(t *testing.T) {
-	if v, has := check(shopRule(t), input(30403, []string{"t", "bargain"})); has {
+	if v, has := check(shopRule(t), seeded(t, input(30403, []string{"t", "bargain"}))); has {
 		t.Errorf("got %v, want no opinion on a kind the rule doesn't read", v)
 	}
 }
@@ -121,7 +123,7 @@ func TestCatalogueAnswersInItsOwnWordsAndID(t *testing.T) {
 	if r.ID() != "shelf" {
 		t.Errorf("got ID %q, want shelf", r.ID())
 	}
-	v, _ := check(r, input(listingKind))
+	v, _ := check(r, seeded(t, input(listingKind)))
 	if want := refusal("pick a category", "shelf.category", "t"); v != want {
 		t.Errorf("got %v, want %v", v, want)
 	}

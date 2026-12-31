@@ -8,6 +8,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // allStates are a case's six states.
@@ -161,6 +162,7 @@ func TestATrailTakesOnlyAllowedMoves(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseCase", []byte(test.raw))
 			_, err := cases.ParseCase([]byte(test.raw))
 			if test.want == nil {
 				if err != nil {

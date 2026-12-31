@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("near:tdr1wxtdr1wxt")

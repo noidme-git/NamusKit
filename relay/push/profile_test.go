@@ -49,7 +49,7 @@ func ref(t *testing.T, text string) config.Ref {
 // sampleTemplates reads the sample template set, or fails.
 func sampleTemplates(t *testing.T) push.TemplateSet {
 	t.Helper()
-	set, err := push.ParseTemplateSet([]byte(sampleSet))
+	set, err := parseSet(t, []byte(sampleSet))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func sampleTemplates(t *testing.T) push.TemplateSet {
 }
 
 func TestAProfileReads(t *testing.T) {
-	got, err := push.ParseAppProfile([]byte(sampleProfile), profileScope())
+	got, err := parseProfile(t, []byte(sampleProfile), profileScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestAKeyWrittenIntoAProfileIsRefused(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			input := strings.Replace(sampleProfile, `"#secret:push-team-key"`, `"`+value+`"`, 1)
-			_, err := push.ParseAppProfile([]byte(input), profileScope())
+			_, err := parseProfile(t, []byte(input), profileScope())
 			want := strict.Errors{{Path: "$.apns.key", Problem: config.InlineKey}}
 			if got := refusals(t, err); !slices.Equal(got, want) {
 				t.Errorf("got %v, want %v", got, want)
@@ -156,7 +156,7 @@ func TestAppProfileRefusals(t *testing.T) {
 			if input == sampleProfile {
 				t.Fatal("the change matched nothing")
 			}
-			_, err := push.ParseAppProfile([]byte(input), profileScope())
+			_, err := parseProfile(t, []byte(input), profileScope())
 			if got := refusals(t, err); !slices.Equal(got, test.want) {
 				t.Errorf("got %v\nwant %v", got, test.want)
 			}
@@ -178,7 +178,7 @@ func TestAProfileServesTheTemplatesItsFlagsAllow(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			input := strings.Replace(sampleProfile, `[{"name": "call", "bit": 1}, {"name": "note", "bit": 2}]`,
 				test.flags, 1)
-			profile, err := push.ParseAppProfile([]byte(input), profileScope())
+			profile, err := parseProfile(t, []byte(input), profileScope())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -204,7 +204,7 @@ func TestAProfilesOwnLimitsReplaceTheSets(t *testing.T) {
 	input := strings.Replace(sampleProfile, `"bit": 2}]`, `"bit": 2}],
  "limits": {"buckets": [{"name": "device.all", "scope": "device", "burst": 2, "refill": 2, "per": "1h"}],
   "classes": [{"class": "call", "buckets": ["device.all"]}, {"class": "note", "buckets": ["device.all"]}]}`, 1)
-	profile, err := push.ParseAppProfile([]byte(input), profileScope())
+	profile, err := parseProfile(t, []byte(input), profileScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestAProfileThatDoesntFitItsSetIsRefused(t *testing.T) {
 			if input == sampleProfile {
 				t.Fatal("the change matched nothing")
 			}
-			profile, err := push.ParseAppProfile([]byte(input), profileScope())
+			profile, err := parseProfile(t, []byte(input), profileScope())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -262,7 +262,7 @@ func TestAProfileThatDoesntFitItsSetIsRefused(t *testing.T) {
 const offNote = `"mutableContent": true, "off": true`
 
 func TestAnOffTemplateIsServedOnlyWhenTheProfileTurnsItOn(t *testing.T) {
-	set, err := push.ParseTemplateSet([]byte(strings.Replace(sampleSet, `"mutableContent": true`, offNote, 1)))
+	set, err := parseSet(t, []byte(strings.Replace(sampleSet, `"mutableContent": true`, offNote, 1)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +277,7 @@ func TestAnOffTemplateIsServedOnlyWhenTheProfileTurnsItOn(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			input := strings.Replace(sampleProfile, `"bit": 2}]`, `"bit": 2}]`+test.turnOn, 1)
-			profile, err := push.ParseAppProfile([]byte(input), profileScope())
+			profile, err := parseProfile(t, []byte(input), profileScope())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -297,7 +297,7 @@ func TestAnOffTemplateIsServedOnlyWhenTheProfileTurnsItOn(t *testing.T) {
 }
 
 func TestTurningOnWhatIsntOffIsRefused(t *testing.T) {
-	set, err := push.ParseTemplateSet([]byte(strings.Replace(sampleSet, `"mutableContent": true`, offNote, 1)))
+	set, err := parseSet(t, []byte(strings.Replace(sampleSet, `"mutableContent": true`, offNote, 1)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +316,7 @@ func TestTurningOnWhatIsntOffIsRefused(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			input := strings.Replace(sampleProfile, bothFlags, test.flags+`,
  "turnOn": `+test.turnOn, 1)
-			profile, err := push.ParseAppProfile([]byte(input), profileScope())
+			profile, err := parseProfile(t, []byte(input), profileScope())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -331,7 +331,7 @@ func TestTurningOnWhatIsntOffIsRefused(t *testing.T) {
 func TestATemplateTurnedOnTwiceIsRefused(t *testing.T) {
 	input := strings.Replace(sampleProfile, `"bit": 2}]`, `"bit": 2}],
  "turnOn": ["note", "note"]`, 1)
-	_, err := push.ParseAppProfile([]byte(input), profileScope())
+	_, err := parseProfile(t, []byte(input), profileScope())
 	want := strict.Errors{{Path: "$.turnOn[1]", Problem: push.Repeated}}
 	if got := refusals(t, err); !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)

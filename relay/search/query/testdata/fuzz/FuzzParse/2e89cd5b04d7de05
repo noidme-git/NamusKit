@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("include:s0 include:s1 include:s2 include:s3 include:s4 include:s5 include:s6 include:s7 include:s8 lang:x0 lang:x1 lang:x2 lang:x3 lang:x4 lang:x5 lang:x6 lang:x7")

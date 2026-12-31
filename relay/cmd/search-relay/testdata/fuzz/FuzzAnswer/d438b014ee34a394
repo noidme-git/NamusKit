@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("[\"REQ\",\"r3\",{\"search\":\"one two three four five\"}]")

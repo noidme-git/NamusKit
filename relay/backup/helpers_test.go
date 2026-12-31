@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/keyfile"
 )
 
@@ -32,11 +31,7 @@ func keyFile(t *testing.T, text string) keyfile.Key {
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	var secret config.Secret
-	if err := secret.UnmarshalText([]byte("#secret:key")); err != nil {
-		t.Fatal(err)
-	}
-	key, err := keyfile.Load(config.Scope{Secrets: map[string]string{"key": path}}, secret)
+	key, err := keyfile.LoadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

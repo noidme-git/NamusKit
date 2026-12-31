@@ -105,7 +105,7 @@ const (
 	// event arrives; or one nostr.Filter's MarshalJSON refuses, which no source could send, such as a kind out of
 	// range. The error that wraps it then gives nostr's refusal, which names JSON paths, never values.
 	ErrFilter Error = "follow: a filter no follower reads"
-	// ErrRunning is a Run called while the follower's Run runs.
+	// ErrRunning is a Run or a RunRaw called while the follower's Run or RunRaw runs.
 	ErrRunning Error = "follow: Run is running already"
 	// ErrOptions is options no follower takes: an unknown mode; a count or a margin below zero; a backoff out of its
 	// ranges; a window that holds fewer IDs than a page holds events, as the window drops the events a page's edge
@@ -175,8 +175,10 @@ type Options struct {
 	Random io.Reader
 	// OnState, when set, is told each state the follower enters, on Run's goroutine, so it must return at once.
 	OnState func(State)
-	// Log takes a line for each thing the follower does that its operator may want to know: its states, its
-	// backfills' counts and its failures; nil means none. A line never holds an event, or its ID.
+	// Log takes a line for each failure the follower meets, and each thing it works around, such as a read it makes
+	// again or a page a source may have cut short; nil means none. A line never holds an event, or its ID. A follower
+	// whose work goes right writes no line: it tells its states to OnState, and the events it reads to Run's handle,
+	// so a program counts them as it chooses.
 	Log func(line string)
 }
 
@@ -277,8 +279,16 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 // while it backfills or while live, it waits by its backoff and reads again from its resume point, its waits growing
 // while the failures follow one another. A failure once it was live for at least Backoff.Max, live from when a
 // backfill ends with its live read still open, starts them again from the first, so a source that fails soon after
-// each read again still waits longer each time. Run runs once at a time: it returns ErrRunning while it runs.
+// each read again still waits longer each time. Run runs once at a time, and RunRaw with it: it returns ErrRunning
+// while either runs.
 func (f *Follower) Run(ctx context.Context, handle func(nostr.Event) error) error {
+	return f.RunRaw(ctx, func(r Raw) error { return handle(r.Event) })
+}
+
+// RunRaw runs as Run does, and hands each event on with its JSON as its source gave it: Options.Stored, or the source
+// when there's none, for the stored events, and the source for those that arrive. A source that isn't a RawSource
+// gives its events with no JSON.
+func (f *Follower) RunRaw(ctx context.Context, handle func(Raw) error) error {
 	if !f.running.CompareAndSwap(false, true) {
 		return ErrRunning
 	}
@@ -324,12 +334,12 @@ func (e handleError) Error() string { return e.err.Error() }
 // long it was live, on the clock: from when its backfill ended with its live read still open. One whose live read had
 // ended by then was never live; cycle hands on what it held, and returns why it ended. It returns nil only for a
 // follower that backfills only, once it has.
-func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (lived time.Duration, err error) {
+func (f *Follower) cycle(ctx context.Context, handle func(Raw) error) (lived time.Duration, err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var arrivals *queue
 	if f.mode != BackfillOnly {
-		events, err := f.source.Events(ctx, f.filter, true)
+		events, err := readRaw(ctx, f.source, f.filter, true)
 		if err != nil {
 			return 0, err
 		}
@@ -350,10 +360,10 @@ func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (l
 		f.enter(Live)
 	}
 	for a := range arrivals.items {
-		if !f.filter.Matches(a.event) {
+		if !f.filter.Matches(a.event.Event) {
 			continue
 		}
-		if _, err := f.handOn(a.event, handle); err != nil {
+		if err := f.handOn(a.event, handle); err != nil {
 			return 0, err
 		}
 		f.advance(a.event.CreatedAt, a.arrived)
@@ -373,7 +383,7 @@ func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (l
 // pages end with one that gives no event, or at the floor: the filter's since, or the resume point less the margin.
 // A backfill that ends moves the resume point on to the newest event it read, held to when it began, as every event
 // that arrived before then has been handed on, and saves it.
-func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error) error {
+func (f *Follower) backfill(ctx context.Context, handle func(Raw) error) error {
 	began := f.clock.Now()
 	until, floor := f.filter.Until, f.floor()
 	var read backfillRead
@@ -406,7 +416,6 @@ func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error)
 		}
 		until = &next
 	}
-	f.logf("follow: backfilled %d events in %d reads", read.handed, read.reads)
 	if read.given {
 		f.advance(read.newest, began)
 	}
@@ -416,8 +425,6 @@ func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error)
 
 // backfillRead is what a backfill's reads have done so far.
 type backfillRead struct {
-	reads  int   // the reads asked for
-	handed int   // the events handed on
 	given  bool  // whether a read gave an event the filter matches
 	newest int64 // the latest created_at of those, once given
 }
@@ -426,15 +433,14 @@ type backfillRead struct {
 // the source gives, and adds what it did to done. A read with a limit it takes whole before it hands any of its events
 // on; one with none it hands on as they come. It gives how many events it read that the filter matches, those dropped
 // as handed on already too, and the oldest created_at among them.
-func (f *Follower) read(ctx context.Context, since, until, limit *int64, handle func(nostr.Event) error,
+func (f *Follower) read(ctx context.Context, since, until, limit *int64, handle func(Raw) error,
 	done *backfillRead) (given int, oldest int64, err error) {
 	page := f.filter
 	page.Since, page.Until, page.Limit = since, until, limit
-	events, err := f.stored.Events(ctx, page, false)
+	events, err := readRaw(ctx, f.stored, page, false)
 	if err != nil {
 		return 0, 0, err
 	}
-	done.reads++
 	if limit != nil {
 		if events, err = takeWhole(events, page, *limit); err != nil {
 			return 0, 0, err
@@ -444,7 +450,7 @@ func (f *Follower) read(ctx context.Context, since, until, limit *int64, handle 
 		if err != nil {
 			return 0, 0, err
 		}
-		if !page.Matches(e) {
+		if !page.Matches(e.Event) {
 			continue
 		}
 		if given == 0 || e.CreatedAt < oldest {
@@ -454,12 +460,8 @@ func (f *Follower) read(ctx context.Context, since, until, limit *int64, handle 
 			done.given, done.newest = true, e.CreatedAt
 		}
 		given++
-		handed, err := f.handOn(e, handle)
-		if err != nil {
+		if err := f.handOn(e, handle); err != nil {
 			return 0, 0, err
-		}
-		if handed {
-			done.handed++
 		}
 	}
 	return given, oldest, nil
@@ -468,21 +470,20 @@ func (f *Follower) read(ctx context.Context, since, until, limit *int64, handle 
 // takeWhole ranges a read to its end, or until it has given limit events f matches, and gives those events again once
 // the read has ended, or the read's error. So handle's time never holds a read open that its source may end for being
 // slow, as a socket's pings do, and the events held are at most the limit.
-func takeWhole(events iter.Seq2[nostr.Event, error], f nostr.Filter, limit int64) (iter.Seq2[nostr.Event, error],
-	error) {
-	var held []nostr.Event
+func takeWhole(events iter.Seq2[Raw, error], f nostr.Filter, limit int64) (iter.Seq2[Raw, error], error) {
+	var held []Raw
 	for e, err := range events {
 		if err != nil {
 			return nil, err
 		}
-		if !f.Matches(e) {
+		if !f.Matches(e.Event) {
 			continue
 		}
 		if held = append(held, e); int64(len(held)) >= limit {
 			break
 		}
 	}
-	return func(yield func(nostr.Event, error) bool) {
+	return func(yield func(Raw, error) bool) {
 		for _, e := range held {
 			if !yield(e, nil) {
 				return
@@ -491,17 +492,17 @@ func takeWhole(events iter.Seq2[nostr.Event, error], f nostr.Filter, limit int64
 	}, nil
 }
 
-// handOn hands e on to handle, unless it handed it on already while the window remembers its ID, and reports
-// whether it did. It remembers the ID once handle has returned without an error.
-func (f *Follower) handOn(e nostr.Event, handle func(nostr.Event) error) (handed bool, err error) {
+// handOn hands e on to handle, unless it handed it on already while the window remembers its ID. It remembers the ID
+// once handle has returned without an error.
+func (f *Follower) handOn(e Raw, handle func(Raw) error) error {
 	if f.seen.holds(e.ID) {
-		return false, nil
+		return nil
 	}
 	if err := handle(e); err != nil {
-		return false, handleError{err}
+		return handleError{err}
 	}
 	f.seen.remember(e.ID)
-	return true, nil
+	return nil
 }
 
 // logf writes a line to the log, when there is one.
@@ -511,9 +512,8 @@ func (f *Follower) logf(format string, values ...any) {
 	}
 }
 
-// enter logs the state the follower enters, and tells OnState of it.
+// enter tells OnState of the state the follower enters.
 func (f *Follower) enter(s State) {
-	f.logf("follow: %v", s)
 	if f.onState != nil {
 		f.onState(s)
 	}
@@ -538,12 +538,12 @@ type queue struct {
 // arrival is an event a live read gave, and the clock's time when the queue took it, which the resume point is held
 // to, as the events that arrived before it the queue took before it.
 type arrival struct {
-	event   nostr.Event
+	event   Raw
 	arrived time.Time
 }
 
 // hold starts taking the events a live read gives into a queue of size, dating each by clock as it takes it.
-func hold(events iter.Seq2[nostr.Event, error], size int, clock Clock) *queue {
+func hold(events iter.Seq2[Raw, error], size int, clock Clock) *queue {
 	q := &queue{items: make(chan arrival, size)}
 	go func() {
 		defer close(q.items)

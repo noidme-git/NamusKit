@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"df01f14fbf49e894c5d9553169a41c066b1128aed13fd6fa868a2824d8be691b\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"snorfing\",\"sig\":\"49929032cafcd29378ada06b0cfdb7485aab4f13858bdcf64ac077af9096020fe7cde904a9bfbc8dfc9ba003ab2efc935f882a19c0e556ad1e83e0a4ee2042d4\"}")

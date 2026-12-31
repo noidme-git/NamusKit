@@ -389,9 +389,9 @@ func ValidStatus(text string) bool {
 	return isWord(text)
 }
 
-// isPhotoURL reports whether text is an http or https URL with a host and no user.
+// isPhotoURL reports whether text is an http or https URL with a host, more than a port alone, and no user.
 func isPhotoURL(text string) bool {
 	address, err := url.Parse(text)
-	return err == nil && (address.Scheme == "https" || address.Scheme == "http") && address.Host != "" &&
+	return err == nil && (address.Scheme == "https" || address.Scheme == "http") && address.Hostname() != "" &&
 		address.User == nil && address.Opaque == ""
 }

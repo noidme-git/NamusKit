@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"rules\":[{\"past\":\"106751d\",\"maxBytes\":9223372036854775807,\"allow\":\"@lists/numbers_en-1\",\"key\":\"#secret:kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\"},{\"past\":\"0s\",\"maxBytes\":0,\"allow\":\"@a\"}],\"words\":{\"hex\":\"0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0\",\"nostr\":\"nsec\x31qpzry\",\"pem\":\"----BEGIN\",\"token\":\"Bearer 0123456789abcde\"},\"extra\":{\"n\":999999999999999999999999999999999999999999999999999999999999999}}")

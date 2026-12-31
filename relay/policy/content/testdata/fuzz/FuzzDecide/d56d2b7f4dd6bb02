@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"07f8375520d98d5591234506a97530901c349291221ef57d20998b31432fc55b\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":30402,\"tags\":[[\"d\",\"bike-1\"],[\"title\",\"a quibbet, boxed, zorb's own\"],[\"summary\",\"spare parts too\"]],\"content\":\"used twice by flim, kept in the shed\",\"sig\":\"37e59e938fad2263d8534c77b3f6192f02372b28553578fdf4c6bbbfcf0eb4d5d1e2ceb966bdf570da81bc9d341c4e05997423725f7271851a04fae785b3f18e\"}")

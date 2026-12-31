@@ -9,6 +9,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/search/query"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // numbered gives count words or extensions, each a pattern and its number, apart by spaces: numbered("w", 3) is
@@ -83,6 +84,7 @@ func TestParseKeepsTheLimits(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParse", []byte(test.search))
 			_, err := newParser(t, test.limits).Parse(searching(test.search))
 			if !errors.Is(err, test.want) || test.want == nil && err != nil {
 				t.Errorf("Parse = %v, want %v", err, test.want)
@@ -94,12 +96,14 @@ func TestParseKeepsTheLimits(t *testing.T) {
 // An extension Parse doesn't know is ignored: the query is the one without it.
 func TestParseIgnoresUnknownExtensions(t *testing.T) {
 	parser := newParser(t, query.Limits{})
+	testkit.CheckSeeds(t, "FuzzParse", []byte("red bike sort:new near:tdr1wx"))
 	plain, err := parser.Parse(searching("red bike sort:new near:tdr1wx"))
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
 	for _, unknown := range []string{"lang:en", "domain:example.com", "nsfw:false", "include2:sold", "sorted:new",
 		"x:", "a-b:c:d", "spam:"} {
+		testkit.CheckSeeds(t, "FuzzParse", []byte("red "+unknown+" bike sort:new near:tdr1wx"))
 		got, err := parser.Parse(searching("red " + unknown + " bike sort:new near:tdr1wx"))
 		if err != nil || !reflect.DeepEqual(got, plain) {
 			t.Errorf("with %q: %v, %v; want the query without it, %v", unknown, fields(got), err, fields(plain))

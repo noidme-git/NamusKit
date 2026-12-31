@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"ints\":{\"1.5\":\"a\"}}")

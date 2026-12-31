@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"type\":\"new\",\"receivedAt\":1700000005,\"sourceType\":\"IP4\",\"sourceInfo\":\"192.0.2.9\",\"authed\":\"\"}")

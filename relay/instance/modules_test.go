@@ -35,7 +35,7 @@ func appsOf(m instance.Module) []string {
 }
 
 func TestAnAppsInstanceNamesItsModules(t *testing.T) {
-	got, err := instance.Parse([]byte(withModules(`
+	got, err := parse(t, []byte(withModules(`
  {"module":"relay","data":"/var/lib/relay","port":7777,"nip11":{"name":"A sample relay","contact":"ops@example.org"}},
  {"module":"gate","data":"/var/lib/gate","profile":"profiles/gate.json","port":7778,"route":{"hostname":"relay.example.org","path":"/"}},
  {"module":"policy","data":"/var/lib/policy","profile":"profiles/policy.json"},
@@ -60,7 +60,7 @@ func TestAnAppsInstanceNamesItsModules(t *testing.T) {
 }
 
 func TestASharedPushRelayListsItsApps(t *testing.T) {
-	got, err := instance.Parse([]byte(withModules(`
+	got, err := parse(t, []byte(withModules(`
  {"module":"push","data":"/var/lib/push","port":7779,"route":{"hostname":"push.example.org","path":"/push/v1"},
   "apps":[{"name":"chat","profile":"apps/chat.json"},{"name":"market","profile":"apps/market.json"}]}`)))
 	if err != nil {
@@ -146,14 +146,24 @@ func TestModuleRefusals(t *testing.T) {
 		{"a route on a module that doesn't listen", `{"module":"policy","data":"/var/lib/policy","profile":"policy.json",
 			"route":{"hostname":"relay.example.org","path":"/"}}`,
 			strict.Errors{{Path: "$.modules[0].route", Problem: instance.NotTaken}}},
-		{"NIP-11 on the search relay", `{"module":"search","data":"/var/lib/search","profile":"search.json","port":7781,"nip11":{"name":"Search"}}`, nil},
+		{"NIP-11 on the search relay", `{"module":"search","data":"/var/lib/search","profile":"search.json","port":7781,` +
+			`"clientAddressHeader":"x-client-address","nip11":{"name":"Search"}}`, nil},
 		{"NIP-11 on a module that isn't a relay", `{"module":"gate","data":"/var/lib/gate","profile":"gate.json","port":7778,"nip11":{"name":"Gate"}}`,
 			strict.Errors{{Path: "$.modules[0].nip11", Problem: instance.NotTaken}}},
 		{"a shared module beside an app's", push + `,{"module":"policy","data":"/var/lib/policy","profile":"policy.json"}`, nil},
+		// The catalogue in force is the write policy's to read (relay-policy --catalogue), from the instance's folder.
+		{"the catalogue in force, on the write policy", `{"module":"policy","data":"/var/lib/policy",` +
+			`"profile":"policy.json","catalogue":"lists/catalogue.json"}`, nil},
+		{"a catalogue on a module other than the write policy", `{"module":"gate","data":"/var/lib/gate",` +
+			`"profile":"gate.json","port":7778,"catalogue":"catalogue.json"}`,
+			strict.Errors{{Path: "$.modules[0].catalogue", Problem: instance.NotTaken}}},
+		{"a catalogue outside the instance's folder", `{"module":"policy","data":"/var/lib/policy",` +
+			`"profile":"policy.json","catalogue":"../catalogue.json"}`,
+			strict.Errors{{Path: "$.modules[0].catalogue", Problem: instance.BadCataloguePath}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := instance.Parse([]byte(withModules(test.modules)))
+			_, err := parse(t, []byte(withModules(test.modules)))
 			checkRefusals(t, err, test.want)
 		})
 	}
@@ -192,7 +202,7 @@ func TestAModulesDataFolder(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := instance.Parse([]byte(withModules(test.modules)))
+			got, err := parse(t, []byte(withModules(test.modules)))
 			checkRefusals(t, err, test.want)
 			if err == nil && got.Modules[0].Data != "/var/lib/relay" {
 				t.Fatalf("the relay keeps its data in %q", got.Modules[0].Data)
@@ -228,11 +238,19 @@ func TestTheRelaysSoftwarePin(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := instance.Parse([]byte(withModules(test.modules)))
+			got, err := parse(t, []byte(withModules(test.modules)))
 			checkRefusals(t, err, test.want)
 			if err == nil && *got.Modules[0].Software != (instance.Software{Version: "2.0.1", Commit: commit}) {
 				t.Fatalf("pinned to %+v", got.Modules[0].Software)
 			}
 		})
+	}
+}
+
+// Loopback is where a module that listens takes its port: the host's IPv6 loopback, which nothing but the host
+// reaches, where the modules and the instance's tunnel reach it.
+func TestAModuleListensOnTheHostsIPv6Loopback(t *testing.T) {
+	if got := instance.Loopback(7779); !got.Addr().IsLoopback() || !got.Addr().Is6() || got.String() != "[::1]:7779" {
+		t.Errorf("Loopback(7779) = %v, want [::1]:7779", got)
 	}
 }

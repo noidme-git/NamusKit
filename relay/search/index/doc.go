@@ -17,11 +17,14 @@
 // checks an event's, on the tags a document keeps (t, g and l), so no document meets a condition on another tag; one
 // of the area's cells; a price in the range, both ends included; and a label giving each spec's value, or a whole
 // number in its range. Search gives no more than the filter's limit, from just past the place a query's cursor marks
-// (after:) in its order, and the cursor where its page ended (Page.Next). Pages by cursor never repeat or skip a
+// (after:) in its order, and the cursor where its page ended (Page.Next), with the bytes each document's event was
+// stored as (Page.Events), which a search relay sends as they are; Stored gives those of every document held, which
+// a program rebuilds an index from. Pages by cursor never repeat or skip a
 // document while the documents held stay the same; and as a cursor marks its document's place as the document scores
 // now, a document put or dropped between pages moves another across the cursor only in relevance order, when it
 // changes the two documents' order, or when the cursor's own document went, as Search details. Count counts
-// every document found, whatever the limit and the cursor. A document its builder hides, such as a sold listing,
+// every document found, whatever the limit and the cursor, and those several queries find together once each, as
+// NIP-45 counts a request's filters. A document its builder hides, such as a sold listing,
 // stays held, and a query finds it only when it includes its status (include:sold).
 //
 // The postings it reads are what a query costs, a count, never a time: Search and Count give how many they scanned,
@@ -39,12 +42,18 @@
 // changes nothing, so no key hides another's listing. What a request named stays out when it comes later, as a
 // follower's backfill gives a deletion before the listing it deletes: the request is a tombstone too.
 //
+// Forget drops the documents of events their relay no longer holds, deleted on the relay's own machine or pruned,
+// which no event tells a follower of: a program checks the IDs that IDs gives against its relay (package follow's
+// Reconcile) and forgets those gone. It keeps no tombstone, as the index mirrors its relay: an event the relay takes
+// again, as an import brings one back, is taken again.
+//
 // Evict drops what a relay's moderation names, whoever made it, as a takedown asks: events by ID, every version at an
 // address, every event by a key. What an eviction named stays out for good, at any version and made at any time, for
 // as long as the index lives. An eviction has no date and no end, so it isn't a request to vanish (NIP-62), which
 // ends only the events its key made before it; and what a ban that lapses or is lifted lets back in, or an event held
 // for review that a moderator lets through, the index takes only once it's rebuilt, as a program that starts again
-// rebuilds it from its relay.
+// rebuilds it from its relay. Evictions gives what they named, which a program gives the new index it rebuilds this
+// one into for other settings, so what they named stays out across that rebuild.
 //
 // A document that gives an expiration (NIP-40) goes at it, on the clock the index is made with: the documents that
 // expire sit in a min-heap, the first to expire on top, and each call first drops those whose time has come, at it

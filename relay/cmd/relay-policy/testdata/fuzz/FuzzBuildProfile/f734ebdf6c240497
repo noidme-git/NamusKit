@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1,  \"rules\": [{\"rule\": \"kinds\", \"options\": {\"accept\": [1, 30402]}}, {\"rule\": \"dates\", \"options\": {\"windows\": [{\"kinds\": [1], \"past\": \"1h\", \"ahead\": \"15m\"}]}}, {\"rule\": \"hold\", \"options\": {\"kinds\": [1], \"when\": {\"areas\": [{\"cell\": \"u4pr\",\n\t\t\"until\": \"2027-01-01T00:00:00Z\"}]}}}, {\"rule\": \"bans\", \"options\": {}}]}")

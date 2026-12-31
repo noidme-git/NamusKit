@@ -1,6 +1,8 @@
 package watch_test
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,23 +14,42 @@ import (
 // quiet is the quiet period of the throttles below, as a device asks for it: 15 minutes.
 const quiet = 15 * time.Minute
 
+// buyer is another public key, whose listings the steps below give as theirs where a step says so.
+var buyer = strings.Repeat("6", 64)
+
 // listingAt is the address of a listing of kind 30402 by seller, with d.
 func listingAt(d string) nostr.Address {
-	return nostr.Address{Kind: 30402, PubKey: seller, Identifier: d}
+	return listingBy(seller, d)
+}
+
+// listingBy is the address of a listing of kind 30402 by author, with d.
+func listingBy(author, d string) nostr.Address {
+	return nostr.Address{Kind: 30402, PubKey: author, Identifier: d}
 }
 
 // step is one thing a matcher does with a watch's throttle, at a time after now, and what the throttle must answer.
-// A step adds a listing that matched the watch, removes one, or asks for the alert due.
+// A step adds a version of a listing that matched the watch, removes listings, or asks for the alert due.
 type step struct {
-	at      time.Duration // when, after now
-	add     string        // the d of a listing that matched the watch, or
-	age     time.Duration // how long before it was first added the listing was published; 0 for then
-	undated bool          // whether the listing added gives no published_at
-	ends    time.Duration // when the listing added ends (NIP-40), after now; 0 for never
-	remove  string        // the d of a listing deleted or taken down, or
-	due     bool          // whether the matcher asks for the alert due
-	want    int           // how many listings the alert sent then counts; 0 for no alert
-	next    time.Duration // when the next alert is due once the step is done, after now; 0 for none
+	at       time.Duration // when, after now
+	add      string        // the d of a listing that matched the watch, or
+	by       string        // the author of the listing added, or seller when it's empty
+	age      time.Duration // how long before it was first added the listing was published; 0 for then
+	undated  bool          // whether the listing added gives no published_at
+	made     time.Duration // when the version added was made, its created_at, after now; 0 for when it was added
+	ends     time.Duration // when the listing added ends (NIP-40), after now; 0 for never
+	remove   string        // the d of a listing deleted or taken down, every version of it, or
+	upTo     time.Duration // with remove, only its versions made up to this, after now; 0 for every version
+	removeID string        // the ID of a version deleted or taken down, as versionID gives it, or
+	removeBy string        // an author all of whose listings are taken down, or
+	due      bool          // whether the matcher asks for the alert due
+	want     int           // how many listings the alert sent then counts; 0 for no alert
+	next     time.Duration // when the next alert is due once the step is done, after now; 0 for none
+}
+
+// versionID is the ID the steps give the version of the listing d that is added the nth time: a version's event ID,
+// in the tests' own form.
+func versionID(d string, n int) string {
+	return fmt.Sprintf("%s/%d", d, n)
 }
 
 // run takes throttle through steps, checking each one's alert and when the next is due. A listing added again is a
@@ -37,6 +58,7 @@ type step struct {
 func run(t *testing.T, throttle *watch.Throttle, steps []step) {
 	t.Helper()
 	published := make(map[string]time.Time) // each listing's published_at, as its first version gave it
+	added := make(map[string]int)           // how many times each listing was added
 	for index, step := range steps {
 		at := now.Add(step.at)
 		got := 0
@@ -45,17 +67,31 @@ func run(t *testing.T, throttle *watch.Throttle, steps []step) {
 			if _, isKnown := published[step.add]; !isKnown {
 				published[step.add] = at.Add(-step.age)
 			}
-			l := nip99.Listing{Address: listingAt(step.add), Published: published[step.add]}
+			author := step.by
+			if author == "" {
+				author = seller
+			}
+			l := nip99.Listing{Address: listingBy(author, step.add), Published: published[step.add]}
 			if step.undated {
 				l.Published = time.Time{}
 			}
-			ends := time.Time{}
-			if step.ends != 0 {
-				ends = now.Add(step.ends)
+			added[step.add]++
+			version := watch.Version{ID: versionID(step.add, added[step.add]), CreatedAt: at}
+			if step.made != 0 {
+				version.CreatedAt = now.Add(step.made)
 			}
-			got = throttle.Add(at, l, ends)
+			if step.ends != 0 {
+				version.Ends = now.Add(step.ends)
+			}
+			got = throttle.Add(at, l, version)
 		case step.remove != "":
-			throttle.Remove(listingAt(step.remove))
+			throttle.Remove(func(listing nostr.Address, v watch.Version) bool {
+				return listing == listingAt(step.remove) && (step.upTo == 0 || !v.CreatedAt.After(now.Add(step.upTo)))
+			})
+		case step.removeID != "":
+			throttle.Remove(func(_ nostr.Address, v watch.Version) bool { return v.ID == step.removeID })
+		case step.removeBy != "":
+			throttle.Remove(func(listing nostr.Address, _ watch.Version) bool { return listing.PubKey == step.removeBy })
 		case step.due:
 			got = throttle.Due(at)
 		}
@@ -76,6 +112,7 @@ func TestThrottle(t *testing.T) {
 	tests := []struct {
 		name   string
 		period time.Duration
+		pace   watch.Pace // what the throttle carries on from; the zero Pace counts everything, and has no alert
 		steps  []step
 	}{
 		{
@@ -278,6 +315,118 @@ func TestThrottle(t *testing.T) {
 			},
 		},
 		{
+			name:   "a listing published at or before the time the throttle counts from is new to no one",
+			period: quiet,
+			pace:   watch.Pace{Since: now.Add(-time.Minute)},
+			steps: []step{
+				{at: 0, add: "long-ago", age: time.Hour},
+				{at: 0, add: "at-that-time", age: time.Minute},
+				{at: time.Second, add: "after-it", age: time.Second / 2, want: 1},
+			},
+		},
+		{
+			name:   "the time the throttle counts from holds back no alert: the first new listing sends at once",
+			period: quiet,
+			pace:   watch.Pace{Since: now},
+			steps: []step{
+				{at: time.Minute, add: "a", want: 1},
+				{at: 2 * time.Minute, add: "b", next: time.Minute + quiet},
+				{at: time.Minute + quiet, due: true, want: 1},
+			},
+		},
+		{
+			name: "a pace's last alert, as of a run before, holds the next until its quiet period ends, and counts only " +
+				"what was published after it",
+			period: quiet,
+			pace:   watch.Pace{Since: now.Add(-time.Hour), Last: now.Add(-5 * time.Minute)},
+			steps: []step{
+				{at: 0, add: "before-it", age: 6 * time.Minute},
+				{at: 0, add: "at-it", age: 5 * time.Minute},
+				{at: time.Minute, add: "after-it", age: 4 * time.Minute, next: 10 * time.Minute},
+				{at: 2 * time.Minute, add: "new", next: 10 * time.Minute},
+				{at: 10*time.Minute - time.Second, due: true, next: 10 * time.Minute},
+				{at: 10 * time.Minute, due: true, want: 2},
+				{at: 11 * time.Minute, add: "next", next: 25 * time.Minute},
+			},
+		},
+		{
+			name:   "a pace whose last alert's quiet period has run sends the next new listing at once",
+			period: quiet,
+			pace:   watch.Pace{Since: now.Add(-time.Hour), Last: now.Add(-quiet)},
+			steps: []step{
+				{at: 0, add: "a", age: time.Minute, want: 1},
+				{at: time.Minute, add: "b", next: quiet},
+			},
+		},
+		{
+			name:   "an undated listing counts as published when it matches, so after the time counted from",
+			period: quiet,
+			pace:   watch.Pace{Since: now.Add(time.Minute)},
+			steps: []step{
+				{at: 2 * time.Minute, add: "undated", undated: true, want: 1},
+			},
+		},
+		{
+			name:   "a deletion by ID removes the version it names, and not the listing a newer version keeps",
+			period: quiet,
+			steps: []step{
+				{at: 0, add: "a", want: 1},
+				{at: time.Minute, add: "b", next: quiet},
+				{at: 2 * time.Minute, add: "b", next: quiet},
+				{at: 3 * time.Minute, removeID: versionID("b", 1), next: quiet},
+				{at: 4 * time.Minute, add: "c", next: quiet},
+				{at: 5 * time.Minute, removeID: versionID("c", 1), next: quiet},
+				{at: quiet, due: true, want: 1},
+			},
+		},
+		{
+			name:   "removing the versions made up to a time keeps a version made after it",
+			period: quiet,
+			steps: []step{
+				{at: 0, add: "a", want: 1},
+				{at: time.Minute, add: "b", next: quiet},
+				{at: 2 * time.Minute, remove: "b", upTo: time.Minute},
+				{at: 3 * time.Minute, add: "c", next: quiet},
+				{at: 4 * time.Minute, remove: "c", upTo: 3*time.Minute - time.Second, next: quiet},
+				{at: quiet, due: true, want: 1},
+			},
+		},
+		{
+			name:   "an author's takedown removes every listing of theirs counted, and no one else's",
+			period: quiet,
+			steps: []step{
+				{at: 0, add: "a", want: 1},
+				{at: time.Minute, add: "b", next: quiet},
+				{at: 2 * time.Minute, add: "c", by: buyer, next: quiet},
+				{at: 3 * time.Minute, add: "d", next: quiet},
+				{at: 4 * time.Minute, removeBy: seller, next: quiet},
+				{at: quiet, due: true, want: 1},
+			},
+		},
+		{
+			name:   "a version older than the one counted, as a backfill gives them newest first, changes nothing",
+			period: quiet,
+			steps: []step{
+				{at: 0, add: "a", want: 1},
+				{at: 2 * time.Minute, add: "b", next: quiet},
+				{at: 3 * time.Minute, add: "b", made: time.Minute, ends: 4 * time.Minute, next: quiet},
+				{at: 4 * time.Minute, removeID: versionID("b", 2), next: quiet},
+				{at: quiet, due: true, want: 1},
+			},
+		},
+		{
+			name:   "of two versions made in one second, the one with the lower ID is the listing's, as NIP-01 says",
+			period: quiet,
+			steps: []step{
+				{at: 0, add: "a", want: 1},
+				{at: time.Minute, add: "b", made: time.Minute, next: quiet},
+				{at: 2 * time.Minute, add: "b", made: time.Minute, next: quiet},
+				{at: 3 * time.Minute, removeID: versionID("b", 2), next: quiet},
+				{at: 4 * time.Minute, removeID: versionID("b", 1)},
+				{at: quiet, due: true},
+			},
+		},
+		{
 			name:   "no quiet period sends each new listing at once",
 			period: 0,
 			steps: []step{
@@ -299,7 +448,7 @@ func TestThrottle(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			run(t, watch.NewThrottle(test.period, 8), test.steps)
+			run(t, watch.NewThrottle(test.period, 8, test.pace), test.steps)
 		})
 	}
 }
@@ -307,7 +456,7 @@ func TestThrottle(t *testing.T) {
 // A throttle counts the listings past the most it tells apart too, but can't tell when one of those comes again or
 // is removed, so the alert may count one more than once: the price of a bound on what one watch holds.
 func TestThrottleCountsPastTheMostItTellsApart(t *testing.T) {
-	run(t, watch.NewThrottle(quiet, 2), []step{
+	run(t, watch.NewThrottle(quiet, 2, watch.Pace{}), []step{
 		{at: 0, add: "a", want: 1},
 		{at: time.Minute, add: "b", next: quiet},
 		{at: 2 * time.Minute, add: "c", next: quiet},

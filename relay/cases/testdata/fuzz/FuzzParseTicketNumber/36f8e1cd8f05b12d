@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("R-SABR-24PA-3EYW")

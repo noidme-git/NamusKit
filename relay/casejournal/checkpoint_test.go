@@ -46,7 +46,7 @@ func flipLastDigit(sig string) string {
 }
 
 // checkpoint asks store for a checkpoint, failing the test when it can't.
-func checkpoint(t *testing.T, store *casejournal.Store) {
+func checkpoint(t testing.TB, store *casejournal.Store) {
 	t.Helper()
 	if err := store.Checkpoint(); err != nil {
 		t.Fatalf("Checkpoint: %v", err)
@@ -66,7 +66,7 @@ func verified(t *testing.T, store *casejournal.Store) casejournal.Report {
 // checkpointed writes a journal whose lines are: 2 opens a case, 3 moves it to acknowledged, 4 a checkpoint, 5 moves
 // it to reviewing, 6 a checkpoint, and 7 moves it to decided, a minute after the line before each. It leaves the
 // store open.
-func checkpointed(t *testing.T, h *harness) *casejournal.Store {
+func checkpointed(t testing.TB, h *harness) *casejournal.Store {
 	t.Helper()
 	store := h.open()
 	file := openCase(t, store, report("report-1"), "system:intake")

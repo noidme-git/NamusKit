@@ -16,6 +16,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/contract/contracttest"
 	"github.com/noidme-git/NamusKit/relay/control"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // The client gives each op as the seam that does it.
@@ -90,9 +91,10 @@ func serve(t *testing.T, path string, mux control.Mux) {
 }
 
 // exchange sends line, and a newline, on a connection of its own to the socket at path, and returns the answer's
-// line, without its newline.
+// line, without its newline. FuzzRespond's seeds hold each line it sends.
 func exchange(t *testing.T, path, line string) string {
 	t.Helper()
+	testkit.CheckSeeds(t, "FuzzRespond", []byte(line))
 	conn, err := net.Dial("unix", path)
 	if err != nil {
 		t.Fatal(err)
@@ -282,6 +284,33 @@ func TestTheModesAreChecked(t *testing.T) {
 		}
 		if err := client.Reconcile(t.Context()); err != nil {
 			t.Errorf("both private again: %v", err)
+		}
+		if s.reconciler.Runs() != 1 {
+			t.Errorf("reconciled %d times, want once: the client sent to a socket it refused", s.reconciler.Runs())
+		}
+	})
+
+	t.Run("a folder and a socket another user owns are refused", func(t *testing.T) {
+		// A test can't make a file another user owns, so it takes another user to be the program's: to it, the
+		// program's own folder and socket are another user's, as an impostor's would be to the program. Root, which
+		// the modes let past, is such a user too.
+		someoneElse := os.Geteuid() + 1
+		dir := filepath.Join(privateFolder(t), "run")
+		path := filepath.Join(dir, "search.sock")
+		if _, err := control.ListenAs(path, control.Mux{}, control.Options{}, someoneElse); !errors.Is(err,
+			control.ForeignOwner) {
+			t.Errorf("listened in a folder another user owns: %v, want %q", err, control.ForeignOwner)
+		}
+		if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("made a socket in a folder it refused: %v", err)
+		}
+		s := newService()
+		serve(t, path, s.mux())
+		if err := control.NewClientAs(path, someoneElse).Reconcile(t.Context()); !errors.Is(err, control.ForeignOwner) {
+			t.Errorf("a socket another user owns: %v, want %q", err, control.ForeignOwner)
+		}
+		if err := control.NewClient(path).Reconcile(t.Context()); err != nil {
+			t.Errorf("the program's own socket: %v", err)
 		}
 		if s.reconciler.Runs() != 1 {
 			t.Errorf("reconciled %d times, want once: the client sent to a socket it refused", s.reconciler.Runs())

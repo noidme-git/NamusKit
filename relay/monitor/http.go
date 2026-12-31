@@ -5,10 +5,9 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/netip"
-	"net/url"
 	"strconv"
-	"strings"
+
+	"github.com/noidme-git/NamusKit/relay/config"
 )
 
 // maxDocument is the largest information document (NIP-11) a canary reads, in bytes.
@@ -21,7 +20,7 @@ const maxDocument = 64 << 10
 // no redirect. It returns ErrOptions for no name, or a URL it doesn't take: one of another scheme, with user info or
 // a fragment, or http:// to anything but a loopback address written as one.
 func NIP11(name, documentURL, wantName string, transport http.RoundTripper) (Canary, error) {
-	if name == "" || checkHTTPURL(documentURL) != nil {
+	if name == "" || !config.IsServiceURL(documentURL) {
 		return Canary{}, ErrOptions
 	}
 	client := httpClient(transport)
@@ -59,7 +58,7 @@ func NIP11(name, documentURL, wantName string, transport http.RoundTripper) (Can
 // requests, nil meaning http.DefaultTransport; it follows no redirect. It returns ErrOptions for no name, or a URL
 // NIP11 doesn't take.
 func Head(name, blobURL string, transport http.RoundTripper) (Canary, error) {
-	if name == "" || checkHTTPURL(blobURL) != nil {
+	if name == "" || !config.IsServiceURL(blobURL) {
 		return Canary{}, ErrOptions
 	}
 	client := httpClient(transport)
@@ -96,24 +95,4 @@ func httpClient(transport http.RoundTripper) *http.Client {
 	}
 	return &http.Client{Transport: transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-}
-
-// checkHTTPURL refuses a URL a canary or a webhook doesn't send to: one that doesn't parse, of a scheme other than
-// https and http, with user info, a fragment or no host, or http:// to anything but a loopback address written as one,
-// as package ws takes ws:// only to one: cleartext goes no further than the machine.
-func checkHTTPURL(rawURL string) error {
-	parsed, err := url.Parse(rawURL)
-	if err != nil || parsed.User != nil || strings.ContainsRune(rawURL, '#') || parsed.Hostname() == "" ||
-		parsed.Opaque != "" {
-		return ErrOptions
-	}
-	switch parsed.Scheme {
-	case "https":
-		return nil
-	case "http":
-		if address, err := netip.ParseAddr(parsed.Hostname()); err == nil && address.IsLoopback() {
-			return nil
-		}
-	}
-	return ErrOptions
 }

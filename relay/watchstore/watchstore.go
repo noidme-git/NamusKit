@@ -1,6 +1,6 @@
 // Package watchstore keeps a matcher's watches (package watch), each under its key, so they outlast a restart: in a
-// journal (package journal), which the store replays as it opens, then appends a line to for each watch put or
-// deleted.
+// journal (package journal), which the store replays as it opens, then appends a line to for each watch put, alerted
+// or deleted.
 //
 // A watch is kept under its key (watch.Key): its owner, the key that signed the request that put it, and its ID. A
 // request reaches only the watches of the key that signs it: another key's delete of an ID finds no watch of its own,
@@ -10,6 +10,13 @@
 // A watch is kept whole, as it was put: its pass is bytes sealed for the push relay, which the store keeps as they are
 // and never reads. It ends at its Expires, on the matcher's clock: from then the store has no watch under its key, and
 // Expire drops it, needing no line, as the store skips a watch that has ended when it replays its journal.
+//
+// Beside each watch it keeps the watch's pace (watch.Pace), so the matcher's throttle carries on as it was when the
+// matcher starts again: when the watch's search was put, and when its last alert was sent, which Alerted records. A
+// watch put again with the same search (watch.Search), as when its device renews it with another pass or end, keeps
+// its pace; a new one, one put again with another search, and one put in place of one that has ended start afresh,
+// counting from when they were put, with no alert. A watch's line holds its pace, so the store never keeps one
+// without the other.
 //
 // It keeps at most its Limits' watches: so many for one owner, and so many in all, which keys made at will could
 // otherwise fill. A watch that has ended keeps its place until Expire drops it, so what the store holds stays within
@@ -23,9 +30,9 @@
 // Matching finds the watches a listing matches through an index of the watches by cell, so it reads only those of
 // the cells of the listing's place, and watch.Match decides each.
 //
-// It keeps watches only, and nothing of the listings it matches: neither the store nor its folder holds a listing's
-// text, place, price, photos or address. What it logs, through Options.Log, names its journal and gives counts,
-// never a watch's owner, ID, values or pass.
+// It keeps watches and their paces only, and nothing of the listings it matches: neither the store nor its folder
+// holds a listing's text, place, price, photos or address. What it logs, through Options.Log, names its journal and
+// gives counts, never a watch's owner, ID, values or pass.
 //
 // Level: organism.
 package watchstore
@@ -101,6 +108,9 @@ type Options struct {
 }
 
 // Store is a matcher's watches. Several goroutines may use it at once.
+//
+// Bound: Limits' MaxWatches in all and MaxPerOwner for each owner, past which Put refuses, as
+// TestTheStoreKeepsToItsLimits shows; owned and cells index the watches alone.
 type Store struct {
 	journal *journal.Journal[record]
 	name    string
@@ -109,11 +119,17 @@ type Store struct {
 	log     func(line string)
 
 	lock    sync.Mutex
-	watches map[watch.Key]watch.Watch
+	watches map[watch.Key]kept
 	owned   map[string]int                    // how many watches each owner keeps
 	cells   map[string]map[watch.Key]struct{} // the keys of the watches of each cell
 	lines   int                               // how many lines the journal holds after its header
 	stale   bool                              // the journal holds a watch the store no longer keeps, deleted or ended
+}
+
+// kept is a watch the store keeps, and its pace.
+type kept struct {
+	watch watch.Watch
+	pace  watch.Pace
 }
 
 // compactionSlack is how many lines the journal holds past twice the watches' before the store compacts it, so a
@@ -121,9 +137,10 @@ type Store struct {
 const compactionSlack = 64
 
 // Open opens the store o names: it opens its journal, making a new one when there's none, and replays it, keeping
-// every watch it holds that hasn't ended, even past the limits, as limits made smaller take effect for new watches.
-// It returns Check's error for limits Check refuses, and the journal's errors, such as journal.ErrName for a name that
-// isn't a file's, and journal.ErrHeader or journal.ErrDamaged for a journal that doesn't read.
+// every watch it holds that hasn't ended, with its pace, even past the limits, as limits made smaller take effect for
+// new watches. It returns Check's error for limits Check refuses, and the journal's errors, such as journal.ErrName
+// for a name that isn't a file's, and journal.ErrHeader or journal.ErrDamaged for a journal that doesn't read, a line
+// that puts a watch without its pace among them.
 func Open(o Options) (*Store, error) {
 	if err := o.Limits.Check(); err != nil {
 		return nil, err
@@ -137,11 +154,15 @@ func Open(o Options) (*Store, error) {
 	}
 	s := &Store{
 		journal: j, name: o.Name, now: o.Now, limits: o.Limits, log: o.Log,
-		watches: make(map[watch.Key]watch.Watch), owned: make(map[string]int),
+		watches: make(map[watch.Key]kept), owned: make(map[string]int),
 		cells: make(map[string]map[watch.Key]struct{}),
 	}
 	now := s.now()
-	if err := j.Replay(func(r record) error { s.apply(r, now); s.lines++; return nil }); err != nil {
+	err = j.Replay(func(r record) error {
+		s.lines++
+		return s.apply(r, now)
+	})
+	if err != nil {
 		j.Close()
 		return nil, err
 	}
@@ -149,18 +170,21 @@ func Open(o Options) (*Store, error) {
 	return s, nil
 }
 
-// Put keeps a copy of w under key, in place of the watch key had, once the journal has it. It returns watch.ErrKey
-// for a key that isn't a watch's; for a key with no watch, ErrTooMany when its owner keeps as many as the limits let
-// it, and ErrFull when the store does; and the journal's error when it can't keep the line.
+// Put keeps a copy of w under key, in place of the watch key had, once the journal has it, with its pace: the pace of
+// the watch it replaces, when that hasn't ended and w has its search (watch.Search), as when its device renews it;
+// else a new pace, counting from now, with no alert. It returns watch.ErrKey for a key that isn't a watch's; for a key
+// with no watch, ErrTooMany when its owner keeps as many as the limits let it, and ErrFull when the store does; and
+// the journal's error when it can't keep the line.
 func (s *Store) Put(key watch.Key, w watch.Watch) error {
 	if err := key.Check(); err != nil {
 		return err
 	}
 	w = clone(w)
-	line := stored(w)
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	if _, isKept := s.watches[key]; !isKept {
+	now := s.now()
+	old, isKept := s.watches[key]
+	if !isKept {
 		switch {
 		case s.owned[key.Owner] >= s.limits.MaxPerOwner:
 			return ErrTooMany
@@ -168,11 +192,16 @@ func (s *Store) Put(key watch.Key, w watch.Watch) error {
 			return ErrFull
 		}
 	}
-	if err := s.journal.Append(record{Owner: key.Owner, ID: key.ID, Watch: &line}); err != nil {
+	pace := watch.Pace{Since: now}
+	if isKept && !hasEnded(old.watch, now) && w.Search() == old.watch.Search() {
+		pace = old.pace
+	}
+	line, paceLine := stored(w), storedPace(pace)
+	if err := s.journal.Append(record{Owner: key.Owner, ID: key.ID, Watch: &line, Pace: &paceLine}); err != nil {
 		return err
 	}
 	s.lines++
-	s.keep(key, w)
+	s.keep(key, kept{watch: w, pace: pace})
 	s.compactIfLong()
 	return nil
 }
@@ -187,7 +216,7 @@ func (s *Store) Delete(key watch.Key) error {
 	}
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	if w, found := s.watches[key]; !found || hasEnded(w, s.now()) {
+	if k, found := s.watches[key]; !found || hasEnded(k.watch, s.now()) {
 		return ErrNotFound
 	}
 	if err := s.journal.Append(record{Owner: key.Owner, ID: key.ID}); err != nil {
@@ -200,15 +229,56 @@ func (s *Store) Delete(key watch.Key) error {
 	return nil
 }
 
-// Get returns a copy of the watch under key, and false when there's none, as when it has ended.
-func (s *Store) Get(key watch.Key) (watch.Watch, bool) {
+// Alerted records at as when the watch under key sent its last alert, its pace's Last, once the journal has it, so the
+// watch's throttle carries on from it when the store opens again. It returns watch.ErrKey for a key that isn't a
+// watch's; ErrNotFound when key has no watch, as when it was deleted or has ended meanwhile; and the journal's error
+// when it can't keep the line.
+func (s *Store) Alerted(key watch.Key, at time.Time) error {
+	if err := key.Check(); err != nil {
+		return err
+	}
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	w, found := s.watches[key]
-	if !found || hasEnded(w, s.now()) {
-		return watch.Watch{}, false
+	k, found := s.watches[key]
+	if !found || hasEnded(k.watch, s.now()) {
+		return ErrNotFound
 	}
-	return clone(w), true
+	k.pace.Last = at
+	line := storedPace(k.pace)
+	if err := s.journal.Append(record{Owner: key.Owner, ID: key.ID, Pace: &line}); err != nil {
+		return err
+	}
+	s.lines++
+	s.watches[key] = k
+	s.compactIfLong()
+	return nil
+}
+
+// Get returns a copy of the watch under key, with its pace, and false when there's none, as when it has ended.
+func (s *Store) Get(key watch.Key) (watch.Watch, watch.Pace, bool) {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	k, found := s.watches[key]
+	if !found || hasEnded(k.watch, s.now()) {
+		return watch.Watch{}, watch.Pace{}, false
+	}
+	return clone(k.watch), k.pace, true
+}
+
+// LongestQuietPeriod is the longest quiet period of the watches the store keeps, none that has ended among them, and
+// zero when it keeps none: how far back a matcher that starts again reads the listings again, at least, so it counts
+// again each one a watch's alert waited for.
+func (s *Store) LongestQuietPeriod() time.Duration {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	now := s.now()
+	var longest time.Duration
+	for _, k := range s.watches {
+		if !hasEnded(k.watch, now) {
+			longest = max(longest, k.watch.QuietPeriod)
+		}
+	}
+	return longest
 }
 
 // Matching returns the keys of the watches listing l matches, as watch.Match tells, by owner, then ID: none that has
@@ -232,7 +302,7 @@ func (s *Store) Matching(l nip99.Listing) []watch.Key {
 	now := s.now()
 	var keys []watch.Key
 	for _, key := range candidates {
-		if w := s.watches[key]; !hasEnded(w, now) && watch.Match(l, w) {
+		if k := s.watches[key]; !hasEnded(k.watch, now) && watch.Match(l, k.watch) {
 			keys = append(keys, key)
 		}
 	}
@@ -248,8 +318,8 @@ func (s *Store) Expire() []watch.Key {
 	defer s.lock.Unlock()
 	now := s.now()
 	var ended []watch.Key
-	for key, w := range s.watches {
-		if hasEnded(w, now) {
+	for key, k := range s.watches {
+		if hasEnded(k.watch, now) {
 			s.drop(key)
 			ended = append(ended, key)
 		}
@@ -279,16 +349,30 @@ func (s *Store) Close() error {
 	return s.journal.Close()
 }
 
-// apply applies r, a line of the journal, to the watches at now: a watch put that has ended by now is gone, as is
-// one deleted, and the journal holds a watch the store no longer keeps.
-func (s *Store) apply(r record, now time.Time) {
+// apply applies r, a line of the journal, to the watches at now: a watch put, with its pace, which is gone when it has
+// ended by now; the pace of the watch kept under its key; or the key's watch deleted. A line of a watch gone, deleted
+// or ended, leaves the journal holding what the store no longer keeps. It refuses, as journal.ErrDamaged, a line that
+// puts a watch without its pace, which the store never writes.
+func (s *Store) apply(r record, now time.Time) error {
 	key := watch.Key{Owner: r.Owner, ID: r.ID}
-	if r.Watch == nil || hasEnded(watch.Watch(*r.Watch), now) {
+	switch {
+	case r.Watch != nil && r.Pace == nil:
+		return fmt.Errorf("watchstore %s: line %d puts a watch without its pace: %w", s.name, s.lines+1,
+			journal.ErrDamaged)
+	case r.Watch != nil && !hasEnded(watch.Watch(*r.Watch), now):
+		s.keep(key, kept{watch: watch.Watch(*r.Watch), pace: watch.Pace(*r.Pace)})
+		return nil
+	case r.Watch == nil && r.Pace != nil:
+		if k, isKept := s.watches[key]; isKept {
+			k.pace = watch.Pace(*r.Pace)
+			s.watches[key] = k
+			return nil
+		}
+	default:
 		s.drop(key)
-		s.stale = true
-		return
 	}
-	s.keep(key, watch.Watch(*r.Watch))
+	s.stale = true
+	return nil
 }
 
 // compactIfLong compacts the journal once it holds more than twice the watches' lines, and compactionSlack. The
@@ -304,15 +388,15 @@ func (s *Store) compactIfLong() {
 // again. The caller holds the lock, or owns s alone.
 func (s *Store) compact() {
 	now := s.now()
-	kept := 0
+	lines := 0
 	snapshot := func(yield func(record) bool) {
-		for key, w := range s.watches {
-			if hasEnded(w, now) {
+		for key, k := range s.watches {
+			if hasEnded(k.watch, now) {
 				continue
 			}
-			line := stored(w)
-			kept++
-			if !yield(record{Owner: key.Owner, ID: key.ID, Watch: &line}) {
+			line, pace := stored(k.watch), storedPace(k.pace)
+			lines++
+			if !yield(record{Owner: key.Owner, ID: key.ID, Watch: &line, Pace: &pace}) {
 				return
 			}
 		}
@@ -321,7 +405,7 @@ func (s *Store) compact() {
 		s.logf("watchstore %s: compacting the journal failed; lines=%d watches=%d", s.name, s.lines, len(s.watches))
 		return
 	}
-	s.lines, s.stale = kept, false
+	s.lines, s.stale = lines, false
 }
 
 // logf writes a line to the store's log, if it has one.
@@ -331,16 +415,16 @@ func (s *Store) logf(format string, values ...any) {
 	}
 }
 
-// keep keeps w under key, in place of the watch key had, counting it for its owner when key had none, and indexes it
-// by its cells. The caller holds the lock, or owns s alone.
-func (s *Store) keep(key watch.Key, w watch.Watch) {
+// keep keeps k under key, in place of the watch key had, counting it for its owner when key had none, and indexes it
+// by its watch's cells. The caller holds the lock, or owns s alone.
+func (s *Store) keep(key watch.Key, k kept) {
 	if old, isKept := s.watches[key]; isKept {
-		s.unindex(key, old)
+		s.unindex(key, old.watch)
 	} else {
 		s.owned[key.Owner]++
 	}
-	s.watches[key] = w
-	for _, cell := range w.Cells {
+	s.watches[key] = k
+	for _, cell := range k.watch.Cells {
 		if s.cells[cell] == nil {
 			s.cells[cell] = make(map[watch.Key]struct{})
 		}
@@ -355,7 +439,7 @@ func (s *Store) drop(key watch.Key) {
 	if !isKept {
 		return
 	}
-	s.unindex(key, old)
+	s.unindex(key, old.watch)
 	delete(s.watches, key)
 	if s.owned[key.Owner]--; s.owned[key.Owner] == 0 {
 		delete(s.owned, key.Owner)

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1, \"listen\": \":8080\", \"namespaces\": [{\"name\": \"photos\", \"hosts\": [\"media.example.com\"], \"store\": \"/srv/blobs/photos\", \"profile\": \"profiles/photos.json\", \"bans\": \"/srv/relay/bans\", \"drafts\": \"/srv/relay/drafts\", \"control\": \"/run/relay/photos.sock\"},{\"name\": \"sealed\", \"hosts\": [\"files.example.org\"], \"store\": \"/srv/blobs/sealed\", \"profile\": \"profiles/sealed.json\", \"bans\": \"/srv/relay/bans\", \"drafts\": \"/srv/relay/drafts\", \"control\": \"/run/relay/sealed.sock\"}]}\n")

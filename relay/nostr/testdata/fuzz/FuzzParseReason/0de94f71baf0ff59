@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("error: the relay's policy failed, 2 times")

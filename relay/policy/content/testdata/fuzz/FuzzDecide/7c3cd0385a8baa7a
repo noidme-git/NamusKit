@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"058f14ff65d8de64dbdfa86851d1c4102c42132d7e30654564e36591d8d94fcd\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"glimmet glimmet glimmet quibbet\",\"sig\":\"a67cf7f7ddcf501184bfa6bee064b024a54c3200ec1dae2cc70ee54fb82269c916f1c2b3d5066f81fd765a3bed8de234703559dbf8cac06c31ef69c04187676b\"}")

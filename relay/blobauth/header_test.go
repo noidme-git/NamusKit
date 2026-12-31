@@ -57,6 +57,7 @@ func TestCheckReadsBothEncodings(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzCheck", []byte("Nostr "+test.credential))
 			auth := newAuth(t, testkit.NewManualClock(time.Unix(checkedAt, 0)), blobauth.Config{})
 			got, err := auth.Check("Nostr "+test.credential, uploadPhoto)
 			if !errors.Is(err, test.want) {

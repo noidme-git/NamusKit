@@ -110,8 +110,8 @@ type wireDraft struct {
 }
 
 // ParseTicketDraft reads raw, one JSON object no longer than MaxDraftBytes, as a draft, strictly, as TicketDraft
-// says. A refusal is a strict.Errors, each at its JSON path; TooLong, at $, for raw longer than MaxDraftBytes, which
-// it doesn't read.
+// says, and takes only a draft Validate passes, so MarshalJSON writes every draft it takes. A refusal is a
+// strict.Errors, each at its JSON path; TooLong, at $, for raw longer than MaxDraftBytes, which it doesn't read.
 func ParseTicketDraft(raw []byte) (TicketDraft, error) {
 	if len(raw) > MaxDraftBytes {
 		return TicketDraft{}, strict.Errors{{Path: "$", Problem: TooLong}}
@@ -125,9 +125,7 @@ func ParseTicketDraft(raw []byte) (TicketDraft, error) {
 	}
 	draft := TicketDraft{Subject: wire.Subject, ReasonID: wire.ReasonID, Field: wire.Field, Class: wire.Class,
 		Source: wire.Source, At: wire.At, Refs: wire.Refs}
-	var refusals strict.Collector
-	draft.check(&refusals)
-	if err := refusals.Err(); err != nil {
+	if err := draft.Validate(); err != nil {
 		return TicketDraft{}, err
 	}
 	return draft, nil
@@ -154,8 +152,9 @@ func (d TicketDraft) MarshalJSON() ([]byte, error) {
 // are none: nostr.NoValue for a subject, reason, class, source or time it doesn't give; UnknownRefType for a reference
 // of another type; nostr.NotLowercaseHex for an event's ID, a blob's hash or a key that isn't 64 lowercase hex
 // digits, and nostr.NotAnAddress or nostr.NotAddressable for an address ParseAddress refuses; BadName for a reason,
-// class or source that isn't a name, and BadField for a field that isn't one; and TooLong, at $, for a draft whose
-// JSON is longer than MaxDraftBytes.
+// class or source that isn't a name, and BadField for a field that isn't one; strict.ValueRefused, at $.at, for a
+// time RFC 3339 can't write in UTC, before year 0 or after 9999; and TooLong, at $, for a draft whose JSON, as
+// MarshalJSON writes it, is longer than MaxDraftBytes.
 func (d TicketDraft) Validate() error {
 	_, err := d.encode()
 	return err

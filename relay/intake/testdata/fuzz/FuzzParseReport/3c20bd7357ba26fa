@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"pubkey\":\"8f257167b3e70843289f6b217e89e10ca6eb71e8e36d4dd5556b3654170fb504\",\"created_at\":1800000000,\"kind\":1984,\"tags\":[[\"e\",\"3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c\",\"spam\"],[\"p\",\"0fe8490389d3c2205849284280006a7bf6af5fdf8302c76f582ca20e0d88507c\"],[\"L\",\"example.reasons\"],[\"p\",\"6d216a825bb0f724396e50fb84ecc3918aa4a739ebd0f9d47b742689b027f88e\"],[\"l\",\"repeated-posts\",\"example.reasons\"]],\"content\":\"Posted the same thing many times\"}")

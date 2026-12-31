@@ -81,7 +81,8 @@ func TestTheSampleInstance(t *testing.T) {
 				Route: &instance.Route{Hostname: "relay.example.org", Path: "/"}},
 			{Module: instance.Policy, Data: "/var/lib/sample/policy", Profile: "profiles/policy.json"},
 			{Module: instance.Search, Data: "/var/lib/sample/search", Profile: "profiles/search.json", Port: 7779,
-				Route: &instance.Route{Hostname: "relay.example.org", Path: "/search"}},
+				Route:               &instance.Route{Hostname: "relay.example.org", Path: "/search"},
+				ClientAddressHeader: "x-client-address"},
 			{Module: instance.Blob, Data: "/var/lib/sample/blob", Port: 7780, Route: &instance.Route{Hostname: "blobs.example.org", Path: "/"},
 				Apps: []instance.App{{Name: "sample", Profile: "profiles/blob.json"}}},
 			{Module: instance.Push, Data: "/var/lib/sample/push", Port: 7781, Route: &instance.Route{Hostname: "relay.example.org", Path: "/push/v1"},
@@ -95,7 +96,7 @@ func TestTheSampleInstance(t *testing.T) {
 		Canaries: &instance.Canaries{Every: *duration(t, "5m"), Accepted: kind(1), Refused: kind(4),
 			Listing: &instance.CanaryListing{Kind: 30402, Category: "canary-reserved", Tags: [][]string{{"g", "u4pruy"}}},
 			Key:     secret(t, "#secret:monitor-key"),
-			Alerts:  &instance.Alerts{Webhook: &instance.WebhookAlerts{URL: secret(t, "#secret:alerts-webhook")}}},
+			Alerts:  &instance.Alerts{Webhook: &config.Webhook{URL: secret(t, "#secret:alerts-webhook")}}},
 		Secrets: map[string]instance.SecretPath{
 			"backup-credentials": "/etc/relay/secrets/backup-credentials",
 			"backup-key":         "/etc/relay/secrets/backup-key.pub",

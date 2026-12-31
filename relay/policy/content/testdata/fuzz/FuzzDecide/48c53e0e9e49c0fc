@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"9e367b660b01f6f8938630656e9eaf840d1d47598518d6cac699ecb169945c60\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":30402,\"tags\":[[\"d\",\"a\"],[\"title\",\"5678, ask for zorb\"]],\"content\":\"a lamp, call 1234\",\"sig\":\"1688b1836d1fbd2b257922c5571dd39dbf6f00909f935879984d354050515ec2c42ca7fd3ee61f62498f3b7c862ff29a4d62d010e79cf3deecf36cc6af4336f1\"}")

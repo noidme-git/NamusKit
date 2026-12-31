@@ -8,6 +8,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/blob"
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // profile is what a server keeps for each of its namespaces: here, its rules and one quota.
@@ -81,10 +82,12 @@ func TestNamespacesKeepTheirOwn(t *testing.T) {
 	if transit.Store != "/srv/blobs/transit" || transit.Profile.DailyBytes != 500<<20 {
 		t.Fatalf("transit = %+v", transit)
 	}
-	if _, err := transit.Profile.Rules.Accept(bytes.NewReader(jpegOf(t, 8, 8))); err != nil {
+	photo, sealedBytes := jpegOf(t, 8, 8), sealed(t, 64)
+	testkit.CheckSeeds(t, "FuzzAccept", photo, sealedBytes)
+	if _, err := transit.Profile.Rules.Accept(bytes.NewReader(photo)); err != nil {
 		t.Fatalf("transit's rules refused sealed bytes: %v", err)
 	}
-	if _, err := photos.Profile.Rules.Accept(bytes.NewReader(sealed(t, 64))); !errors.Is(err, blob.WrongType) {
+	if _, err := photos.Profile.Rules.Accept(bytes.NewReader(sealedBytes)); !errors.Is(err, blob.WrongType) {
 		t.Fatalf("photos' rules took sealed bytes: %v", err)
 	}
 }

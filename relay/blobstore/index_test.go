@@ -406,6 +406,84 @@ func TestAPurgeOwedOutlastsARestartUntilItsDone(t *testing.T) {
 	}
 }
 
+// TestTheIndexCountsItsBlobsAndThePurgesItOwes: Blobs counts each blob the index keeps anything of, its record or a
+// purge it owes for a blob it no longer holds, so a quota that caps it bounds what the index keeps in memory; a blob
+// gone, its purge done, counts no more.
+func TestTheIndexCountsItsBlobsAndThePurgesItOwes(t *testing.T) {
+	index := openIndex(t, &blobstoretest.Store{}, indexOptions(t.TempDir()))
+	checkBlobs := func(when string, want int) {
+		t.Helper()
+		if got := index.Blobs(); got != want {
+			t.Errorf("%s: Blobs = %d, want %d", when, got, want)
+		}
+	}
+	checkBlobs("empty", 0)
+	for _, hash := range []string{first, second} {
+		if _, _, err := index.Update(hash, set(plain(hash))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkBlobs("with two records", 2)
+	if _, _, err := index.Update(first, func(record bloblife.Record) (bloblife.Record, bloblife.Effects, error) {
+		return record, bloblife.Effects{Purge: true}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	checkBlobs("with two records, one owing a purge", 2)
+	if _, _, err := index.Update(second, func(record bloblife.Record) (bloblife.Record, bloblife.Effects, error) {
+		return record, bloblife.Effects{Removal: bloblife.TakenDown, Purge: true}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	checkBlobs("with a record, and a purge owed for a blob gone", 2)
+	if err := index.Purged(second); err != nil {
+		t.Fatal(err)
+	}
+	checkBlobs("once the purge for the blob gone is done", 1)
+}
+
+// TestOwnedGivesTheRecordsOfOneKeysBlobs: Owned gives the records of the blobs a key owns, in the order of their
+// hashes, as the index holds them: a blob the key no longer owns, and one deleted, leave them; a key that owns no
+// blob has none; and the index opened again gives the same.
+func TestOwnedGivesTheRecordsOfOneKeysBlobs(t *testing.T) {
+	dir := t.TempDir()
+	store := &blobstoretest.Store{}
+	index := openIndex(t, store, indexOptions(dir))
+	bobs, alicesAlone := plain(third), full(first)
+	bobs.Owners, alicesAlone.Owners = []string{bob}, []string{alice}
+	owned := func(index *blobstore.Index, key string) []bloblife.Record { return slices.Collect(index.Owned(key)) }
+	check := func(when string, index *blobstore.Index, want map[string][]bloblife.Record) {
+		t.Helper()
+		for key, records := range want {
+			if got := owned(index, key); !reflect.DeepEqual(got, records) {
+				t.Errorf("%s: Owned(%s…) = %+v, want %+v", when, key[:4], got, records)
+			}
+		}
+	}
+	for hash, record := range map[string]bloblife.Record{first: full(first), second: plain(second), third: bobs} {
+		if _, _, err := index.Update(hash, set(record)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	carol := strings.Repeat("c3", 32)
+	check("three blobs, one owned by both keys", index, map[string][]bloblife.Record{
+		alice: {full(first), plain(second)}, bob: {full(first), bobs}, carol: nil})
+	if _, _, err := index.Update(first, set(alicesAlone)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := index.Update(second, func(record bloblife.Record) (bloblife.Record, bloblife.Effects, error) {
+		return record, bloblife.Effects{Removal: bloblife.Unowned}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]bloblife.Record{alice: {alicesAlone}, bob: {bobs}, carol: nil}
+	check("once bob no longer owns the first, and the second is deleted", index, want)
+	if err := index.Close(); err != nil {
+		t.Fatal(err)
+	}
+	check("opened again", openIndex(t, store, indexOptions(dir)), want)
+}
+
 // syncCounter is the system's files, whose syncs it counts and skips: these tests check what an index writes and how
 // often it syncs, not that the disk keeps it, which package journal's tests check.
 type syncCounter struct {

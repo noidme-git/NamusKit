@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"41bb290a2b7b28387c1790cd2364edcaf82f90fefd02e5b7ce28d36952659486\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"quib bet\",\"sig\":\"7c98f8df1bf1c69c8472fa02c28f00575b86cd48f05ed166b4b40787728a41920a0cb6fcda1602cbbcc55cf3a4e5c641e8d89c377f5eb809d7d17f681b5f8a5a\"}")

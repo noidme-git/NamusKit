@@ -16,7 +16,9 @@ import (
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/control"
 	"github.com/noidme-git/NamusKit/relay/executor"
+	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/plans"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // errGone is a runner's answer for what its service no longer has. Trying again can't mend it, so it wraps
@@ -101,54 +103,88 @@ func TestAnApprovalOfAnEventNoLongerHeldFailsAndTheCaseTakesAnotherPlan(t *testi
 	expectSteps(t, times[1], []executor.StepTimes{stepAt(0, 0), stepAt(0, 0)})
 }
 
+// TestAMoveTheCaseCantMakeEndsItsRunFailed: a case a member of staff decided and closed while its plan ran can't make
+// the plan's move, which trying again can't mend, so the run ends there, failed.
 func TestAMoveTheCaseCantMakeEndsItsRunFailed(t *testing.T) {
-	tests := []struct {
-		name  string
-		ready func(t *testing.T, store *casejournal.Store) // puts the case of report-1 in the case journal, or not
-		want  error
-	}{
-		{"a case closed before the move", func(t *testing.T, store *casejournal.Store) {
-			number := acknowledged(t, store, report("report-1"))
-			for _, to := range []cases.State{cases.Decided, cases.Closed} {
-				if _, err := store.Apply(number, casejournal.Move(to), "staff:moderator-1"); err != nil {
-					t.Fatalf("Apply: %v", err)
-				}
+	clock := newWatchedClock()
+	store := caseStore(t, clock.ManualClock)
+	number := acknowledged(t, store, report("report-1"))
+	dir := t.TempDir()
+	steps := &runner{Answer: func(step plans.Step, before int) error {
+		if step.Kind != plans.KindNotifyReporter || before > 0 { // the plan's last step before its move, once
+			return nil
+		}
+		for _, to := range []cases.State{cases.Decided, cases.Closed} {
+			if _, err := store.Apply(number, casejournal.Move(to), "staff:moderator-1"); err != nil {
+				t.Errorf("Apply: %v", err)
 			}
-		}, cases.NotAMove},
-		{"a case the case journal doesn't have", func(*testing.T, *casejournal.Store) {}, casejournal.ErrNoCase},
+		}
+		return nil
+	}}
+	targets := executor.Targets{Cases: store, Runners: runners(steps)}
+	e := open(t, dir, clock.ManualClock, executor.Options{After: clock.After, Targets: targets})
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	ran := make(chan error, 1)
+	go func() { ran <- e.Run(ctx, decision("report-1")) }()
+	if err := clock.expectEnd(t, ran, stop); !errors.Is(err, executor.ErrFinal) || !errors.Is(err, cases.NotAMove) {
+		t.Fatalf("Run: %v, want cases.NotAMove, which trying again can't mend", err)
 	}
-	for _, c := range tests {
-		t.Run(c.name, func(t *testing.T) {
-			clock := newWatchedClock()
-			store := caseStore(t, clock.ManualClock)
-			c.ready(t, store)
-			dir := t.TempDir()
-			steps := &runner{}
-			targets := executor.Targets{Cases: store, Runners: runners(steps)}
-			e := open(t, dir, clock.ManualClock, executor.Options{After: clock.After, Targets: targets})
-			ctx, stop := context.WithCancel(context.Background())
-			defer stop()
-			ran := make(chan error, 1)
-			go func() { ran <- e.Run(ctx, decision("report-1")) }()
-			if err := clock.expectEnd(t, ran, stop); !errors.Is(err, executor.ErrFinal) || !errors.Is(err, c.want) {
-				t.Fatalf("Run: %v, want %v, which trying again can't mend", err, c.want)
-			}
-			if got := steps.kinds(); !equalKinds(got, decisionKinds) {
-				t.Errorf("the runners ran %v, want each step before the move once, %v", got, decisionKinds)
-			}
-			if err := e.Run(context.Background(), labelPlan("report-1")); err != nil {
-				t.Errorf("a plan for the case once its last run failed: %v", err)
-			}
-			e.Close()
+	expectEndedAtItsMove(t, e, steps, dir, clock.ManualClock, targets)
+}
 
-			times := timesOf(t, dir, clock.ManualClock, targets, "report-1")
-			if len(times) != 2 {
-				t.Fatalf("the journal holds %d runs of the case, want 2", len(times))
-			}
-			expectSteps(t, times[0], []executor.StepTimes{stepAt(0, 0), stepAt(0, 0), stepAt(0, 0), stepAt(0, 0),
-				failedAt(0, 0)})
-		})
+// TestAMoveOfACaseTheJournalNoLongerHasEndsItsRunFailed: a run that goes on after a stop with a case journal that
+// doesn't have its case, as one put back from an older copy, has nothing to move, which trying again can't mend, so it
+// ends there, failed.
+func TestAMoveOfACaseTheJournalNoLongerHasEndsItsRunFailed(t *testing.T) {
+	clock := newWatchedClock()
+	store := caseStore(t, clock.ManualClock)
+	acknowledged(t, store, report("report-1"))
+	dir := t.TempDir()
+	stopped, crash := context.WithCancel(context.Background())
+	defer crash()
+	// The journal's writes: its header, then the plan, after which the process stops.
+	files := &crashingFiles{Files: journal.SystemFiles(), at: 2, crash: crash}
+	first := open(t, dir, clock.ManualClock, executor.Options{Files: files,
+		Targets: executor.Targets{Cases: store, Runners: runners(&runner{})}})
+	if err := first.Run(stopped, decision("report-1")); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Run stopped by the crash: %v", err)
 	}
+	first.Close()
+
+	steps := &runner{}
+	targets := executor.Targets{Cases: caseStore(t, clock.ManualClock), Runners: runners(steps)}
+	e := open(t, dir, clock.ManualClock, executor.Options{After: clock.After, Targets: targets})
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	resumed := make(chan error, 1)
+	go func() { resumed <- e.Resume(ctx) }()
+	if err := clock.expectEnd(t, resumed, stop); !errors.Is(err, executor.ErrFinal) ||
+		!errors.Is(err, casejournal.ErrNoCase) {
+		t.Fatalf("Resume: %v, want casejournal.ErrNoCase, which trying again can't mend", err)
+	}
+	expectEndedAtItsMove(t, e, steps, dir, clock.ManualClock, targets)
+}
+
+// expectEndedAtItsMove checks that e's run of decision for report-1 ran each step before its move once, on steps, and
+// ended failed at the move, by the journal e keeps in dir, and that the case then takes another plan. It closes e.
+func expectEndedAtItsMove(t *testing.T, e *executor.Executor, steps *runner, dir string, clock *testkit.ManualClock,
+	targets executor.Targets) {
+	t.Helper()
+	if got := steps.kinds(); !equalKinds(got, decisionKinds) {
+		t.Errorf("the runners ran %v, want each step before the move once, %v", got, decisionKinds)
+	}
+	if err := e.Run(context.Background(), labelPlan("report-1")); err != nil {
+		t.Errorf("a plan for the case once its last run failed: %v", err)
+	}
+	e.Close()
+
+	times := timesOf(t, dir, clock, targets, "report-1")
+	if len(times) != 2 {
+		t.Fatalf("the journal holds %d runs of the case, want 2", len(times))
+	}
+	expectSteps(t, times[0], []executor.StepTimes{stepAt(0, 0), stepAt(0, 0), stepAt(0, 0), stepAt(0, 0),
+		failedAt(0, 0)})
 }
 
 func TestResumeReturnsOnceEachRunHasFinishedOrFailed(t *testing.T) {

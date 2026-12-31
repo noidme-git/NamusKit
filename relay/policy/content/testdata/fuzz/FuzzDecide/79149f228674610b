@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"f6165e081e2f1d1a0eb81224be9e7f4803c8217ba07ded620263ad0f23c8b099\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":7,\"tags\":[],\"content\":\"call 1234 5678\",\"sig\":\"7002947e0f8f71f0c550df6b5d9872e1cc33f99cec1fb5018fd36cb595b7a5c0ba59235529008de2379818d293bec8444375917a5042c475ec261e9bffbcf0e9\"}")

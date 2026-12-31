@@ -44,7 +44,7 @@ func checkRefusals(t *testing.T, err error, want strict.Errors) {
 }
 
 func TestParseReadsTheInstance(t *testing.T) {
-	got, err := instance.Parse([]byte(minimal))
+	got, err := parse(t, []byte(minimal))
 	if err != nil {
 		t.Fatalf("refused: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestSecretPaths(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			doc := edited(t, `"/etc/relay/secrets/tls.key"`, quoted(test.path))
-			got, err := instance.Parse([]byte(doc))
+			got, err := parse(t, []byte(doc))
 			checkRefusals(t, err, test.want)
 			if err == nil && got.Secrets["tls"] != instance.SecretPath(test.path) {
 				t.Fatalf("read %q", got.Secrets["tls"])
@@ -88,7 +88,7 @@ func TestSecretPaths(t *testing.T) {
 // TooManyRefusals at the place of the next.
 func TestParseRefusalsKeepStrictsBounds(t *testing.T) {
 	hostnames := strings.Repeat(`"Relay.example.org",`, 999) + `"Relay.example.org"`
-	_, err := instance.Parse([]byte(edited(t, `["relay.example.org"]`, "["+hostnames+"]")))
+	_, err := parse(t, []byte(edited(t, `["relay.example.org"]`, "["+hostnames+"]")))
 	var want strict.Errors
 	for index := range strict.MaximumRefusals {
 		want = append(want, strict.Error{Path: "$.hostnames[" + strconv.Itoa(index) + "]", Problem: instance.BadHostname})
@@ -98,7 +98,7 @@ func TestParseRefusalsKeepStrictsBounds(t *testing.T) {
 }
 
 func TestScopeResolvesTheInstanceSecrets(t *testing.T) {
-	got, err := instance.Parse([]byte(minimal))
+	got, err := parse(t, []byte(minimal))
 	if err != nil {
 		t.Fatalf("refused: %v", err)
 	}
@@ -213,7 +213,7 @@ func TestParseRefusals(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := instance.Parse([]byte(edited(t, test.from, test.to)))
+			_, err := parse(t, []byte(edited(t, test.from, test.to)))
 			checkRefusals(t, err, test.want)
 		})
 	}

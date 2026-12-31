@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 9007199254740993, \"detectors\": []}")

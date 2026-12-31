@@ -8,6 +8,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/blob"
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // jpegOnly takes JPEG up to a mebibyte, a mebipixel and 2048 pixels a side.
@@ -33,9 +34,11 @@ func with(rules blob.Rules, change func(*blob.Rules)) blob.Rules {
 	return rules
 }
 
-// checkAccept checks what Accept says of a blob: its type when want is "", or else the reason it's refused.
+// checkAccept checks what Accept says of a blob: its type when want is "", or else the reason it's refused. The blob
+// is one of FuzzAccept's seeds.
 func checkAccept(t *testing.T, rules blob.Rules, data []byte, wantType blob.Type, want blob.Reason) {
 	t.Helper()
+	testkit.CheckSeeds(t, "FuzzAccept", data)
 	got, err := rules.Accept(bytes.NewReader(data))
 	if want != "" {
 		var reason blob.Reason
@@ -169,7 +172,9 @@ func TestRulesValidate(t *testing.T) {
 			if !errors.As(err, &got) || !equalErrors(got, tc.want) {
 				t.Fatalf("Validate = %v; want %v", err, tc.want)
 			}
-			if _, err := tc.rules.Accept(bytes.NewReader(jpegOf(t, 8, 8))); !errors.As(err, &got) {
+			photo := jpegOf(t, 8, 8)
+			testkit.CheckSeeds(t, "FuzzAccept", photo)
+			if _, err := tc.rules.Accept(bytes.NewReader(photo)); !errors.As(err, &got) {
 				t.Fatalf("Accept with rules that aren't whole = %v; want their refusals", err)
 			}
 		})

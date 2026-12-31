@@ -249,14 +249,26 @@ func TestWhileLiveThePointIsSavedAtMostOnceAMinute(t *testing.T) {
 	if got := saved(t, resume); got != at(-600) {
 		t.Fatalf("saved %d once the backfill ended, want %d", got, at(-600))
 	}
+	// While handle holds an event, the follower has done all it does for those before it, saving its point included.
 	source.Publish(event(2, note, at(-10)))
 	r.expect(t, 2)
-	clock.Advance(61 * time.Second)
-	source.Publish(event(3, note, at(50)), event(4, note, at(60)))
-	r.expect(t, 3, 4)
-	if got := saved(t, resume); got != at(50) {
-		t.Errorf("saved %d, want %d: the point after a minute, and not again within the next", got, at(50))
+	r.shut()
+	source.Publish(event(3, note, at(-5)))
+	r.held(t, 3)
+	if got := saved(t, resume); got != at(-600) {
+		t.Errorf("saved %d within a minute of the backfill's save, want %d still", got, at(-600))
 	}
+	clock.Advance(61 * time.Second)
+	source.Publish(event(4, note, at(60)))
+	r.open()
+	r.expect(t, 3, 4)
+	r.shut()
+	source.Publish(event(5, note, at(1)))
+	r.held(t, 5)
+	if got := saved(t, resume); got != at(-5) {
+		t.Errorf("saved %d, want %d: the point after a minute, and not again within the next", got, at(-5))
+	}
+	r.open()
 	r.stop(t)
 	if got := saved(t, resume); got != at(60) {
 		t.Errorf("saved %d as Run returned, want %d", got, at(60))

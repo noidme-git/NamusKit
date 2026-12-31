@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"5171cf85f9112c0c57d0c6f1014d383fd07cada18de99a4357bb5e2cb53860e2\",\"pubkey\":\"4ee9c011624836f0264a6af3048ceb0eee2d63f6b4f6ee61bc107612d56bf8cf\",\"created_at\":1798192800,\"kind\":62,\"tags\":[[\"relay\",\"wss://relay.example.org\"]],\"content\":\"\",\"sig\":\"a3127dff865e3d4a5c9d732b1fdb08cfc4748604f3a72d97904c2266a62d89397b3db499f2e089149525ed2de2781ed2a657d532f5bcd965e3c1d52e2a18e779\"}")

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"name\":5,\"rules\":{},\"sets\":{\"a\":\"x\"},\"note\":3,\"seed\":[1]}")

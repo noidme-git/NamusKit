@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"ids\":null,\"authors\":null,\"kinds\":null,\"#e\":null,\"since\":null,\"until\":null,\"limit\":null,\"search\":null}")

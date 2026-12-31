@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"7173d339940c5256435c236ff50c6a1520243eb82ce142a030ed9b775cbb5f80\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"a lamp, barely used\",\"sig\":\"078c60f578197523b5792503838eec9ffaaa5d4a4c5256e6b45b7b232ddca39fda7cce18cf7c6c2e0fe2720f281c7fccc6f5d82c05161693ce222c57bc6d480d\"}")

@@ -49,12 +49,10 @@ package main
 import (
 	"context"
 	"crypto/rand"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"net"
-	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -67,7 +65,9 @@ import (
 	"github.com/noidme-git/NamusKit/relay/blobstore"
 	"github.com/noidme-git/NamusKit/relay/counts"
 	"github.com/noidme-git/NamusKit/relay/follow"
+	"github.com/noidme-git/NamusKit/relay/httpserver"
 	"github.com/noidme-git/NamusKit/relay/journal"
+	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/reload"
 	"github.com/noidme-git/NamusKit/relay/spool"
 )
@@ -176,22 +176,22 @@ func openSite(space namespaceConfig, clock follow.Clock, ruleChecks chan struct{
 	if err != nil {
 		return nil, closers, err
 	}
-	var source, stored follow.Source
+	var relay relaylink.Link
 	if space.Relay != nil {
-		source, stored, err = space.Relay.sources(clock)
+		relay, err = space.Relay.Open(clock)
 		if err != nil {
 			return nil, closers, err
 		}
 	}
 	s, err := newSite(p, siteParts{name: space.Name, hosts: space.Hosts, store: store, index: index, drafts: drafts,
-		source: source, stored: stored, ruleChecks: ruleChecks, bans: banned.List, clock: clock, random: rand.Reader,
-		log: log})
+		relay: relay, ruleChecks: ruleChecks, bans: banned.List, clock: clock, random: rand.Reader, log: log})
 	return s, closers, err
 }
 
-// serve answers the namespaces' requests on the configuration's address, within its limits, and each namespace's
-// control socket, and runs their clocks, until ctx ends; then it lets the requests it's answering finish, for up to
-// shutdownWait, and returns. The HTTP server's own errors, which name clients' addresses, are only counted.
+// serve answers the namespaces' requests on the configuration's address, within its limits (package httpserver), and
+// each namespace's control socket, and runs their clocks, until ctx ends; then it lets the requests it's answering
+// finish, for up to shutdownWait, and returns. The HTTP server's own errors, which name clients' addresses, are only
+// counted.
 func serve(ctx context.Context, c serverConfig, list []blob.Namespace[*site], log func(line string)) error {
 	sites, err := blob.NewNamespaces(list)
 	if err != nil {
@@ -216,28 +216,18 @@ func serve(ctx context.Context, c serverConfig, list []blob.Namespace[*site], lo
 	if err != nil {
 		return err
 	}
-	server := newHTTPServer(newHandler(sites, c.proxy()), c.Limits, func() { httpErrors.Add("http.errors", 1) })
 	running.Go(func() { httpErrors.Run(ctx) })
 	for _, space := range list {
 		running.Go(func() { space.Profile.run(ctx) })
 	}
-	shutDown := make(chan struct{})
-	go func() {
-		defer close(shutDown)
-		<-ctx.Done()
-		stopping, stopped := context.WithTimeout(context.Background(), shutdownWait)
-		defer stopped()
-		_ = server.Shutdown(stopping)
-	}()
 	log("serving")
-	err = server.Serve(listener)
-	cancel()
-	<-shutDown
-	if errors.Is(err, http.ErrServerClosed) {
-		log("stopped")
-		return nil
+	if err := httpserver.Serve(ctx, listener, newHandler(sites, c.proxy()), httpserver.Options{Limits: c.Limits,
+		BodyBytes: largestBody(list), ShutdownWait: shutdownWait,
+		Errors: func() { httpErrors.Add("http.errors", 1) }}); err != nil {
+		return err
 	}
-	return err
+	log("stopped")
+	return nil
 }
 
 // systemClock is the computer's own clock.

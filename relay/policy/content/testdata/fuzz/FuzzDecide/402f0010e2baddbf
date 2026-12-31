@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"a1ebb0ecaae14e6a2920ac9c213c8d5ab472ee8a804b5cbe2666121bd1849d77\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"call me on 1234 5678 after six\",\"sig\":\"d56283f9dea9df64524da0f633a6306884749781d6880a5b7d14e4ef843e817f3007b179262127a133c8fc1520641d41f60990da4d98c4c9666056eb868364dd\"}")

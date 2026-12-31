@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1, \"detectors\": [], \"limits\": {\"maxFindings\": 10001}}")

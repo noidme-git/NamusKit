@@ -9,7 +9,8 @@ type Reason string
 const (
 	// OtherKind is an event of a kind the Spec doesn't search.
 	OtherKind Reason = "kind"
-	// Malformed is a listing nip99 finds malformed in any field, or one whose expiration isn't one date (NIP-40).
+	// Malformed is bytes that aren't an event as nostr.ParseEvent reads one, a listing nip99 finds malformed in any
+	// field, or one whose expiration isn't one date (NIP-40).
 	Malformed Reason = "malformed"
 )
 
@@ -22,8 +23,8 @@ func Reasons() []Reason {
 type Skip struct {
 	// Reason is why.
 	Reason Reason
-	// Err is what the reader found: a nip99.Errors, which names each malformed field, or nostr.BadExpiration; nil
-	// for OtherKind.
+	// Err is what the reader found: ParseEvent's strict.Errors, which give each refused key by its path, a
+	// nip99.Errors, which names each malformed field, or nostr.BadExpiration; nil for OtherKind.
 	Err error
 }
 

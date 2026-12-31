@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"775754686ee09258efdc17e173871d4d828403ee1fd56cc6a58fae9c3df74413\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"a zorblat for sale\",\"sig\":\"4f8f9020e07d8ee2e082d7f31410814d23a2dc9351b8ebebbb3e2f07c09f4addf1f81ddb6649c758f083895011c0a37e1b349580f050f2c0c0f706fee864e6ac\"}")

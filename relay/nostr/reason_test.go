@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // Every code NIP-01 and NIP-42 give a relay's OK and CLOSED messages, as each starts the message.
@@ -89,6 +90,7 @@ func TestReasonRoundTrips(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseReason", []byte(test.text))
 			got, err := nostr.ParseReason(test.text)
 			if err != nil {
 				t.Fatalf("ParseReason: %v", err)
@@ -124,6 +126,7 @@ func TestParseReasonRefuses(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseReason", []byte(test.text))
 			if got, err := nostr.ParseReason(test.text); err != nostr.NotAReason {
 				t.Errorf("ParseReason: got %+v, %v; want NotAReason", got, err)
 			}
@@ -194,6 +197,7 @@ func TestReasonValidate(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseReason", []byte(test.reason.String()))
 			if err := test.reason.Validate(); err != nostr.NotAReason {
 				t.Errorf("Validate: got %v, want NotAReason", err)
 			}

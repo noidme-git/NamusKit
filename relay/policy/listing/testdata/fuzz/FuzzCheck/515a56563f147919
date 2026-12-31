@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"8c9688f14eb2758e9fd3c5945b3d367e74d9617c47c414dfeedae06e6d094003\",\"pubkey\":\"0fe8490389d3c2205849284280006a7bf6af5fdf8302c76f582ca20e0d88507c\",\"created_at\":1798804800,\"kind\":30402,\"tags\":[[\"d\",\"item-1\"],[\"title\",\"An item\"],[\"t\",\"games\"],[\"t\",\"card-games\"],[\"L\",\"shop\"],[\"l\",\"players:4\",\"shop\"]],\"content\":\"Details.\",\"sig\":\"b239f05b29bc3bcf8edccba884449c88441aa23c34c21368f9844fa71f8554b4691a7c786db99d97707bbacb674f1b819621ea27a52a3145c4dbbe141a0769b2\"}")

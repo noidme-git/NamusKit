@@ -68,6 +68,33 @@ func TestAChangeIsByAMemberOfStaffOrAModule(t *testing.T) {
 	}
 }
 
+// TestIsStaffTellsAMemberOfStaffFromAModule: IsStaff takes only a member of staff by an identity the rule takes, so a
+// program that names a member, as a session for one does, checks the name with the store's own rule before it gives
+// the store a change by them.
+func TestIsStaffTellsAMemberOfStaffFromAModule(t *testing.T) {
+	tests := []struct {
+		by   casejournal.Actor
+		want bool
+	}{
+		{"staff:7f3a", true},
+		{"staff:counsel.office-2:a_b", true},
+		{casejournal.Actor("staff:" + strings.Repeat("a", 122)), true},
+		{casejournal.Actor("staff:" + strings.Repeat("a", 123)), false},
+		{"staff:", false},
+		{"staff:7f 3a", false},
+		{"staff:7f3a\n", false},
+		{"system:auto-hold", false},
+		{"system:journal", false},
+		{"7f3a", false},
+		{"", false},
+	}
+	for _, test := range tests {
+		if got := test.by.IsStaff(); got != test.want {
+			t.Errorf("%q.IsStaff() = %t, want %t", test.by, got, test.want)
+		}
+	}
+}
+
 func TestOpenRefusesALineByAnActorWhoDoesntWriteIt(t *testing.T) {
 	// threeLines' journal, closed: line 3 moves the case by staff:alice, and line 5 is the checkpoint Close makes.
 	byInstead := func(actor string) func(t *testing.T, lines []string) []string {

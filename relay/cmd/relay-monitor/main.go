@@ -27,10 +27,11 @@
 //	{"v":1,"apps":{"<app>":{"keyID":<n>,"key":"<64 hex digits>","request":"<label>","answer":"<label>"}}}
 //
 // It runs a round of checks as it starts, and another each time the instance's interval has passed since the last
-// ended, until SIGINT or SIGTERM stops it. It writes to standard error each change of a canary's state and each alert
-// that didn't go, in canaries' names and fixed words, never a key, a secret's value or what an event holds. It exits
-// 0 once it's stopped, 1 when it can't start, such as for an instance whose canaries it can't make or whose alerts
-// it can't send, and 2 for a command it can't run as given.
+// ended, until SIGINT or SIGTERM stops it, once the alerts it's telling, if any, have gone or their time limit has
+// passed. It writes to standard error each change of a canary's state and each alert that didn't go, in canaries' names
+// and fixed words, never a key, a secret's value or what an event holds. It exits 0 once it's stopped, 1 when it can't
+// start, such as for an instance whose canaries it can't make or whose alerts it can't send, and 2 for a command it
+// can't run as given.
 //
 // Level: organism.
 package main
@@ -237,6 +238,8 @@ type pushList struct {
 	// V is the file's version: 1.
 	V int `json:"v"`
 	// Apps holds each app's key and labels.
+	//
+	// Bound: fixed, the push file's, read as the monitor starts.
 	Apps map[string]pushApp `json:"apps"`
 }
 

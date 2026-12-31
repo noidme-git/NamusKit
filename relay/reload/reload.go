@@ -70,7 +70,8 @@ type Options struct {
 	// once for each: a File takes every signal waiting on its channel, so Files that share one share its signals, and a
 	// File whose signal another took neither tries broken files again nor loads a change of the same size and time.
 	Signals <-chan os.Signal
-	// Log takes a line for each load after the first, and for each failed one; nil means none.
+	// Log takes a line for each load that fails; nil means none. A load that works writes no line, so a program's log
+	// holds what went wrong, and what it did is the program's to count.
 	Log func(line string)
 }
 
@@ -158,7 +159,6 @@ func (f *File[T]) look() {
 		return
 	}
 	f.value.Store(&value)
-	f.logf("reload %s: loaded again", f.name)
 }
 
 // signalled reports whether a signal came since the last look, and takes every one that did.

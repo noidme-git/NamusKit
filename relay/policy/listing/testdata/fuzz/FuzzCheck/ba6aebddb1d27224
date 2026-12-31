@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"c134d0dfcc122cb47707f82dfbb76b08def19056512b70778c28c72782c287a3\",\"pubkey\":\"0fe8490389d3c2205849284280006a7bf6af5fdf8302c76f582ca20e0d88507c\",\"created_at\":1798804800,\"kind\":30403,\"tags\":[[\"d\",\"item-1\"],[\"title\",\"An item\"],[\"t\",\"instruments\"],[\"price\",\"1e3\",\"QQQ\"]],\"content\":\"Details.\",\"sig\":\"9a0b99add14408475d86143510b0e16f31d7fc5d0a9dc5aeda20e618c041f0518cd4cd6c73ec5930342bbc8ce4bc7d35624f999a314816301047eeefa5229407\"}")

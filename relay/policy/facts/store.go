@@ -29,8 +29,21 @@
 // to that snapshot, so it grows with the facts, not with the writes. A snapshot leaves out the tallies that have
 // lapsed, as it does the held events, so the daily tallies of days gone by don't build up.
 //
-// It logs nothing but what it recovers from, through Options.Log, and never a key, an ID, an address or what an event
-// holds.
+// The facts are bounded. Each key a writer makes up adds a fact, so without a bound the facts would grow until the
+// relay ran out of memory, and its journal with them. Past Options.MaxFacts facts besides the events it holds, a store
+// makes room, never refusing what adds more: it forgets what has lapsed, every address that holds no slot, the keys
+// it first saw longest ago, and last the tallies that never lapse, until it keeps seven eighths of MaxFacts, so it
+// makes room once for each eighth of MaxFacts it takes in. None of these makes a rule's answer looser, as package
+// policy's Facts says: a key it forgot looks new, a version at an address it forgot starts a new item, and a rule
+// keeps a tally that never lapses only where forgetting it makes the rule stricter. It forgets no address that holds a
+// slot, and no tally that hasn't lapsed: the rules that write them bound those, and they lapse; when they keep the
+// store past MaxFacts, it logs so. The events it holds are bounded by their bytes, Options.MaxHeldBytes: once it holds
+// that many it's full (Full), and its relay refuses the events its chain would hold, as relay-policy does with its
+// chain's failure, until a moderator's decisions, or what lapses, make room. A full store still records what it's
+// given, since a chain's decision is recorded once it's answered, so the relay asks before it answers.
+//
+// It logs nothing but what it recovers from, and the facts it may not forget keeping it past MaxFacts, through
+// Options.Log, with counts and errors alone: never a key, an ID, an address or what an event holds.
 //
 // Level: organism.
 package facts
@@ -52,6 +65,17 @@ const JournalName = "facts"
 // DefaultBound is the bound of a store's journal when its options give none.
 const DefaultBound = 10_000
 
+// DefaultMaxFacts is how many facts a store keeps before it makes room when its options give no other: a few hundred
+// bytes of memory each, so some hundreds of megabytes in all.
+const DefaultMaxFacts = 1_000_000
+
+// DefaultMaxHeldBytes is the most bytes of held events a store keeps when its options give no other: 256 MiB.
+const DefaultMaxHeldBytes = 256 << 20
+
+// pruneEvery is how often, at most, a full store looks for facts that have lapsed, on its clock, so a relay that
+// refuses events while its store is full doesn't look through every fact for each one.
+const pruneEvery = time.Minute
+
 // Options say where a store keeps its journal, and what it takes from the relay.
 type Options struct {
 	// Dir is the folder the store keeps its journal in. It must be there already.
@@ -63,34 +87,48 @@ type Options struct {
 	// snapshot that fails: the store tries again at the next write, then two writes on, then four, the wait doubling
 	// up to Bound writes. Zero means DefaultBound.
 	Bound int
+	// MaxFacts is how many facts the store keeps, besides the events it holds, before it makes room: each key first
+	// seen, each address kept and each tally counts one. Past it, the store forgets those whose loss makes no rule's
+	// answer looser until it keeps seven eighths of MaxFacts; those it may not forget, an address that holds a slot or
+	// a tally that will lapse, can keep it past MaxFacts. Zero means DefaultMaxFacts.
+	MaxFacts int
+	// MaxHeldBytes is the most bytes of held events the store keeps, each event's exact bytes (policy.Input's Raw).
+	// Once it keeps that many, it's full (Full), and holds no more until a moderator decides on one or one lapses.
+	// Zero means DefaultMaxHeldBytes.
+	MaxHeldBytes int
 	// Files are where the journal is kept; nil means the system's (journal.SystemFiles).
 	Files journal.Files
 	// Bans is the reader of the relay's ban file, which keeps the ban list Bans gives current as the file changes;
 	// nil for an empty list.
 	Bans *banfile.Reader
-	// Log takes a line for each thing the store recovers from; nil means none. A line gives counts and errors, never
-	// a fact.
+	// Log takes a line for each thing the store recovers from, and for each time it makes room and what it may not
+	// forget keeps it past MaxFacts; nil means none. A line gives counts and errors, never a fact.
 	Log func(line string)
 }
 
 // Store is a relay's facts, in memory, with a journal behind them. It satisfies policy.FactsWriter. Several goroutines
 // may use it at once. Make one with Open.
 type Store struct {
-	now   func() time.Time
-	log   func(line string)
-	bans  func() *bans.List
-	bound int
+	now          func() time.Time
+	log          func(line string)
+	bans         func() *bans.List
+	bound        int
+	maxFacts     int
+	maxHeldBytes int
 
-	lock    sync.Mutex
-	journal *journal.Journal[line]
-	state   state
-	lines   int     // the lines the journal holds after its header
-	behind  bool    // a write the journal couldn't take is in memory alone, until a snapshot replaces the journal
-	backoff backoff // when the store next tries a snapshot, after one failed
+	lock     sync.Mutex
+	journal  *journal.Journal[line]
+	state    state
+	lines    int       // the lines the journal holds after its header
+	behind   bool      // a write the journal couldn't take is in memory alone, until a snapshot replaces the journal
+	backoff  backoff   // when the store next tries a snapshot, after one failed
+	prunedAt time.Time // when Full last looked for facts that have lapsed; the zero Time before it first did
+	roomAt   int       // how many facts MaxFacts bounds the store keeps before it next makes room (makeRoomWhenDue)
 }
 
-// Open opens the store o describes, replaying its journal, or making one when there's none. It returns the journal's
-// errors: one opening or reading its file, and journal.ErrDamaged for a line that isn't a fact.
+// Open opens the store o describes, replaying its journal, or making one when there's none. A journal of more facts
+// than o's bound, as once an operator lowers it, it makes room as it replays. It returns the journal's errors: one
+// opening or reading its file, and journal.ErrDamaged for a line that isn't a fact.
 func Open(o Options) (*Store, error) {
 	if o.Now == nil {
 		o.Now = time.Now
@@ -98,14 +136,22 @@ func Open(o Options) (*Store, error) {
 	if o.Bound <= 0 {
 		o.Bound = DefaultBound
 	}
+	if o.MaxFacts <= 0 {
+		o.MaxFacts = DefaultMaxFacts
+	}
+	if o.MaxHeldBytes <= 0 {
+		o.MaxHeldBytes = DefaultMaxHeldBytes
+	}
 	j, err := journal.Open[line](journal.Options{Dir: o.Dir, Name: JournalName, Files: o.Files, Log: o.Log})
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{now: o.Now, log: o.Log, bans: banListOf(o.Bans), bound: o.Bound, journal: j, state: newState(),
-		backoff: backoff{bound: o.Bound}}
+	s := &Store{now: o.Now, log: o.Log, bans: banListOf(o.Bans), bound: o.Bound, maxFacts: o.MaxFacts,
+		maxHeldBytes: o.MaxHeldBytes, journal: j, state: newState(), backoff: backoff{bound: o.Bound},
+		roomAt: o.MaxFacts}
 	err = j.Replay(func(l line) error {
 		s.state.apply(l)
+		s.makeRoomWhenDue()
 		s.lines++
 		return nil
 	})
@@ -121,7 +167,27 @@ func (s *Store) Close() error {
 	return s.journal.Close()
 }
 
-// FirstSeen is when the relay first took an event by key, accepting it or holding it; false when it never has.
+// Full reports whether the store has no room for another held event: it keeps Options.MaxHeldBytes bytes of them.
+// Before it says so, it lets go of the facts that have lapsed on its clock, the held events and the tallies, at most
+// once each pruneEvery. A relay asks before it answers an event its chain holds, and refuses the event while the
+// store is full, so the held events stay within their bound, give or take what one event adds. For every other fact
+// the store makes room (Options.MaxFacts), so it's never full for an event its chain accepts.
+func (s *Store) Full() bool {
+	now := s.now()
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	if s.state.heldBytes < s.maxHeldBytes {
+		return false
+	}
+	if s.prunedAt.IsZero() || now.Sub(s.prunedAt) >= pruneEvery {
+		s.prunedAt = now
+		s.state.prune(now)
+	}
+	return s.state.heldBytes >= s.maxHeldBytes
+}
+
+// FirstSeen is when the relay first took an event by key, accepting it or holding it; false when it never has, or
+// when the store forgot the key, making room.
 func (s *Store) FirstSeen(key string) (time.Time, bool) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
@@ -138,11 +204,17 @@ func (s *Store) Live(key, category string) int {
 	defer s.lock.Unlock()
 	live := 0
 	for _, kept := range s.state.addresses[key] {
-		if category != "" && kept.Category == category && !kept.Freed && !lapsed(kept.Expires, now) {
+		if category != "" && kept.Category == category && holdsSlot(kept, now) {
 			live++
 		}
 	}
 	return live
+}
+
+// holdsSlot reports whether the address kept tells of holds a slot in its category at now: it has one, no deletion,
+// sale or takedown freed it, and it hasn't lapsed.
+func holdsSlot(kept policy.AddressFacts, now time.Time) bool {
+	return kept.Category != "" && !kept.Freed && !lapsed(kept.Expires, now)
 }
 
 // lapsed reports whether something that expires at expires has lapsed at now: it has an expiry, and now is at it or
@@ -151,7 +223,8 @@ func lapsed(expires, now time.Time) bool {
 	return !expires.IsZero() && !now.Before(expires)
 }
 
-// Address is what the relay keeps of a; false when it keeps nothing.
+// Address is what the relay keeps of a; false when it keeps nothing, as once the store forgot a, which held no slot,
+// making room.
 func (s *Store) Address(a nostr.Address) (policy.AddressFacts, bool) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
@@ -160,7 +233,7 @@ func (s *Store) Address(a nostr.Address) (policy.AddressFacts, bool) {
 }
 
 // Tally is the tally kept by name, as a rule last set it, lapsed or not; the zero Tally when the store keeps none, as
-// once a compaction forgot it after it lapsed.
+// once a compaction forgot it after it lapsed, or the store forgot it, making room.
 func (s *Store) Tally(name string) policy.Tally {
 	s.lock.Lock()
 	defer s.lock.Unlock()
@@ -215,9 +288,10 @@ func (s *Store) Accept(in policy.Input) {
 // at in.Now, unless it was seen before. Of the versions of an address, as NIP-01 orders them, it keeps none older than
 // one it holds, awaiting a decision or approved, unless that one has lapsed: a newer version replaces the one awaiting
 // a decision, and is held beside an approved one, which waits for its import. A held event lapses at its expiry
-// (NIP-40), on the store's clock. The store bounds neither how many events it holds nor their size: each one's bytes
-// stay in memory, and in the journal, until a moderator decides on it or it lapses, so the chain's rules bound what
-// they hold, as by refusing a key's events once enough of them await a decision.
+// (NIP-40), on the store's clock. Each one's bytes stay in memory, and in the journal, until a moderator decides on
+// it or it lapses: they count toward Options.MaxHeldBytes, and the relay holds no event while the store is full
+// (Full); the chain's rules bound what each key holds, as by refusing a key's events once enough of them await a
+// decision.
 func (s *Store) Hold(in policy.Input, reasons []nostr.Reason) {
 	now := s.now()
 	s.lock.Lock()

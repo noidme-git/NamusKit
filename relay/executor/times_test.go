@@ -209,7 +209,7 @@ func TestAStepAStopInterruptedKeepsItsFirstStart(t *testing.T) {
 func TestTimesGivesTheCasesRunsTheFirstFirstFinishedOrNot(t *testing.T) {
 	clock := newWatchedClock()
 	store := caseStore(t, clock.ManualClock)
-	acknowledged(t, store, report("report-1"))
+	first := acknowledged(t, store, report("report-1"))
 	acknowledged(t, store, report("report-2"))
 	dir := t.TempDir()
 	steps := &runner{Answer: failingLabels(1)}
@@ -217,7 +217,7 @@ func TestTimesGivesTheCasesRunsTheFirstFirstFinishedOrNot(t *testing.T) {
 	e := open(t, dir, clock.ManualClock, executor.Options{After: clock.After, Targets: targets})
 
 	// Run 1, for the first case, at 09:00, its label tried twice; run 2, for the second case, at 10:00; and run 3, for
-	// the first case again, at 11:00, stopped while it waits to try its label again.
+	// the first case again, appealed since, at 11:00, stopped while it waits to try its label again.
 	ran := make(chan error, 1)
 	go func() { ran <- e.Run(context.Background(), decision("report-1")) }()
 	clock.expectWait(t, ran, time.Second)
@@ -229,6 +229,7 @@ func TestTimesGivesTheCasesRunsTheFirstFirstFinishedOrNot(t *testing.T) {
 		t.Fatalf("Run 2: %v", err)
 	}
 	clock.Advance(time.Hour)
+	appealed(t, store, first)
 	steps.Answer = func(step plans.Step, _ int) error {
 		if step.Kind == plans.KindLabel {
 			return errUnavailable
@@ -356,6 +357,13 @@ func TestOpenRefusesStartsAndEndsTheExecutorDoesntWrite(t *testing.T) {
 		{"a failure with no time", []string{`{"run":1,"started":0,"at":` + second + `}`, `{"run":1,"failed":0}`}, 4},
 		{"a step of a run that failed", []string{`{"run":1,"started":0,"at":` + second + `}`,
 			`{"run":1,"failed":0,"at":` + second + `}`, `{"run":1,"started":1,"at":` + second + `}`}, 5},
+		{"a plan a member of staff ordered", []string{`{"run":2,"plan":` + planJSON(t, "report-2") +
+			`,"by":"staff:7f3a"}`}, 0},
+		{"a plan ordered by one who isn't staff", []string{`{"run":2,"plan":` + planJSON(t, "report-2") +
+			`,"by":"system:rights"}`}, 3},
+		{"a plan ordered by no one", []string{`{"run":2,"plan":` + planJSON(t, "report-2") + `,"by":""}`}, 3},
+		{"a step's start with who ordered it", []string{`{"run":1,"started":0,"at":` + second +
+			`,"by":"staff:7f3a"}`}, 3},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

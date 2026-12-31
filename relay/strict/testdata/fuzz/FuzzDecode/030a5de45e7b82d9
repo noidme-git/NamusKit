@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"rules\":[{\"kind\":1.5,\"limit\":256,\"share\":1e400},{\"kind\":1e2,\"limit\":-1}]}")

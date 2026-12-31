@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("red a-b:c:d bike sort:new near:tdr1wx")

@@ -4,20 +4,25 @@
 //
 //	key, err := keyfile.Load(scope, settings.SigningKey)
 //
+// A command its operator gives a key file's path, by a flag, reads the file with LoadFile, which Load reads with too,
+// so either way a key file is read alike:
+//
+//	key, err := keyfile.LoadFile(keyPath)
+//
 // A key file is a regular file that only its owner may read or write: mode 0600, or 0400, with no bit for its group or
-// others, none to run it, and no set-user-ID, set-group-ID or sticky bit. Load refuses any other mode, so a secret
-// someone else may read is never used, and its operator learns so as the program starts. Load follows a symbolic link
+// others, none to run it, and no set-user-ID, set-group-ID or sticky bit. A load refuses any other mode, so a secret
+// someone else may read is never used, and its operator learns so as the program starts. It follows a symbolic link
 // and checks the file it leads to, and opens the file without waiting, so a path that leads to a pipe is refused
 // rather than holding the program up. It refuses an empty file, and one larger than 64 KiB, which holds no key.
 //
-// Load gives the file's bytes as they are, a last newline included: how they're written (raw, hex, base64) is for
+// A load gives the file's bytes as they are, a last newline included: how they're written (raw, hex, base64) is for
 // the caller to decode. A key written in hex, as most key files are, decodes with HexBytes:
 //
 //	raw, err := key.HexBytes(32) // a key file of 64 hex digits and a newline
 //
 // A Key never prints them: fmt gives "keyfile.Key(redacted)" for it with every verb, also inside a struct that holds
 // it, and encoding/json an empty object, so a key held in settings that are logged stays out of the log. No error of
-// Load's or HexBytes' holds the file's bytes: Load's names the file by its path, and says what's wrong.
+// a load's or HexBytes' holds the file's bytes: a load's names the file by its path, and says what's wrong.
 //
 // Level: organism.
 package keyfile
@@ -102,15 +107,21 @@ func (k Key) Format(f fmt.State, verb rune) {
 	io.WriteString(f, "keyfile.Key(redacted)")
 }
 
-// Load reads the secret the instance's secrets name: the file that holds it must be one only its owner may read, as
-// the package's documentation says. It returns config.UnknownSecret for a secret the instance doesn't name; ErrMode,
-// ErrNotFile, ErrEmpty or ErrSize, after the file's path, for a file that isn't a key file; and the error opening or
-// reading it, which names its path, such as one fs.ErrNotExist matches.
+// Load reads the secret the instance's secrets name, with LoadFile: the file that holds it must be one only its owner
+// may read, as the package's documentation says. It returns config.UnknownSecret for a secret the instance doesn't
+// name, and LoadFile's errors for a file it does.
 func Load(secrets config.Scope, secret config.Secret) (Key, error) {
 	path, err := secrets.SecretPath(secret)
 	if err != nil {
 		return Key{}, err
 	}
+	return LoadFile(path)
+}
+
+// LoadFile reads the key file at path: one only its owner may read, as the package's documentation says. It returns
+// ErrMode, ErrNotFile, ErrEmpty or ErrSize, after the file's path, for a file that isn't a key file; and the error
+// opening or reading it, which names its path, such as one fs.ErrNotExist matches.
+func LoadFile(path string) (Key, error) {
 	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return Key{}, err

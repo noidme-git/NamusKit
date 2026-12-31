@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/noidme-git/NamusKit/relay/casejournal"
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/executor"
 	"github.com/noidme-git/NamusKit/relay/journal"
@@ -147,7 +148,7 @@ func TestAStepWhoseRecordWasLostRunsOnResume(t *testing.T) {
 func TestARunWaitsForItsCasesLastPlanToFinish(t *testing.T) {
 	clock := testkit.NewManualClock(start)
 	store := caseStore(t, clock)
-	acknowledged(t, store, report("report-1"))
+	number := acknowledged(t, store, report("report-1"))
 	dir := t.TempDir()
 	ctx, crash := context.WithCancel(context.Background())
 	defer crash()
@@ -171,8 +172,58 @@ func TestARunWaitsForItsCasesLastPlanToFinish(t *testing.T) {
 	if err := second.Resume(context.Background()); err != nil {
 		t.Fatalf("Resume: %v", err)
 	}
+	appealed(t, store, number)
 	if err := second.Run(context.Background(), decision("report-1")); err != nil {
 		t.Errorf("a plan for the case once its last plan finished: %v", err)
+	}
+}
+
+// TestARunRefusesAPlanWhoseMoveItsCaseCantMake: a plan that moves its case runs only while the case can make that move,
+// so one made before someone else decided the case does nothing at all: it's refused, no step of it runs, and nothing
+// is journaled. A plan that moves nothing runs wherever its case stands.
+func TestARunRefusesAPlanWhoseMoveItsCaseCantMake(t *testing.T) {
+	tests := []struct {
+		name  string
+		moves []cases.State // where the case of report-1 moved once it opened; nil for no case at all
+		want  error
+	}{
+		{"a case decided already", []cases.State{cases.Acknowledged, cases.Decided}, cases.NotAMove},
+		{"a case closed", []cases.State{cases.Acknowledged, cases.Decided, cases.Closed}, cases.NotAMove},
+		{"a case not acknowledged yet", []cases.State{}, cases.NotAMove},
+		{"a case the case journal doesn't have", nil, casejournal.ErrNoCase},
+	}
+	for _, c := range tests {
+		t.Run(c.name, func(t *testing.T) {
+			clock := testkit.NewManualClock(start)
+			store := caseStore(t, clock)
+			number := cases.TicketNumberOf("report-1")
+			if c.moves != nil {
+				if _, err := store.OpenCase(report("report-1"), "system:intake"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, to := range c.moves {
+				if _, err := store.Apply(number, casejournal.Move(to), "staff:moderator-1"); err != nil {
+					t.Fatalf("a move to %s: %v", to, err)
+				}
+			}
+			steps := &runner{}
+			e := open(t, t.TempDir(), clock, executor.Options{Targets: executor.Targets{Cases: store,
+				Runners: runners(steps)}})
+			err := e.Run(context.Background(), decision("report-1"))
+			if !errors.Is(err, c.want) || errors.Is(err, executor.ErrFinal) {
+				t.Fatalf("Run: %v, want it refused with %v before anything runs", err, c.want)
+			}
+			if isStale := errors.Is(err, executor.ErrStale); isStale != (c.want == cases.NotAMove) {
+				t.Errorf("Run: %v, wrapping ErrStale %t; want so for a case that can't make the move", err, isStale)
+			}
+			if times, err := e.Times(number); err != nil || len(times) > 0 || len(steps.kinds()) > 0 {
+				t.Errorf("the refused plan journaled %d runs (%v) and ran %v, want none", len(times), err, steps.kinds())
+			}
+			if err := e.Run(context.Background(), labelPlan("report-1")); err != nil {
+				t.Errorf("a plan that moves nothing: %v", err)
+			}
+		})
 	}
 }
 

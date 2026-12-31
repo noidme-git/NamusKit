@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
@@ -75,7 +76,7 @@ func TestAConfiguredRelayIsReadThroughItsScan(t *testing.T) {
 	// The socket's host is a name, which a ws:// read refuses before it dials, so a read there fails at once.
 	namespace := namespaceConfig{Name: "photos", Hosts: []string{host}, Store: filepath.Join(dir, "store"),
 		Profile: profilePath, Bans: bansPath, Drafts: filepath.Join(dir, "drafts"),
-		Control: filepath.Join(dir, "photos.sock"), Relay: &relayConfig{URL: "ws://relay.example.org/",
+		Control: filepath.Join(dir, "photos.sock"), Relay: &relaylink.Config{URL: "ws://relay.example.org/",
 			MaxMessage: 1 << 16, Scan: []string{binary, fakeScanFlag + events}}}
 	clock := newWatchedClock()
 	s, closers, err := openSite(namespace, clock, newRuleChecks(), (&lines{}).write)
@@ -116,8 +117,8 @@ func TestReadConfigChecksTheRelay(t *testing.T) {
 	)
 	read := func(relay string) (serverConfig, error) {
 		path := filepath.Join(t.TempDir(), "blob-server.json")
-		writeFile(t, path, `{"v": 1, "listen": ":8080", "namespaces": [{"name": "photos", "hosts": ["`+host+
-			`"], "store": "/srv/blobs/photos", "profile": "photos.json", "bans": "/srv/relay/bans", `+
+		writeSeeded(t, "FuzzReadConfig", path, `{"v": 1, "listen": ":8080", "namespaces": [{"name": "photos", `+
+			`"hosts": ["`+host+`"], "store": "/srv/blobs/photos", "profile": "photos.json", "bans": "/srv/relay/bans", `+
 			`"drafts": "/srv/relay/drafts", "control": "/run/relay/photos.sock", "relay": {`+relay+`}}]}`)
 		return readConfig(path)
 	}
@@ -132,14 +133,14 @@ func TestReadConfigChecksTheRelay(t *testing.T) {
 		path    string
 		problem strict.Problem
 	}{
-		{"neither a scan nor socketOnly", reached, "$.namespaces[0].relay.scan", noScan},
+		{"neither a scan nor socketOnly", reached, "$.namespaces[0].relay.scan", relaylink.NoScan},
 		{"a scan and socketOnly", reached + ", " + scan + `, "socketOnly": true`, "$.namespaces[0].relay.socketOnly",
-			scanAndSocketOnly},
+			relaylink.ScanAndSocketOnly},
 		{"a scan's binary on a relative path", reached + `, "scan": ["relay", "scan"]`,
-			"$.namespaces[0].relay.scan[0]", scanNotAbsolute},
-		{"no url", `"maxMessage": 131072, ` + scan, "$.namespaces[0].relay.url", noRelayURL},
+			"$.namespaces[0].relay.scan[0]", relaylink.ScanNotAbsolute},
+		{"no url", `"maxMessage": 131072, ` + scan, "$.namespaces[0].relay.url", relaylink.NoURL},
 		{"no message limit", `"url": "ws://[::1]:7777/", ` + scan, "$.namespaces[0].relay.maxMessage",
-			noMaxMessage},
+			relaylink.NoMaxMessage},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("invalid: a deletion needs a target [deletion.target]")

@@ -3,6 +3,7 @@ package rights
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"time"
 
@@ -38,7 +39,8 @@ const vanishPrefix = cases.RightsIDPrefix + "vanish/"
 //     and, last, decides the case.
 //
 // A request taken again finds its case: a decided one has been carried out, and Vanish does nothing more; any other
-// runs its plan again, each step of which changes nothing it has done. A request the plan refuses is plans'
+// runs its plan again, each step of which changes nothing it has done. One taken twice at once is carried out once:
+// the executor refuses the later plan, whose case the first has decided. A request the plan refuses is plans'
 // ErrNotVanish, ErrDate, ErrUnsigned or ErrNotThisRelay, and nothing is opened or kept: taken again, it's refused
 // again. A case under the request's ticket number that isn't the request's is ErrTaken. A case the store opened off
 // the request's period, on a table Clocks didn't make, is ErrPeriod, and nothing runs; taken again, the request goes
@@ -71,7 +73,9 @@ func (r *Rights) Vanish(ctx context.Context, request nostr.Event) (cases.TicketN
 	if err != nil {
 		return cases.TicketNumber{}, err
 	}
-	if err := r.executor.Run(ctx, plan); err != nil {
+	// An acknowledged case refuses the move to decided only once it's decided or closed, as by the same request taken
+	// beside this one, and then the request has been carried out.
+	if err := r.executor.Run(ctx, plan); err != nil && !errors.Is(err, cases.NotAMove) {
 		return cases.TicketNumber{}, err
 	}
 	return cases.TicketNumberOf(c.ID), nil

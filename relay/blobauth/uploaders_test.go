@@ -106,6 +106,7 @@ func TestUploadersDecideTheRequestsThatStore(t *testing.T) {
 	for _, test := range tests {
 		t.Run(string(test.verb), func(t *testing.T) {
 			credential := header(t, authorization(t, bob, withTag("t", string(test.verb))))
+			testkit.CheckSeeds(t, "FuzzCheck", []byte(credential))
 			if _, err := auth.Check(credential, blobauth.Request{Verb: test.verb, Hash: photo}); !errors.Is(err,
 				test.want) {
 				t.Errorf("from a key that may not upload: got %v, want %v", err, test.want)

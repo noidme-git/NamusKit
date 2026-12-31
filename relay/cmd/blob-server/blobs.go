@@ -126,7 +126,7 @@ func (s *site) list(w http.ResponseWriter, r *http.Request, owner string) {
 		s.refuse(w, refused(http.StatusForbidden, nostr.CodeRestricted, "a key lists its own blobs alone"))
 		return
 	}
-	records := bloblife.List(s.index.Records(), owner)
+	records := bloblife.List(s.index.Owned(owner), owner)
 	if cursor := query.Get("cursor"); cursor != "" {
 		at := slices.IndexFunc(records, func(record bloblife.Record) bool { return record.Blob.Hash == cursor })
 		if at < 0 {

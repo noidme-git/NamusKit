@@ -1,7 +1,9 @@
 package index
 
 import (
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/search/doc"
@@ -53,6 +55,21 @@ func (x *Index) Evict(eviction Eviction) {
 		if x.evicted.name(e.doc) {
 			x.leave(e)
 		}
+	}
+}
+
+// Evictions gives what the evictions the index was given named, each once, each list in order: what a program gives a
+// new index it rebuilds this one into, for other settings, so what an eviction named stays out across the rebuild, as
+// for the index's life.
+func (x *Index) Evictions() Eviction {
+	x.lock.Lock()
+	defer x.lock.Unlock()
+	return Eviction{
+		IDs: slices.Sorted(maps.Keys(x.evicted.ids)),
+		Addresses: slices.SortedFunc(maps.Keys(x.evicted.addresses), func(a, b nostr.Address) int {
+			return strings.Compare(a.String(), b.String())
+		}),
+		Keys: slices.Sorted(maps.Keys(x.evicted.keys)),
 	}
 }
 

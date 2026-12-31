@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("/srv/blobs/photos\x00/srv/blobs/transit")

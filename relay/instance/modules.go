@@ -1,6 +1,7 @@
 package instance
 
 import (
+	"net/netip"
 	"slices"
 	"strings"
 
@@ -60,6 +61,9 @@ type shape struct {
 	pins       bool // it runs software built elsewhere, which the instance may pin to one release
 	logs       bool // it may keep a connection log
 	keepsCases bool // it keeps case material and evidence, which are personal data
+	counts     bool // it counts what each client does by the address its front gives (clientAddressHeader)
+	catalogued bool // it may name the catalogue in force its rules read: the write policy
+	needsFront bool // it runs only with that header named: it budgets each client by its address
 }
 
 // shape is what the module takes. One relay per app is the recommended deployment, so a module serves the
@@ -67,13 +71,13 @@ type shape struct {
 func (k ModuleKind) shape() shape {
 	switch k {
 	case Relay:
-		return shape{listens: true, publishes: true, prunes: true, pins: true}
+		return shape{listens: true, publishes: true, prunes: true, pins: true, counts: true}
 	case Gate:
 		return shape{listens: true, profiled: true, logs: true}
 	case Search:
-		return shape{listens: true, profiled: true, publishes: true}
+		return shape{listens: true, profiled: true, publishes: true, counts: true, needsFront: true}
 	case Policy:
-		return shape{profiled: true}
+		return shape{profiled: true, catalogued: true}
 	case Moderation:
 		return shape{profiled: true, keepsCases: true}
 	case Blob:
@@ -82,6 +86,12 @@ func (k ModuleKind) shape() shape {
 		return shape{listens: true, shared: true}
 	}
 	return shape{}
+}
+
+// Loopback is where a module that listens takes its port on the host: the host's IPv6 loopback, which nothing but the
+// host reaches. The modules reach each other there, and the instance's tunnel reaches those it routes to there.
+func Loopback(port int) netip.AddrPort {
+	return netip.AddrPortFrom(netip.IPv6Loopback(), uint16(port))
 }
 
 // Module is one module an instance runs.
@@ -95,11 +105,16 @@ type Module struct {
 	// Profile is the path of the module's profile, relative to the instance file's folder, as config.IsRelativePath
 	// takes one. Every module but the relay, the blob server and the push relay takes one.
 	Profile string `json:"profile"`
+	// Catalogue is the path of the catalogue in force (package catalogue), relative to the instance file's folder, as
+	// config.IsRelativePath takes one: the one the write policy's catalogue and price rules check listings against,
+	// and its quotas read a listing's category in (relay-policy --catalogue). Only the write policy takes one. With
+	// none, a profile with such a rule doesn't build, and the render refuses it.
+	Catalogue string `json:"catalogue"`
 	// Apps lists the apps a shared module, the blob server or the push relay, serves: one or more, each with its
 	// namespace's profile.
 	Apps []App `json:"apps"`
-	// Port is the port on the host's loopback a module that listens takes: the relay, the gate, the search relay,
-	// the blob server and the push relay.
+	// Port is the port a module that listens takes on the host's loopback (Loopback): the relay, the gate, the search
+	// relay, the blob server and the push relay.
 	Port int `json:"port"`
 	// Route is where the instance's tunnel sends requests to a module that listens, or nil when nothing outside
 	// the host reaches it.
@@ -114,6 +129,16 @@ type Module struct {
 	ConnectionLog bool `json:"connectionLog"`
 	// Retention is how long the module's stores keep what they hold.
 	Retention Retention `json:"retention"`
+	// Resources are the most of its host the module's service may take, or nil to leave it unbounded.
+	Resources *Resources `json:"resources"`
+	// ClientAddressHeader names the header in which the module's front, the gate or the tunnel that brings each client
+	// to it on the host, gives the client's address. It's an HTTP field's name in lower case, with no "^" or "_",
+	// which the relay can't match. The relay and the search relay take it. The relay may leave it empty, when its
+	// front gives none, and then sees every client at the host's own address; the search relay, which budgets each
+	// client's reads by its address, needs it, so it never serves every client as one. Name only a header the front
+	// sets on every request, in place of any a client sent: one it passes on as a client wrote it lets each client
+	// choose the address it's counted by.
+	ClientAddressHeader string `json:"clientAddressHeader"`
 }
 
 // App is one app a shared module serves.
@@ -198,6 +223,13 @@ func (m Module) check(c *checker, at string, hostnames []string) {
 		c.profile(at+".profile", m.Profile)
 	}
 	switch {
+	case m.Catalogue == "":
+	case !takes.catalogued:
+		c.refuse(at+".catalogue", NotTaken)
+	case !config.IsRelativePath(m.Catalogue):
+		c.refuse(at+".catalogue", BadCataloguePath)
+	}
+	switch {
 	case !takes.shared && m.Apps != nil:
 		c.refuse(at+".apps", NotTaken)
 	case takes.shared && len(m.Apps) == 0:
@@ -231,6 +263,8 @@ func (m Module) check(c *checker, at string, hostnames []string) {
 		m.Software.check(c, at+".software")
 	}
 	m.checkRetention(c, at)
+	m.checkResources(c, at)
+	m.checkClientAddressHeader(c, at)
 }
 
 // check checks a pinned release gives its version, as a plain name, and its commit's full ID.

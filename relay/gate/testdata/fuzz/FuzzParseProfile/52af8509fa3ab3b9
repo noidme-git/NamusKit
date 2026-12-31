@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"read\":[{\"who\":\"login\"},{\"kinds\":[1059],\"who\":\"recipient\"}],\"write\":[{\"who\":\"anyone\"}]}")

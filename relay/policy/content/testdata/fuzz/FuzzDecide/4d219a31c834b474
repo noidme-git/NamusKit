@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"586f8f94f2b93464c51f932fada9f20ef9b3b669b208e9e8837e4baee7c13ae5\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":30402,\"tags\":[[\"d\",\"lamp-1\"],[\"title\",\"quibbet quibbet\"]],\"content\":\"a quibbet, and a QUIBBET\",\"sig\":\"1c921b41d187aaaba73a4940d57c43b67dfa0e7fa8a1ccb30c48c059cc659f0ead36816f609df925ee7994057d20d38b0c7ce1033180e6d1e8c8f8538578e7ef\"}")

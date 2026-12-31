@@ -104,7 +104,7 @@ func TestReadProfileChecksTheUploaders(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "profile.json")
-			writeFile(t, path, `{`+rules+tc.fields+`}`)
+			writeSeeded(t, "FuzzReadProfile", path, `{`+rules+tc.fields+`}`)
 			_, err := readProfile(path)
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) || len(refusals) != 1 || refusals[0].Path != tc.path ||
@@ -114,7 +114,8 @@ func TestReadProfileChecksTheUploaders(t *testing.T) {
 		})
 	}
 	path := filepath.Join(t.TempDir(), "profile.json")
-	writeFile(t, path, `{`+rules+`, "uploaders": "relayKnown", "known": {"kinds": [0, 1], "for": "30d", "maxKeys": 10}}`)
+	writeSeeded(t, "FuzzReadProfile", path,
+		`{`+rules+`, "uploaders": "relayKnown", "known": {"kinds": [0, 1], "for": "30d", "maxKeys": 10}}`)
 	if _, err := readProfile(path); err != nil {
 		t.Errorf("readProfile refused relayKnown's known keys: %v", err)
 	}

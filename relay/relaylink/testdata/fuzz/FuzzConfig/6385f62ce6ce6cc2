@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"scan\":[\"/usr/local/bin/relay\",\"--config=/etc/relay/relay.conf\",\"scan\"],\"url\":\"ws://[::1]:7777/\"}")

@@ -8,6 +8,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // sampleRumor is the sample note unsigned, as a rumor: the sample's fields and its ID, which BIP-340's reference
@@ -41,6 +42,7 @@ func TestParseRumorReadsARumor(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseRumor", []byte(test.raw))
 			got, err := nostr.ParseRumor([]byte(test.raw))
 			if err != nil {
 				t.Fatalf("ParseRumor: %v", err)
@@ -82,6 +84,7 @@ func TestParseRumorIsStrict(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseRumor", []byte(test.raw))
 			_, err := nostr.ParseRumor([]byte(test.raw))
 			var refusals strict.Errors
 			switch {

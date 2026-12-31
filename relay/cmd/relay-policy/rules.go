@@ -5,8 +5,10 @@ import (
 	"path/filepath"
 
 	"github.com/noidme-git/NamusKit/relay/catalogue"
+	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/policy/chain"
 	"github.com/noidme-git/NamusKit/relay/policy/profile"
+	"github.com/noidme-git/NamusKit/relay/policy/rules"
 	"github.com/noidme-git/NamusKit/relay/reload"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
@@ -24,14 +26,18 @@ type builtProfile struct {
 // sent again or restored, never replaces a newer one while the plugin runs: as it starts, the plugin takes the file's
 // edition, whatever it is. A reload.File calls its load one build at a time.
 type ruleFiles struct {
-	profile, catalogue string // the files --profile and --catalogue name; catalogue is "" for none
-	edition            int    // the edition of the catalogue the last build that worked took; 0 before the first
+	// profile and catalogue are the files --profile and --catalogue name; catalogue is "" for none.
+	profile, catalogue string
+	// drafts is where every build's rules open their ticket drafts, the plugin's tray; nil without --drafts.
+	drafts func(contract.TicketDraft)
+	// edition is the edition of the catalogue the last build that worked took; 0 before the first.
+	edition int
 }
 
 // load reads the catalogue in force, if the plugin has one, and the profile, with the list files beside it, through
-// files, which watch each, and builds the profile with every rule package's rules and that catalogue. Its error is a
-// fileFault, naming the flag of the file at fault: a catalogue older than the edition in force is refused at its
-// $.version (catalogue.Stale), so the rules built with the newer keep answering.
+// files, which watch each, and builds the profile with every rule package's rules, that catalogue and where the
+// plugin takes drafts. Its error is a fileFault, naming the flag of the file at fault: a catalogue older than the
+// edition in force is refused at its $.version (catalogue.Stale), so the rules built with the newer keep answering.
 func (r *ruleFiles) load(files *reload.Files) (*builtProfile, error) {
 	inForce, err := r.readCatalogue(files)
 	if err != nil {
@@ -41,7 +47,7 @@ func (r *ruleFiles) load(files *reload.Files) (*builtProfile, error) {
 	if err != nil {
 		return nil, fileFault{flag: "--profile", err: reload.Describe(err)}
 	}
-	built, err := profile.Build(loaded, profile.Deps{Rules: registry(inForce)})
+	built, err := profile.Build(loaded, profile.Deps{Rules: rules.Registry(inForce, r.drafts)})
 	if err != nil {
 		return nil, fileFault{flag: "--profile", err: err}
 	}

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"8178df179438ad127bf9641a05433486fc42972a977c54f23829120e4b59a10d\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"the help desk is open\",\"sig\":\"729a8ead5855c51215a32095f0fec5f6da1cd732c8234c504d72d4591937ae5feb39dde391f82726d938be8894ce4321fe9431cec246ac4f59b2fb74c8fe0f59\"}")

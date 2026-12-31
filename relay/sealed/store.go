@@ -59,6 +59,8 @@ const (
 	ErrDamaged Error = "sealed: the index is damaged"
 	// ErrClosed is a store used after Close.
 	ErrClosed Error = "sealed: closed"
+	// ErrFull is an object past the most the store keeps, Options.MaxObjects.
+	ErrFull Error = "sealed: as many objects as the store keeps"
 	// ErrFolder is a folder of the store's that its group or others may write, or a path in its place that isn't a
 	// folder: the store's own folder, or "objects" or "keys" inside it. Only their owner writes in them, so no one
 	// else can delete a data key, shredding an object before its date or a hold, or rewrite the index.
@@ -112,12 +114,19 @@ type Record struct {
 	Sealed []byte
 }
 
+// DefaultMaxObjects is the most objects a store keeps when its options give no other.
+const DefaultMaxObjects = 1_000_000
+
 // Options say where a store is kept, what it keeps, and what it takes from the program.
 type Options struct {
 	// Dir is the folder the store's files are in. It must be there already.
 	Dir string
 	// Kinds are the instance's schedule: each kind of material the store keeps, its class and its retention.
 	Kinds []Kind
+	// MaxObjects is the most objects the store keeps, each in its index, in memory, for good: a shredded one's trail
+	// stays. Once it keeps that many, Put refuses another with ErrFull. An index that holds more still opens. Zero
+	// means DefaultMaxObjects.
+	MaxObjects int
 	// MasterKey wraps the data keys of Online objects: 32 bytes, its file holding them as 64 hex digits and a
 	// newline. A schedule with an Online kind needs it.
 	MasterKey keyfile.Key
@@ -136,19 +145,22 @@ type Options struct {
 
 // Store is an evidence store, open. Several goroutines may use it at once.
 type Store struct {
-	kinds    map[string]Kind
-	master   cipher.AEAD    // nil without a master key
-	keyCheck string         // the master key's check; empty without one
-	evidence hpke.PublicKey // nil without an evidence key
-	now      func() time.Time
-	objects  string // the folder of sealed bytes
-	keys     string // the folder of wrapped data keys
+	// Bound: fixed, Options.Kinds.
+	kinds      map[string]Kind
+	maxObjects int
+	master     cipher.AEAD    // nil without a master key
+	keyCheck   string         // the master key's check; empty without one
+	evidence   hpke.PublicKey // nil without an evidence key
+	now        func() time.Time
+	objects    string // the folder of sealed bytes
+	keys       string // the folder of wrapped data keys
 
 	lock  sync.Mutex
 	index *journal.Journal[line] // nil once closed
 	head  string                 // the hash of the index's last line
 	check string                 // the check of the master key the index records; empty while it records none
-	held  map[Ref]*object
+	// Bound: Options.MaxObjects, past which Put refuses (ErrFull), as TestTheStoreKeepsToItsBound shows.
+	held map[Ref]*object
 }
 
 // object is what the index says of an object.
@@ -192,7 +204,10 @@ func Open(o Options) (*Store, error) {
 		kinds[k.Name] = k
 		classes[k.Class] = true
 	}
-	s := &Store{kinds: kinds, now: o.Now, held: map[Ref]*object{}}
+	if o.MaxObjects <= 0 {
+		o.MaxObjects = DefaultMaxObjects
+	}
+	s := &Store{kinds: kinds, maxObjects: o.MaxObjects, now: o.Now, held: map[Ref]*object{}}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -256,7 +271,7 @@ func (s *Store) checkMasterKey() error {
 
 // Put seals data as an object of the kind, keeps it for the kind's retention, and returns its reference. It returns
 // once the object's files are written and the index's line is synced to the disk. It refuses a kind the schedule
-// doesn't name (ErrKind).
+// doesn't name (ErrKind), and an object past Options.MaxObjects (ErrFull).
 func (s *Store) Put(kind string, data []byte) (Ref, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
@@ -264,8 +279,11 @@ func (s *Store) Put(kind string, data []byte) (Ref, error) {
 		return "", ErrClosed
 	}
 	k, found := s.kinds[kind]
-	if !found {
+	switch {
+	case !found:
 		return "", ErrKind
+	case len(s.held) >= s.maxObjects:
+		return "", ErrFull
 	}
 	ref := newRef()
 	for s.held[ref] != nil {

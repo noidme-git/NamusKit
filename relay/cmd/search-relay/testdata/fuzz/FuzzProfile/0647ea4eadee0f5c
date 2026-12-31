@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"budget\":{\"filtersPerRequest\":10,\"maxLimit\":3},\"catalogue\":\"@catalogue.json\",\"doc\":{\"hide\":[\"sold\"],\"kinds\":[30402]},\"index\":{\"docs\":100,\"postings\":5,\"tombstones\":100},\"maxMessage\":4096,\"query\":{\"words\":4},\"rank\":{\"b\":0.75,\"halfLife\":\"14d\",\"k1\":1.2,\"orders\":[\"relevance\",\"new\",\"price-asc\",\"price-desc\",\"near\"],\"weights\":{\"attributes\":1,\"content\":1,\"location\":1,\"summary\":2,\"title\":3}},\"v\":2}")

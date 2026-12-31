@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"a8749884f64abde4e8f98f6db649bba98c435609d52ca074e4dfe2a06566462d\",\"pubkey\":\"89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601\",\"created_at\":1798200000,\"kind\":1,\"tags\":[],\"content\":\"a quibbet, boxed\",\"sig\":\"e09293db80e8a54b88ee1306fa257c91293cc1ca4dc1b34d5371cfaee0b8631cc8393cbf61108e28e102c334b1b8becc1094be52b1a837f7dc08324aa9d220ca\"}")

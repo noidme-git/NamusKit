@@ -178,6 +178,9 @@ func TestOpenRefuses(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			if file, isFile := test.files["state"]; isFile {
+				testkit.CheckSeeds(t, "FuzzReplay", []byte(file))
+			}
 			dir := testkit.TempDir(t, test.files)
 			j, err := journal.Open[record](test.o(dir))
 			if err == nil {
@@ -218,6 +221,9 @@ func TestReplayStopsAtADamagedLine(t *testing.T) {
 				}
 			}
 			test.damage(t, path)
+			if file, err := os.ReadFile(path); err == nil {
+				testkit.CheckSeeds(t, "FuzzReplay", file)
+			}
 			// The damage is in the middle: the journal goes on after it.
 			j.Close()
 			j = open(t, options(dir))

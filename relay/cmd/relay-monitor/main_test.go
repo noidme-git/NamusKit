@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -126,8 +127,8 @@ func writeFiles(t *testing.T, canaries string) files {
 	writeFile(t, f.webhook, "https://hooks.example.org/alerts?token="+hiddenWord+"\n", 0o600)
 	writeFile(t, token, "Bearer "+hiddenWord+"\n", 0o600)
 	key, labels := monitortest.PushKey().ServerKey(), monitortest.PushLabels()
-	writeFile(t, f.push, fmt.Sprintf(`{"v":1,"apps":{"sample":{"keyID":%d,"key":"%x","request":%s,"answer":%s}}}`,
-		key.ID, key.Key, monitortest.Quoted(string(labels.Request)), monitortest.Quoted(string(labels.Answer))), 0o644)
+	writePush(t, f.push, fmt.Sprintf(`{"v":1,"apps":{"sample":{"keyID":%d,"key":"%x","request":%s,"answer":%s}}}`,
+		key.ID, key.Key, monitortest.Quoted(string(labels.Request)), monitortest.Quoted(string(labels.Answer))))
 	if canaries != "" {
 		canaries = `"canaries":` + canaries + `,`
 	}
@@ -142,7 +143,7 @@ func writeFiles(t *testing.T, canaries string) files {
    "route":`+route("relay.example.org", "/")+`},
   {"module":"policy","data":"/var/lib/sample/policy","profile":"profiles/policy.json"},
   {"module":"search","data":"/var/lib/sample/search","profile":"profiles/search.json","port":7779,
-   "route":`+route("relay.example.org", "/search")+`},
+   "route":`+route("relay.example.org", "/search")+`,"clientAddressHeader":"x-client-address"},
   {"module":"blob","data":"/var/lib/sample/blob","port":7780,"route":`+route("blobs.example.org", "/")+`,
    "apps":`+apps+`},
   {"module":"push","data":"/var/lib/sample/push","port":7781,"route":`+route("relay.example.org", "/push/v1")+`,
@@ -161,14 +162,15 @@ type webhookPost struct {
 // modules are the fakes of the tests' instance's modules, served over TLS on loopback as its tunnel serves them,
 // whichever host a request names: relay.example.org's requests go to search or the push relay by their paths, and
 // the rest to the gate in front of the relay, which asks for logins; blobs.example.org's go to a blob server that
-// keeps no blob. Beside them, hooks.example.org's go to the webhook service the alerts may go to, and
-// messages.example.org's to a relay the instance doesn't run, which the operator reads private messages on, and
-// which the alerts may go to by gift wrap.
+// keeps no blob. Beside them, hooks.example.org's go to the webhook service the alerts may go to, which answers with
+// hookStatus where a test sets one, and messages.example.org's to a relay the instance doesn't run, which the
+// operator reads private messages on, and which the alerts may go to by gift wrap.
 type modules struct {
-	relay, messages *monitortest.Relay
-	posts           chan webhookPost
-	address         string
-	certificate     *x509.Certificate
+	relay, search, messages *monitortest.Relay
+	posts                   chan webhookPost
+	hookStatus              atomic.Int32
+	address                 string
+	certificate             *x509.Certificate
 }
 
 // serveModules serves the fakes until the test ends.
@@ -176,7 +178,8 @@ func serveModules(t *testing.T) *modules {
 	t.Helper()
 	m := &modules{relay: monitortest.NewRelay(), messages: monitortest.NewRelay(), posts: make(chan webhookPost, 4)}
 	m.messages.URL = "wss://messages.example.org/"
-	search, push := monitortest.NewRelay(), &monitortest.PushRelay{Status: http.StatusOK, Answer: `{"result":"ok"}`}
+	m.search = monitortest.NewRelay()
+	search, push := m.search, &monitortest.PushRelay{Status: http.StatusOK, Answer: `{"result":"ok"}`}
 	m.relay.Challenge = "a challenge"
 	m.relay.Document = `{"name":"Sample relay"}`
 	m.relay.Refusals[4] = refusal
@@ -194,6 +197,9 @@ func serveModules(t *testing.T) *modules {
 			case m.posts <- webhookPost{path: r.URL.Path, query: r.URL.RawQuery,
 				authorization: r.Header.Get("Authorization"), body: body}:
 			default:
+			}
+			if status := m.hookStatus.Load(); status != 0 {
+				w.WriteHeader(int(status))
 			}
 		case r.Host == "blobs.example.org":
 			w.WriteHeader(http.StatusNotFound)
@@ -471,11 +477,11 @@ func TestTheProgramStartsOnlyWithWhatItNeeds(t *testing.T) {
 			return args(f, refusal)
 		}, 1, "relay-monitor: the monitor's key: not a secret key\n"},
 		{"a push list of another version", canaries(webhookAlerts), func(t *testing.T, f files) []string {
-			writeFile(t, f.push, `{"v":2,"apps":{}}`, 0o644)
+			writePush(t, f.push, `{"v":2,"apps":{}}`)
 			return args(f, refusal)
 		}, 1, `push.json: $.v: not a version this program reads: "v" is 1` + "\n"},
 		{"a push key that isn't one", canaries(webhookAlerts), func(t *testing.T, f files) []string {
-			writeFile(t, f.push, `{"v":1,"apps":{"sample":{"keyID":1,"key":"abc","request":"r","answer":"a"}}}`, 0o644)
+			writePush(t, f.push, `{"v":1,"apps":{"sample":{"keyID":1,"key":"abc","request":"r","answer":"a"}}}`)
 			return args(f, refusal)
 		}, 1, "push.json: $.apps.sample.key: not an X25519 public key: 64 hex digits\n"},
 		{"canaries it can't make", canaries(webhookAlerts), func(_ *testing.T, f files) []string {
@@ -484,7 +490,7 @@ func TestTheProgramStartsOnlyWithWhatItNeeds(t *testing.T) {
 		{"alerts it can't send", canaries(webhookAlerts), func(t *testing.T, f files) []string {
 			writeFile(t, f.webhook, "http://hooks.example.org/alerts?token="+hiddenWord+"\n", 0o600)
 			return args(f, refusal)
-		}, 1, "the webhook's URL isn't one it posts to: https, or http to a loopback address\n"},
+		}, 1, "webhook: not a URL it posts to: https, or http to a loopback address, with no user info or fragment\n"},
 		{"a told journal in a folder that isn't there", canaries(webhookAlerts), func(_ *testing.T, f files) []string {
 			f.state = filepath.Join(filepath.Dir(f.state), "missing", "told")
 			return args(f, refusal)

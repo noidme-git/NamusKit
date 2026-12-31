@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("[\"REQ\",\"feed\",{\"kinds\":[1]},{\"kinds\":[70000]}]")
