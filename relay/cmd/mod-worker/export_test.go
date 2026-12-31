@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -271,11 +272,55 @@ func TestTheExportRouteListensOnLoopbackAlone(t *testing.T) {
 			}
 		})
 	}
-	server := exportServer(http.NotFoundHandler(), good, noTally{})
-	if server.Addr != good.Listen || server.ReadHeaderTimeout <= 0 || server.ReadTimeout <= 0 ||
-		server.WriteTimeout <= 0 || server.IdleTimeout <= 0 || server.MaxHeaderBytes <= 0 ||
-		server.MaxHeaderBytes > 16<<10 || server.ErrorLog == nil {
-		t.Errorf("the server's limits are %+v; want every timeout set, headers bounded, and errors counted", server)
+}
+
+// TestTheExportRouteIsServedWithinItsBounds: the export route's server keeps every bound (package httpserver), its
+// header within 16 KiB and its answer's wait past the route's own work; it reads no request's body past
+// exportBodyLimit, whatever the route reads; and its own error log, whose lines may name a client, is counted as
+// exports.broken, never written.
+func TestTheExportRouteIsServedWithinItsBounds(t *testing.T) {
+	limits := exportLimits()
+	var bounded strict.Collector
+	if limits.Check("$.limits", &bounded); bounded.Err() != nil || limits.HeaderBytes > 16<<10 ||
+		time.Duration(limits.Write) <= exportWork {
+		t.Errorf("the export route's limits are %+v (%v); want each bound, a header within 16 KiB and an answer's "+
+			"wait past the route's work", limits, bounded.Err())
+	}
+	listener, err := net.Listen("tcp", "[::1]:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	counted := newCounted(t, testkit.NewManualClock(start), func(string) {})
+	read := make(chan error, 1)
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/fault" {
+			panic("a fault in the route")
+		}
+		_, err := io.Copy(io.Discard, r.Body)
+		read <- err
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	served := make(chan error, 1)
+	go func() { served <- serveExports(ctx, listener, handler, counted) }()
+	base := "http://" + listener.Addr().String()
+	answer, err := http.Post(base+rights.ExportPath, "application/json",
+		strings.NewReader(strings.Repeat("a", exportBodyLimit+1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = answer.Body.Close()
+	if tooLarge, isTooLarge := errors.AsType[*http.MaxBytesError](<-read); !isTooLarge ||
+		tooLarge.Limit != exportBodyLimit {
+		t.Errorf("a body past the route's bound read as %v, want it cut off at %d bytes", tooLarge, exportBodyLimit)
+	}
+	if answer, err := http.Get(base + "/fault"); err == nil {
+		_ = answer.Body.Close()
+		t.Errorf("a route's fault answered %d, want the connection closed", answer.StatusCode)
+	}
+	counted.waitFor(t, "exports.broken", 1)
+	cancel()
+	if err := <-served; err != nil {
+		t.Errorf("serveExports = %v, want nil once its context ended", err)
 	}
 }
 

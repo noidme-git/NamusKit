@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"math"
+	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -16,6 +16,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/httpauth"
+	"github.com/noidme-git/NamusKit/relay/httpserver"
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
 	"github.com/noidme-git/NamusKit/relay/rights"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -234,32 +235,20 @@ func statusOf(err error) int {
 	return http.StatusServiceUnavailable
 }
 
-// The export server's limits: how long it waits for a request's headers, for the whole request, for its answer to be
-// taken, and on an idle connection; and the most bytes of headers it reads.
-const (
-	exportReadHeader = 10 * time.Second
-	exportRead       = 30 * time.Second
-	exportWrite      = exportWork + 15*time.Second
-	exportIdle       = 2 * time.Minute
-	exportHeaders    = 16 << 10
-)
-
-// exportServer is the HTTP server of the export route, handler, at c's address, with its limits; the server's own
-// errors, such as a client's broken request, are counted, never written, as they may name the client.
-func exportServer(handler http.Handler, c exportConfig, counts tally) *http.Server {
-	return &http.Server{Addr: c.Listen, Handler: handler, ReadHeaderTimeout: exportReadHeader, ReadTimeout: exportRead,
-		WriteTimeout: exportWrite, IdleTimeout: exportIdle, MaxHeaderBytes: exportHeaders,
-		ErrorLog: log.New(countedWriter{counts: counts, name: "exports.broken"}, "", 0)}
+// exportLimits are the export server's bounds on a client (package httpserver): ten seconds to send a request's
+// header and thirty for the whole request, the time the route works on a request and fifteen seconds more to take its
+// answer, two minutes for an idle connection, and 16 KiB of header.
+func exportLimits() httpserver.Limits {
+	return httpserver.Limits{ReadHeader: config.Duration(10 * time.Second), Read: config.Duration(30 * time.Second),
+		Write: config.Duration(exportWork + 15*time.Second), Idle: config.Duration(2 * time.Minute),
+		HeaderBytes: 16 << 10}
 }
 
-// countedWriter counts each line written to it under name, and keeps none.
-type countedWriter struct {
-	counts tally
-	name   string
-}
-
-// Write counts the line.
-func (w countedWriter) Write(line []byte) (int, error) {
-	w.counts.Add(w.name, 1)
-	return len(line), nil
+// serveExports serves the export route, handler, on listener, within its bounds, reading no request's body past
+// exportBodyLimit, until ctx ends; then it lets the requests it's answering finish, for up to shutdownWait, and returns
+// nil, or the listener's failure before. The server's own errors, such as a client's broken request, are counted as
+// exports.broken, never written, as they may name the client.
+func serveExports(ctx context.Context, listener net.Listener, handler http.Handler, counts tally) error {
+	return httpserver.Serve(ctx, listener, handler, httpserver.Options{Limits: exportLimits(),
+		BodyBytes: exportBodyLimit, ShutdownWait: shutdownWait, Errors: func() { counts.Add("exports.broken", 1) }})
 }

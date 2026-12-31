@@ -78,7 +78,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/http"
 	"os"
 	"os/signal"
 	"sync"
@@ -168,41 +167,30 @@ func serve(ctx context.Context, path string, clock systemClock, log func(line st
 		return err
 	}
 	defer o.close()
+	var exports sync.WaitGroup
+	defer exports.Wait()
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
 	if c := s.config.Export; c != nil {
 		handler, err := newExportHandler(o.rights, *c, clock.Now, rand.Reader, tally)
 		if err != nil {
 			return err
 		}
-		stop, err := listen(exportServer(handler, *c, tally), log)
+		listener, err := net.Listen("tcp", c.Listen)
 		if err != nil {
 			return err
 		}
-		defer stop()
+		exports.Go(func() {
+			if err := serveExports(ctx, listener, handler, tally); err != nil {
+				log("mod-worker: the export route stopped serving")
+			}
+		})
 	}
 	return ignoreEnd(o.run(ctx, log))
 }
 
 // shutdownWait is how long the export route's server waits for the requests it's answering when the worker stops.
 const shutdownWait = 10 * time.Second
-
-// listen serves server at its address, on its own goroutine, and returns what stops it, which waits shutdownWait for
-// the requests it's answering. It logs a line when the server stops serving before it's stopped.
-func listen(server *http.Server, log func(line string)) (stop func(), err error) {
-	listener, err := net.Listen("tcp", server.Addr)
-	if err != nil {
-		return nil, err
-	}
-	go func() {
-		if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
-			log("mod-worker: the export route stopped serving")
-		}
-	}()
-	return func() {
-		ctx, cancel := context.WithTimeout(context.Background(), shutdownWait)
-		defer cancel()
-		_ = server.Shutdown(ctx)
-	}, nil
-}
 
 // ignoreEnd is err, but nil for a context's end, which is how the worker is stopped.
 func ignoreEnd(err error) error {
