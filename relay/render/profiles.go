@@ -9,6 +9,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/catalogue"
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/gate"
 	"github.com/noidme-git/NamusKit/relay/gate/budget"
 	"github.com/noidme-git/NamusKit/relay/instance"
@@ -40,7 +41,7 @@ func readProfiles(in instance.Instance, running modules, folder fs.FS) (profiles
 		read.budget = parsed.Budget
 	}
 	if policyModule, runs := running[instance.Policy]; runs {
-		limits, err := readPolicyProfile(policyModule, folder)
+		limits, err := readPolicyProfile(policyModule, running.has(instance.Moderation), folder)
 		if err != nil {
 			return profiles{}, err
 		}
@@ -93,11 +94,12 @@ const (
 )
 
 // readPolicyProfile reads the write policy's profile in folder and builds it as its plugin, relay-policy, does: with
-// every rule package's rules (rules.Registry), the catalogue in force policy names (readCatalogue), and no ticket
-// drafts, as the plugin the render writes is given no spool for them. So it refuses, each at its path in the profile,
-// every fault that would keep the plugin from starting, which would have strfry refuse every event a client sends.
-// Then it reads what the rules that give a bound or a bucket give, from their options, as their packages define them.
-func readPolicyProfile(policy instance.Module, folder fs.FS) (policyLimits, error) {
+// every rule package's rules (rules.Registry), the catalogue in force policy names (readCatalogue), and ticket drafts
+// when takesDrafts, when the instance runs a moderation worker, whose spool the plugin the render writes is given. So
+// it refuses, each at its path in the profile, every fault that would keep the plugin from starting, which would have
+// strfry refuse every event a client sends. Then it reads what the rules that give a bound or a bucket give, from
+// their options, as their packages define them.
+func readPolicyProfile(policy instance.Module, takesDrafts bool, folder fs.FS) (policyLimits, error) {
 	path := policy.Profile
 	loaded, err := profile.Load(folder, path)
 	if err != nil {
@@ -107,7 +109,11 @@ func readPolicyProfile(policy instance.Module, folder fs.FS) (policyLimits, erro
 	if err != nil {
 		return policyLimits{}, err
 	}
-	if _, err := profile.Build(loaded, profile.Deps{Rules: rules.Registry(inForce, nil)}); err != nil {
+	var drafts func(contract.TicketDraft)
+	if takesDrafts {
+		drafts = func(contract.TicketDraft) {} // no event reaches the rules built here, so none opens a draft
+	}
+	if _, err := profile.Build(loaded, profile.Deps{Rules: rules.Registry(inForce, drafts)}); err != nil {
 		return policyLimits{}, profileError(path, err)
 	}
 	data, err := fs.ReadFile(folder, path)

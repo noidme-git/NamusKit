@@ -1,12 +1,15 @@
 package render_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 
+	"github.com/noidme-git/NamusKit/relay/policy/content"
 	"github.com/noidme-git/NamusKit/relay/render"
+	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
 // opening is a folder one of an instance's services opens on its host, and whether it writes there.
@@ -20,20 +23,23 @@ type opening struct {
 // from strfry, not from the render, so the render's own table is held to them:
 //
 //   - strfry writes the relay's database, as the relay's service and as its prune's;
-//   - relay-policy, the plugin strfry runs, keeps its state, and reads the ban list;
+//   - relay-policy, the plugin strfry runs, keeps its state, reads the ban list, and puts the drafts of the tickets its
+//     rules open in the spool;
 //   - search-relay keeps its index, and reads the ban list;
-//   - blob-server keeps its blobs, and reads the ban list;
-//   - mod-worker keeps its cases and their evidence, appends to the ban list, with a lock beside it, and has strfry
-//     delete from the relay's database, by the command its configuration names as the store's;
+//   - blob-server keeps its blobs, reads the ban list, and puts the drafts of the tickets its screen opens in the
+//     spool;
+//   - mod-worker keeps its cases and their evidence, appends to the ban list, with a lock beside it, removes each draft
+//     from the spool as it takes it, and has strfry delete from the relay's database, by the command its configuration
+//     names as the store's;
 //   - the gate and the push relay keep their own state, and open nothing another service keeps.
 func openings(data map[string]string) map[string][]opening {
-	database, bans := data["relay"]+"/db", data["relay"]+"/bans"
+	database, bans, drafts := data["relay"]+"/db", data["relay"]+"/bans", data["relay"]+"/drafts"
 	return map[string][]opening{
-		"relay":      {{database, true}, {data["policy"], true}, {bans, false}},
+		"relay":      {{database, true}, {data["policy"], true}, {bans, false}, {drafts, true}},
 		"prune":      {{database, true}},
 		"search":     {{data["search"], true}, {bans, false}},
-		"blob":       {{data["blob"], true}, {bans, false}},
-		"moderation": {{data["moderation"], true}, {bans, true}, {database, true}},
+		"blob":       {{data["blob"], true}, {bans, false}, {drafts, true}},
+		"moderation": {{data["moderation"], true}, {bans, true}, {drafts, true}, {database, true}},
 		"gate":       {{data["gate"], true}},
 		"push":       {{data["push"], true}},
 	}
@@ -48,7 +54,8 @@ type fullInstance struct {
 }
 
 // fullInstances are the kit's sample, which runs every module, and another whose data folders share no beginning, so
-// a path the render made up, rather than read from the instance, shows.
+// a path the render made up, rather than read from the instance, shows, and whose write policy is the public-listings
+// template, which flags what a moderator is to look at.
 func fullInstances(t *testing.T) []fullInstance {
 	t.Helper()
 	sample := map[string]string{}
@@ -57,20 +64,32 @@ func fullInstances(t *testing.T) []fullInstance {
 	}
 	everything := miniFolder(`{"module":"relay","data":"/srv/events","port":7777,`+
 		`"retention":{"events":[{"kinds":[1059],"after":"7d"}]}},`+
-		`{"module":"policy","data":"/srv/rules","profile":"policy.json"},`+
+		`{"module":"policy","data":"/srv/rules","profile":"policy.json","catalogue":"lists/catalogue.json"},`+
 		`{"module":"gate","data":"/srv/door","port":7778,"profile":"gate.json"},`+
 		`{"module":"search","data":"/srv/index","port":7779,"profile":"search.json","clientAddressHeader":"x-client"},`+
 		`{"module":"blob","data":"/srv/photos","port":7780,"apps":[{"name":"chat","profile":"blob.json"}]},`+
 		`{"module":"push","data":"/srv/rings","port":7781,"apps":[{"name":"chat","profile":"push.json"}]},`+
 		`{"module":"moderation","data":"/srv/cases","profile":"moderation.json",`+
-		`"retention":{"cases":"30d","evidence":"180d"}}`,
-		map[string]string{"policy.json": policyOf(acceptOneAndSeven),
-			"gate.json": string(readFile(t, "testdata/sample/gate.json"))})
+		`"retention":{"cases":"30d","evidence":"180d"}}`, publicListings(t))
+	everything["gate.json"] = &fstest.MapFile{Data: readFile(t, "testdata/sample/gate.json")}
 	return []fullInstance{
 		{"sample", sampleFolder(t), sample},
 		{"mini", everything, map[string]string{"relay": "/srv/events", "policy": "/srv/rules", "gate": "/srv/door",
 			"search": "/srv/index", "blob": "/srv/photos", "push": "/srv/rings", "moderation": "/srv/cases"}},
 	}
+}
+
+// publicListings are the public-listings template, as policy.json, with the list files it names beside it, and a
+// catalogue its rules check listings against, as lists/catalogue.json.
+func publicListings(t *testing.T) map[string]string {
+	t.Helper()
+	files := map[string]string{"policy.json": string(readFile(t, "../templates/policy/public-listings.json")),
+		"lists/catalogue.json": `{"v":1,"version":1,"namespace":"shop","attributes":[],"categories":[{"id":"tools"},` +
+			`{"id":"saws","parent":"tools","price":"required"},{"id":"found","price":"none"}]}`}
+	for _, name := range []string{"lists/moderators", "lists/operators", "lists/screen.json"} {
+		files[name] = string(readFile(t, "../templates/policy/"+name))
+	}
+	return files
 }
 
 // sandbox is what a unit gives its service: the user it runs as, and the folders it may write.
@@ -181,5 +200,41 @@ func TestTheServicesThatShareRunAsOneUser(t *testing.T) {
 				t.Errorf("sysusers.d makes %q, want %q", got, test.want)
 			}
 		})
+	}
+}
+
+// moderationOn is a moderation module whose profile is moderation.json.
+const moderationOn = `,{"module":"moderation","data":"/var/lib/mini/moderation","profile":"moderation.json",` +
+	`"retention":{"cases":"30d","evidence":"180d"}}`
+
+// TestAFlagNeedsTheModerationWorker: a write policy's flags put drafts of tickets in the spool the moderation worker
+// takes them from, so the public-listings template, whose content rule flags links, renders for an instance that runs
+// the worker, whose spool the plugin is given and tmpfiles.d makes; with no worker to take the drafts, it's refused at
+// the flag, and an instance that flags nothing has no spool.
+func TestAFlagNeedsTheModerationWorker(t *testing.T) {
+	const spool = "/var/lib/mini/relay/drafts"
+	names := func(files map[string]render.File) (plugin, tmpfiles bool) {
+		return strings.Contains(string(files["host/opt/relay/mini/policy-plugin"].Data), " --drafts '"+spool+"'"),
+			ownersOf(t, files, "mini")[spool] == "mini-services"
+	}
+
+	folder := miniFolder(relayWithCataloguedPolicy+moderationOn, publicListings(t))
+	if plugin, tmpfiles := names(rendered(t, parsed(t, folder, "mini.json"), folder)); !plugin || !tmpfiles {
+		t.Errorf("with the worker, the plugin is given the spool: %t, and tmpfiles.d makes it: %t; want both", plugin,
+			tmpfiles)
+	}
+
+	folder = miniFolder(relayWithCataloguedPolicy, publicListings(t))
+	files, err := render.Render(parsed(t, folder, "mini.json"), folder)
+	refusals, _ := errors.AsType[strict.Errors](err)
+	if want := (strict.Error{Path: "$.rules[12].options.on[1].action", Problem: content.NoDrafts}); !slices.Contains(
+		refusals, want) {
+		t.Errorf("with no worker, Render gave %d files and %v; want the refusal %v", len(files), err, want)
+	}
+
+	folder = miniFolder(relayWithPolicy, map[string]string{"policy.json": policyOf(acceptOneAndSeven)})
+	if plugin, tmpfiles := names(rendered(t, parsed(t, folder, "mini.json"), folder)); plugin || tmpfiles {
+		t.Errorf("with no worker and no flag, the plugin is given a spool: %t, and tmpfiles.d makes it: %t; want neither",
+			plugin, tmpfiles)
 	}
 }

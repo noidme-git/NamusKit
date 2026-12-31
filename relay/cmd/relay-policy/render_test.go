@@ -13,17 +13,20 @@ import (
 
 // TestTheRenderedPluginRunsThePolicyOnTheFilesTheRenderRead: the plugin script the render writes for an instance's
 // write policy runs relay-policy with flags its own parser takes: the profile and the catalogue in force the render
-// read, in the instance's folder on the host; the policy's data folder; and the relay's ban list, which tmpfiles.d
-// makes, as it makes the data folder, for the services' user, whom strfry runs the plugin as. With those files in
-// place, the plugin builds the profile the render took.
+// read, in the instance's folder on the host; the policy's data folder; the relay's ban list; and, as the instance runs
+// the moderation worker, the spool the worker takes ticket drafts from. tmpfiles.d makes the last three for the
+// services' user, whom strfry runs the plugin as. With those files in place, the plugin builds the profile the render
+// took, whose content rule flags.
 func TestTheRenderedPluginRunsThePolicyOnTheFilesTheRenderRead(t *testing.T) {
 	folder := fstest.MapFS{
 		"shop.json": {Data: []byte(`{"v":1,"name":"shop","host":{"provider":"p","region":"r","size":"s"},` +
 			`"hostnames":["relay.example.org"],"modules":[{"module":"relay","data":"/var/lib/shop/relay","port":7777},` +
 			`{"module":"policy","data":"/var/lib/shop/policy","profile":"profiles/listings.json",` +
-			`"catalogue":"profiles/catalogue.json"}]}`)},
-		"profiles/listings.json":  {Data: []byte(profileJSON("", kindsRule, inCatalogue))},
-		"profiles/catalogue.json": {Data: []byte(catalogueJSON(3))},
+			`"catalogue":"profiles/catalogue.json"},{"module":"moderation","data":"/var/lib/shop/moderation",` +
+			`"profile":"profiles/moderation.json","retention":{"cases":"30d","evidence":"180d"}}]}`)},
+		"profiles/listings.json":     {Data: []byte(profileJSON("", kindsRule, inCatalogue, contentRule))},
+		"profiles/lists/screen.json": {Data: []byte(watchScreen)},
+		"profiles/catalogue.json":    {Data: []byte(catalogueJSON(3))},
 	}
 	in, err := instance.Parse(folder["shop.json"].Data)
 	if err != nil {
@@ -46,13 +49,15 @@ func TestTheRenderedPluginRunsThePolicyOnTheFilesTheRenderRead(t *testing.T) {
 		t.Fatalf("relay-policy's flags refuse the plugin's %q: %v", words[2:], err)
 	}
 	want := options{profile: "/etc/relay/shop/profiles/listings.json", state: "/var/lib/shop/policy",
-		bans: "/var/lib/shop/relay/bans/bans.jsonl", catalogue: "/etc/relay/shop/profiles/catalogue.json"}
+		bans: "/var/lib/shop/relay/bans/bans.jsonl", catalogue: "/etc/relay/shop/profiles/catalogue.json",
+		drafts: "/var/lib/shop/relay/drafts"}
 	if o != want {
 		t.Fatalf("the plugin runs relay-policy with %+v, want %+v", o, want)
 	}
 	made := files["host/etc/tmpfiles.d/shop.conf"]
 	for _, line := range []string{"d /var/lib/shop/policy 0700 shop-services shop-services -",
-		"f /var/lib/shop/relay/bans/bans.jsonl 0600 shop-services shop-services -"} {
+		"f /var/lib/shop/relay/bans/bans.jsonl 0600 shop-services shop-services -",
+		"d /var/lib/shop/relay/drafts 0700 shop-services shop-services -"} {
 		if !strings.Contains(made, line+"\n") {
 			t.Errorf("tmpfiles.d:\n%s\nwant the line %q", made, line)
 		}
@@ -64,10 +69,13 @@ func TestTheRenderedPluginRunsThePolicyOnTheFilesTheRenderRead(t *testing.T) {
 		writeFile(t, onRoot("/etc/relay/shop/"+name), file.Data)
 	}
 	writeFile(t, onRoot(o.bans), nil)
-	if err := os.MkdirAll(onRoot(o.state), 0o700); err != nil {
-		t.Fatal(err)
+	for _, made := range []string{o.state, o.drafts} {
+		if err := os.MkdirAll(onRoot(made), 0o700); err != nil {
+			t.Fatal(err)
+		}
 	}
 	o.profile, o.state, o.bans, o.catalogue = onRoot(o.profile), onRoot(o.state), onRoot(o.bans), onRoot(o.catalogue)
+	o.drafts = onRoot(o.drafts)
 	o.testClock = clockAt(10, 0, 0)
 	p, err := start(o, func(string) {}, func(chan<- os.Signal) {})
 	if err != nil {

@@ -154,8 +154,8 @@ func configString(s string) string {
 
 // policyPlugin renders the program strfry runs as its write-policy plugin, which runs the instance's write policy,
 // relay-policy, as strfry runs a plugin by its path alone, and in the relay's service: with policy's profile, its
-// state folder, the relay's ban list and, when policy names one, the catalogue in force. It names no spool of ticket
-// drafts, so a profile whose content rule flags doesn't build (readPolicyProfile).
+// state folder, the relay's ban list, when policy names one, the catalogue in force, and, when the instance runs a
+// moderation worker, the spool it takes ticket drafts from.
 func policyPlugin(where layout, policy instance.Module) File {
 	script := "#!/bin/sh\n" +
 		"# The relay's write-policy plugin, rendered from the instance.\n" +
@@ -166,6 +166,9 @@ func policyPlugin(where layout, policy instance.Module) File {
 		" --bans " + shellWord(where.bans())
 	if policy.Catalogue != "" {
 		script += " --catalogue " + shellWord(where.inInstanceFolder(policy.Catalogue))
+	}
+	if spool := where.drafts(); spool != "" {
+		script += " --drafts " + shellWord(spool)
 	}
 	return File{Path: onHost(where.policyPlugin()), Mode: executable, Data: []byte(script + "\n")}
 }

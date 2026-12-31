@@ -6,13 +6,13 @@
 //
 // It renders, for an instance that runs a relay, the relay's configuration, strfry.conf, and, when the instance runs
 // a write policy, the plugin strfry runs it through: a script that runs relay-policy, as strfry runs a plugin by its
-// path alone, with the policy's profile, its state folder, the relay's ban list and, when the policy module names
-// one, the catalogue in force (instance.Module.Catalogue). The render builds the policy's profile as relay-policy
-// does, with the same rules (package rules) and that catalogue, and refuses one relay-policy couldn't build, each
-// fault at its path in the profile: a rule relay-policy has none of, a catalogue or price rule, or a quota's cap
-// that binds listings in a category, with no catalogue in force, and a content rule that flags, as the script names
-// no spool for ticket drafts. So strfry never runs a plugin that can't start, which would have it refuse every event
-// a client sends.
+// path alone, with the policy's profile, its state folder, the relay's ban list, when the policy module names one, the
+// catalogue in force (instance.Module.Catalogue), and, when the instance runs the moderation worker, the spool the
+// worker takes ticket drafts from. The render builds the policy's profile as relay-policy does, with the same rules
+// (package rules) and that catalogue, and refuses one relay-policy couldn't build, each fault at its path in the
+// profile: a rule relay-policy has none of, a catalogue or price rule, or a quota's cap that binds listings in a
+// category, with no catalogue in force, and a content rule that flags, with no moderation worker to take the drafts of
+// its tickets. So strfry never runs a plugin that can't start, which would have it refuse every event a client sends.
 //
 // Each module listens on its port on the host's IPv6 loopback alone (instance.Loopback), where the tunnel's routes
 // reach it. strfry.conf binds the relay there, and the search relay listens there and reads its relay there. Each
@@ -99,10 +99,10 @@
 //
 // The modules that share the relay's files run as one user, the services' user, <name>-services: the relay, with its
 // write policy, its prune, the search relay, the blob server and the moderation worker. The packages they share those
-// files through are written for one user: only its owner may read the ban list (package banfile), and a control socket
-// (package control) answers its owner's programs alone. A module that shares nothing, as the gate and the push relay
-// today, runs as a user of its own, <name>-<module>. A module's user is the same whichever others the instance runs, so
-// turning one on changes no other's.
+// files through are written for one user: only its owner may read the ban list (package banfile) or a ticket's draft
+// (package spool), and a control socket (package control) answers its owner's programs alone. A module that shares
+// nothing, as the gate and the push relay today, runs as a user of its own, <name>-<module>. A module's user is the
+// same whichever others the instance runs, so turning one on changes no other's.
 //
 // Each folder is its user's alone, and each service may write in no other than those its own command writes in:
 //
@@ -112,7 +112,9 @@
 //     prune, and so does the moderation worker, whose configuration names strfry as its store, to delete from it;
 //   - the relay's ban list, bans.jsonl, in the bans folder beside the database, which holds nothing else: the
 //     moderation worker appends to it, under a lock it makes beside it, and the write policy, the search relay and the
-//     blob server read it.
+//     blob server read it;
+//   - the spool of ticket drafts, in the drafts folder beside them, when the instance runs the moderation worker: the
+//     write policy and the blob server put drafts in, and the worker removes each as it takes it.
 //
 // A sysusers.d file makes the users and a tmpfiles.d file the folders, with the ban list, empty until the moderation
 // worker bans anything. The deploy step applies them (systemd-sysusers, then systemd-tmpfiles --create) before it

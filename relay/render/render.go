@@ -45,6 +45,10 @@ const ErrPolicyWithoutRelay Error = "render: the instance runs a write policy an
 // serves what its relay holds, and reads the relay's ban list.
 const ErrSearchWithoutRelay Error = "render: the instance runs a search relay and no relay for it to follow"
 
+// ErrModerationWithoutRelay is an instance that runs a moderation worker and no relay for it to moderate: the worker
+// follows the relay on its own host, deletes from its database, and appends to its ban list.
+const ErrModerationWithoutRelay Error = "render: the instance runs a moderation worker and no relay for it to moderate"
+
 // ErrDataFolderNotPlain is a module's data folder that isn't plain names joined by slashes under the root, each as
 // config.IsName takes one. The render writes a data folder in systemd's units and tmpfiles.d's lines, which read a
 // space as a path's end and "%" as a specifier of their own, so a folder holding either would name another folder.
@@ -55,11 +59,11 @@ const ErrDataFolderNotPlain Error = "render: a data folder that isn't plain name
 // folder, the folder of in's file, by their paths in in. It gives them sorted by path, and gives the same files,
 // byte for byte, each time it renders an instance from the same profiles, whatever order the instance lists its sets
 // in. Each module keeps its state in the data folder the instance names for it. It refuses an instance that runs a
-// write policy or a search relay and no relay (ErrPolicyWithoutRelay, ErrSearchWithoutRelay); one whose name can't
-// name its services' users (ErrNameNotAUser); a data folder that systemd's files would read as another
-// (ErrDataFolderNotPlain); and a profile or a catalogue it can't read: one folder doesn't hold, or one its package
-// refuses, a write policy's profile its plugin can't build among them (profile.Build's refusals), with that
-// package's error, naming the file's path in the instance.
+// write policy, a search relay or a moderation worker and no relay (ErrPolicyWithoutRelay, ErrSearchWithoutRelay,
+// ErrModerationWithoutRelay); one whose name can't name its services' users (ErrNameNotAUser); a data folder that
+// systemd's files would read as another (ErrDataFolderNotPlain); and a profile or a catalogue it can't read: one
+// folder doesn't hold, or one its package refuses, a write policy's profile its plugin can't build among them
+// (profile.Build's refusals), with that package's error, naming the file's path in the instance.
 func Render(in instance.Instance, folder fs.FS) ([]File, error) {
 	if err := checkDataFolders(in); err != nil {
 		return nil, err
@@ -71,6 +75,8 @@ func Render(in instance.Instance, folder fs.FS) ([]File, error) {
 		return nil, ErrPolicyWithoutRelay
 	case running.has(instance.Search) && !running.has(instance.Relay):
 		return nil, ErrSearchWithoutRelay
+	case running.has(instance.Moderation) && !running.has(instance.Relay):
+		return nil, ErrModerationWithoutRelay
 	}
 	if err := checkUserNames(in.Name); err != nil {
 		return nil, err

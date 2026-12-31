@@ -15,11 +15,17 @@ const (
 	reads   use = iota + 1 // reads what the folder holds
 	keeps                  // keeps its state there, or changes what another keeps
 	appends                // adds to the ban list, under the lock it makes beside it (package banfile)
+	puts                   // puts the drafts of tickets in the spool (package spool)
+	takes                  // reads the spool's drafts, and removes each it has taken
 )
 
 // writes reports whether a module that uses a folder so writes there.
 func (u use) writes() bool {
-	return u == keeps || u == appends
+	switch u {
+	case keeps, appends, puts, takes:
+		return true
+	}
+	return false
 }
 
 // uses is what each module that opens a folder does there.
@@ -41,6 +47,7 @@ func (l layout) shared() []folder {
 		{path: l.database(), uses: uses{instance.Relay: keeps, instance.Moderation: keeps}},
 		{path: l.banFolder(), uses: uses{instance.Policy: reads, instance.Search: reads, instance.Blob: reads,
 			instance.Moderation: appends}},
+		{path: l.drafts(), uses: uses{instance.Policy: puts, instance.Blob: puts, instance.Moderation: takes}},
 	}
 }
 

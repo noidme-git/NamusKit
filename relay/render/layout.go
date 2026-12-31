@@ -138,6 +138,15 @@ func (l layout) bans() string {
 	return l.banFolder() + "/bans.jsonl"
 }
 
+// drafts is the spool of ticket drafts (package spool), or "" when the instance runs no moderation worker, as nothing
+// would take a draft out of it.
+func (l layout) drafts() string {
+	if !l.running.has(instance.Moderation) {
+		return ""
+	}
+	return l.inRelaysData("drafts")
+}
+
 // onHost is where a file at path on the host goes under the folder a render is written to.
 func onHost(path string) string {
 	return "host" + path
