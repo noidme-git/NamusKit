@@ -83,13 +83,18 @@ type PriceWords struct {
 	Missing string `json:"missing"`
 	// Unwanted refuses a price in a category that takes none: "this category takes no price".
 	Unwanted string `json:"unwanted"`
+	// Range refuses a price's upper amount that isn't one amount from the price's up: "a price's upper amount isn't
+	// an amount from the price up".
+	Range string `json:"range"`
 }
 
 // Price is the rule that takes a listing's price (NIP-99's price tag) only where the listing's category takes one,
 // and only as the relay takes it: an amount, a plain decimal with at most the rule's digits before its point and its
-// decimals after it; one of the rule's currencies; and, for a price that recurs, one of its frequencies. The
-// catalogue says whether each category requires a price, takes one as an option, or takes none, and the band of
-// prices it expects in each currency, its ends included. It refuses, as invalid, at price:
+// decimals after it; one of the rule's currencies; and, for a price that recurs, one of its frequencies. A price may
+// be a range, as the kits write one: its upper amount, beside it, in a price_max tag, is an amount the rule takes
+// too, from the price's amount up. The catalogue says whether each category requires a price, takes one as an
+// option, or takes none, and the band of prices it expects in each currency, its ends included. It refuses, as
+// invalid, at price, in this order:
 //
 //   - with "<id>.form": a price that isn't an amount, a currency and perhaps a frequency, as package nip99 reads one,
 //     or a price given twice;
@@ -100,11 +105,15 @@ type PriceWords struct {
 //   - with "<id>.digits": an amount with more digits before its point than the rule takes;
 //   - with "<id>.decimals": an amount with more digits after its point, as written, than the rule takes.
 //
+// Then, beside a price, at price_max: with "<id>.range" an upper amount that isn't one amount, as package nip99
+// reads one, or is below the price's amount; and with "<id>.digits" and "<id>.decimals" an upper amount with more
+// digits than the rule takes. A price_max with no price says nothing, and the rule reads none.
+//
 // A price outside its category's band in its currency is never refused, since a band says what a category's prices
 // usually are, not what they may be. The rule holds the listing for review instead, with its ID as why
-// (policy.HoldFor), as in "restricted: held for review [hold.price]". A category with no band in the price's currency
-// holds nothing. A listing whose topics name no leaf of the catalogue has its price checked, but not against a
-// category: the Catalogue rule refuses its topics.
+// (policy.HoldFor), as in "restricted: held for review [hold.price]"; a range is outside when either end is. A category
+// with no band in the price's currency holds nothing. A listing whose topics name no leaf of the catalogue has its
+// price checked, but not against a category: the Catalogue rule refuses its topics.
 type Price struct {
 	rule
 	catalogue   *catalogue.Catalogue
@@ -124,6 +133,7 @@ const (
 	defaultFrequencyWords = "a price's frequency isn't accepted"
 	defaultNoPriceWords   = "a price is required in this category"
 	defaultUnwantedWords  = "this category takes no price"
+	defaultRangeWords     = "a price's upper amount isn't an amount from the price up"
 )
 
 // NewPrice makes a Price. It refuses, as a strict.Errors: no kinds (NoKinds, at $.kinds); no catalogue (NoCatalogue,
@@ -178,6 +188,7 @@ func NewPrice(c PriceConfig) (*Price, error) {
 		Frequency: or(c.Words.Frequency, defaultFrequencyWords),
 		Missing:   or(c.Words.Missing, defaultNoPriceWords),
 		Unwanted:  or(c.Words.Unwanted, defaultUnwantedWords),
+		Range:     or(c.Words.Range, defaultRangeWords),
 	}
 	return &Price{rule: r, catalogue: c.Catalogue, currencies: slices.Clone(c.Currencies),
 		frequencies: slices.Clone(c.Frequencies), maxDigits: maxDigits, maxDecimals: maxDecimals, words: words}, nil
@@ -195,6 +206,7 @@ func (r *Price) Check(in policy.Input, _ policy.Facts) (policy.Verdict, bool) {
 		return r.refuse(r.words.Form, "form", "price")
 	}
 	price := l.Price
+	_, badUpTo := faults.Of("price_max")
 	category, _ := r.catalogue.Leaf(l.Topics) // when the topics name no leaf, the zero Category: no need, no band
 	switch {
 	case price.IsZero() && category.Price == catalogue.PriceRequired:
@@ -207,14 +219,36 @@ func (r *Price) Check(in policy.Input, _ policy.Facts) (policy.Verdict, bool) {
 		return r.refuse(r.words.Currency, "currency", "price")
 	case price.Frequency != "" && !slices.Contains(r.frequencies, price.Frequency):
 		return r.refuse(r.words.Frequency, "frequency", "price")
-	case r.maxDigits > 0 && price.Amount.WholeDigits() > r.maxDigits:
-		return r.refuse(r.words.Digits, "digits", "price")
-	case price.Amount.Decimals() > r.maxDecimals:
-		return r.refuse(r.words.Decimals, "decimals", "price")
+	}
+	if why, words := r.overCap(price.Amount); why != "" {
+		return r.refuse(words, why, "price")
+	}
+	if badUpTo || !price.UpTo.IsZero() && price.UpTo.Compare(price.Amount) < 0 {
+		return r.refuse(r.words.Range, "range", "price_max")
+	}
+	if why, words := r.overCap(price.UpTo); why != "" {
+		return r.refuse(words, why, "price_max")
 	}
 	band, hasBand := category.Band(price.Currency)
-	if hasBand && (price.Amount.Compare(band.Min) < 0 || price.Amount.Compare(band.Max) > 0) {
+	if hasBand && (outside(band, price.Amount) || !price.UpTo.IsZero() && outside(band, price.UpTo)) {
 		return policy.HoldFor(r.id), true
 	}
 	return policy.Verdict{}, false
+}
+
+// overCap is why amount breaks the rule's caps, and the words that say so: "digits" for more digits before its point
+// than the rule takes, "decimals" for more after it, and nothing for one within both, or the zero Amount.
+func (r *Price) overCap(amount nip99.Amount) (why, words string) {
+	switch {
+	case r.maxDigits > 0 && amount.WholeDigits() > r.maxDigits:
+		return "digits", r.words.Digits
+	case amount.Decimals() > r.maxDecimals:
+		return "decimals", r.words.Decimals
+	}
+	return "", ""
+}
+
+// outside reports whether amount is outside band, whose ends are in it.
+func outside(band catalogue.Band, amount nip99.Amount) bool {
+	return amount.Compare(band.Min) < 0 || amount.Compare(band.Max) > 0
 }

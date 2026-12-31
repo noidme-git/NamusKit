@@ -33,6 +33,7 @@ const (
 	frequencyWords = "a price's frequency isn't accepted"
 	noPriceWords   = "a price is required in this category"
 	unwantedWords  = "this category takes no price"
+	rangeWords     = "a price's upper amount isn't an amount from the price up"
 )
 
 // The topics of a listing in each of market's leaves.
@@ -77,6 +78,11 @@ func price(values ...string) []string {
 	return append([]string{"price"}, values...)
 }
 
+// upTo is a price_max tag, a price's upper amount, with values.
+func upTo(values ...string) []string {
+	return append([]string{"price_max"}, values...)
+}
+
 func TestPriceTakesAPriceTheCategoryTakes(t *testing.T) {
 	r := priceRule(t)
 	tests := []struct {
@@ -95,6 +101,12 @@ func TestPriceTakesAPriceTheCategoryTakes(t *testing.T) {
 		{"an optional price left out", listed(lessons)},
 		{"a category without a price, and none given", listed(foundItems)},
 		{"no category: the catalogue rule's to refuse", listed(nil, price("1", "XYZ"))},
+		{"a range within the band", listed(drums, price("120", "XYZ"), upTo("300"))},
+		{"a range of one amount, written two ways", listed(drums, price("120", "XYZ"), upTo("120.00"))},
+		{"a range to the band's highest", listed(drums, price("10", "XYZ"), upTo("5000.50"))},
+		{"a range by the month", listed(lessons, price("20", "XYZ", "month"), upTo("35"))},
+		{"an upper amount with no price, which says nothing", listed(lessons, upTo("35"))},
+		{"a malformed upper amount with no price, which says nothing", listed(lessons, upTo("3e2"))},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -138,6 +150,48 @@ func TestPriceRefusesAPriceTheCategoryOrTheRuleDoesntTake(t *testing.T) {
 	}
 }
 
+// A price's upper amount (price_max) is read beside its price, as the kits write a range: one amount, from the price's
+// up, within the rule's digits and decimals. Each refusal names price_max, the tag that broke it.
+func TestPriceRefusesAnUpperAmountTheRuleDoesntTake(t *testing.T) {
+	ten := 10
+	r, err := listing.NewPrice(listing.PriceConfig{Kinds: []nostr.Kind{listingKind}, Catalogue: marketCatalogue(t),
+		Currencies: []string{"XYZ"}, MaxDigits: &ten})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name string
+		in   policy.Input
+		want string // the rule, after "price."
+	}{
+		{"below the price", listed(drums, price("120", "XYZ"), upTo("100")), "range"},
+		{"below the price by a hundredth", listed(drums, price("120.50", "XYZ"), upTo("120.49")), "range"},
+		{"not an amount", listed(drums, price("120", "XYZ"), upTo("1e3")), "range"},
+		{"a sign", listed(drums, price("120", "XYZ"), upTo("+300")), "range"},
+		{"empty", listed(drums, price("120", "XYZ"), upTo("")), "range"},
+		{"given twice", listed(drums, price("120", "XYZ"), upTo("300"), upTo("400")), "range"},
+		{"eleven digits", listed(lessons, price("1", "XYZ"), upTo("10000000000")), "digits"},
+		{"three decimals", listed(lessons, price("1", "XYZ"), upTo("12.999")), "decimals"},
+	}
+	words := map[string]string{"range": rangeWords, "digits": digitsWords, "decimals": decimalsWords}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			v, has := check(r, test.in)
+			if want := refusal(words[test.want], "price."+test.want, "price_max"); !has || v != want {
+				t.Errorf("got %v (%v), want %v", v, has, want)
+			}
+		})
+	}
+}
+
+// The price itself is checked first: a range whose price breaks the rule is refused at price.
+func TestPriceRefusesAPriceBeforeItsUpperAmount(t *testing.T) {
+	v, has := check(priceRule(t), listed(drums, price("12.999", "XYZ"), upTo("1e3")))
+	if want := refusal(decimalsWords, "price.decimals", "price"); !has || v != want {
+		t.Errorf("got %v (%v), want %v", v, has, want)
+	}
+}
+
 func TestPriceHoldsAPriceOutsideItsBandAndNeverRefusesIt(t *testing.T) {
 	r := priceRule(t)
 	tests := []struct {
@@ -148,6 +202,8 @@ func TestPriceHoldsAPriceOutsideItsBandAndNeverRefusesIt(t *testing.T) {
 		{"nothing", listed(drums, price("0", "XYZ"))},
 		{"just above the band", listed(drums, price("5000.51", "XYZ"))},
 		{"far above the band", listed(drums, price("99999999", "XYZ"))},
+		{"a range up past the band", listed(drums, price("120", "XYZ"), upTo("5000.51"))},
+		{"a range from below the band", listed(drums, price("5", "XYZ"), upTo("300"))},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
