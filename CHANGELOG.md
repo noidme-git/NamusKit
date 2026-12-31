@@ -1088,14 +1088,19 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   time (501c6d3fa).
 - **NamusKitRealtime:** the test sample in Getting Started waits for the connection before each step and hands over to
   the new network, instead of waiting forever (fd41ad714).
-- **NamusKitRealtime:** a connection says it's connecting before its socket opens, and its retry, its retry after a
-  handover and the old socket's drain wait from when they're set, however late their task starts (01118b970,
-  89d32bfa1).
+- **NamusKitRealtime:** a connection says it's connecting before its socket opens, and that it waits to retry as soon as
+  the retry is set. Its retry, its retry after a handover and the old socket's drain wait from when they're set, however
+  late their task starts. When the network changes while a connection waits out a server's `Retry-After`, its next
+  attempt no longer comes later than the server asked (01118b970, 89d32bfa1, 247e711e7, b9cd965dd).
+- **NamusKitRealtime:** `ScriptedNetworkMonitor` and `ScriptedServer`, used in tests, let a reader stop watching while a
+  path or a route change is on its way to it, instead of hanging the test (00b5b5b0f).
 - **NamusKitNostr:** a subscription made, or an event sent, while a relay moves to a new connection on another network
   is no longer lost: the new connection takes over once its setup ends, with what was made meanwhile, and the old
   connection's challenges and refusals no longer undo its login, so what the old one refused goes again on the new one.
   A setup given up on while it waits for the relay's challenge no longer logs that no challenge came (83cbd3e69,
   d33c50231).
+- **NamusKitMesh:** a `Mesh` no longer gets stuck when a reader stops reading its messages, or its state, just as one
+  reaches it (0c55d37aa).
 - **NamusKitMessaging:** an event of a kind this version doesn't know, naming a group, is answered only when the group
   admits its sender, so a stranger can't use it to learn that the identity is in use (4ac98eaf4).
 - **NamusKitMessaging:** messages sent in a chat cleared up to a future date are kept and shown (4eb43399f).
@@ -1165,18 +1170,21 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   such as when a cart falls below the code's minimum: the kit's reason is announced once, or VoiceOver moves to the
   app's own message, and no haptic plays (c09f70597).
 - **NamusKitUI:** at the largest accessibility text sizes on an iPhone, components no longer cut off or overlap their
-  words. A sort menu's order goes under its symbol, a find bar's position goes above its buttons, a recording bar's top
+  words. A sort menu's order goes under its symbol, a find bar's position goes above its buttons where they don't fit
+  side by side (below the accessibility sizes both stay on the field's row, in every language), a recording bar's top
   line stacks, an action bar's buttons each take a row, a toast wraps its words and a link card's title shows whole. A
   searchable list's title and search, a sheet's header, a place picker's search and the top bar over a call or other
   media scroll instead of being cut off (b07ef9025, afe5d233c, 0c6de072b, 9dda17356, 974e1ebb9, 59bab00e4, a2a354287,
-  b9582782d, 14d5297a7, ebf83ab11, 766bf1cae, 2b8814bc5).
+  b9582782d, 14d5297a7, ebf83ab11, 766bf1cae, 2b8814bc5, 89604bc4f).
 - **NamusKitUI:** Hindi, Tamil and Telugu marks above and below the line keep their room as the text grows, in badges,
   notices, symbols, stacked lines, swatch tiles and review headers (dc6850863, 2e11b4f91, 13500e94d, 7189d4d2f,
   192488989, 7e30cd99e).
 - **NamusKitUI:** a rating control's stars stop growing at the second accessibility text size, so all five fit on a
   phone (f25c14144).
 - **NamusKitUI:** a sheet with no bar draws its content (14d5297a7).
-- **NamusKitUI:** a conversation shows the newest message when its whole timeline fits above the composer (4ef465bcf).
+- **NamusKitUI:** a conversation knows it's at its newest message when its whole timeline fits above the composer, and
+  under a banner or the top bars too: on iOS its jump button no longer shows there, and on the Mac, under a banner, it
+  no longer writes `keptToNewest` to the log on every layout (4ef465bcf, 6235713ad).
 - **NamusKitUI:** a call's notices keep their room, so its controls show whole at large text sizes (25f6d5672).
 - **NamusKitChatUI:** when two people's messages in one conversation share an identifier, both show, and each is edited
   and removed on its own; a reply quotes the first in history of the messages with the identifier it names (9348122de).
@@ -1193,6 +1201,10 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitApp:** `AppModel.stop()` waits for a module whose start ran past its time limit and ended while the app was
   stopping, so it returns only once that module has stopped too; before, that module was stopped after `stop()` had
   returned (27b05f15e).
+- **NamusKitCoreTesting:** `FaultInjectingFileStore` and `FaultInjectingSecretStore` count a call once it returns,
+  failed calls included, so a test that waits for a count, for example with `eventually`, then finds what those calls
+  wrote in the store underneath. Before, a call was counted as it began, so a test that read the store right after
+  waiting for a count could still find it as it was before the call (d894ef553).
 - **Hindi, Tamil and Telugu:** 281 translations in NamusKitUI, NamusKitApp, NamusKitCallsUI, NamusKitChatsUI,
   NamusKitContactsUI, NamusKitListingsUI, NamusKitPlacesUI, NamusKitRenderer and NamusKitSettingsUI are corrected for
   meaning, natural wording and spelling, such as Hindi's एँ ending, Tamil case endings joined to the name or number
