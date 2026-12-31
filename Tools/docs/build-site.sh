@@ -116,5 +116,5 @@ python3 -I -B "$root/Tools/docs/pages.py" --root "$root" --site "$output" --repo
 python3 -I -B "$root/Tools/publish-guard/guard.py" site --site "$output" --checkout "$root" --package NamusKit
 
 pages=$(find "$output" -name index.html | wc -l | tr -d ' ')
-images=$(find "$output/gallery" -name '*.png' 2> /dev/null | wc -l | tr -d ' ')
+images=$(find "$output/gallery" -name '*.avif' 2> /dev/null | wc -l | tr -d ' ')
 echo "==> Done: $output ($(du -sh "$output" | cut -f1), $pages pages, $images gallery images)"
