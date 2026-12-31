@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"fa5dda70db2f8c95ef2c8956ee32386d4ae9f9de4d1698b63fb6b52e34c19e62\",\"pubkey\":\"6734c20f40e1fe15d6c0d0022ac8069a901114cf6ccfa3514112d9726445c307\",\"created_at\":1800000000,\"kind\":24901,\"tags\":[],\"content\":\"{\\\"v\\\":1,\\\"op\\\":\\\"approve\\\",\\\"ticket\\\":\\\"R-HXPY-SYS5-60XV\\\"}\",\"sig\":\"8dba0079aca59ac0b818aa1bc1cf63619ae66668e2777c9ff538840e2b90cedbad14b399ede23638323d42987fa1cf1401e879b1b97e33fbc9d683e5e119b1d5\"}\n")

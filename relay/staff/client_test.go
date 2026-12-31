@@ -16,6 +16,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/seal/sealtest"
 	"github.com/noidme-git/NamusKit/relay/staff"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // connected is a client whose session desk serves, for member, over a pipe each way, as the worker's staff channel
@@ -244,6 +245,7 @@ func TestASessionThatBreaksStopsTheClient(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzAnswer", []byte(test.answers))
 			var sent strings.Builder
 			client := staff.NewClient(strings.NewReader(test.answers), &sent, sealtest.NewHolder(memberSeed), now)
 			if _, err := client.Show(t.Context(), number); !errors.Is(err, test.want) {
@@ -266,9 +268,8 @@ func TestASessionThatBreaksStopsTheClient(t *testing.T) {
 // there are more cases while it could hold them.
 func TestAnAnswerToAnotherRequestStopsTheClient(t *testing.T) {
 	queue := func(length int, more bool) string {
-		one := `{"ticket":"` + number.String() + `","kind":"report","state":"held","opened":1800000000}`
 		return fmt.Sprintf(`{"v":1,"ok":true,"queue":[%s],"more":%t}`,
-			strings.TrimSuffix(strings.Repeat(one+",", length), ","), more)
+			strings.TrimSuffix(strings.Repeat(queuedCase+",", length), ","), more)
 	}
 	show := func(c *staff.Client) error { _, err := c.Show(t.Context(), number); return err }
 	evidence := func(c *staff.Client) error { _, err := c.Evidence(t.Context(), number, "ref-1"); return err }
@@ -289,6 +290,8 @@ func TestAnAnswerToAnotherRequestStopsTheClient(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzAnswer", []byte(strings.Replace(filled(test.answer),
+				strings.Repeat(queuedCase+",", staff.MostQueued-1), casesMarker, 1)+"\n"+`{"v":1,"ok":true}`+"\n"))
 			client := staff.NewClient(strings.NewReader(filled(test.answer)+"\n"+`{"v":1,"ok":true}`+"\n"), io.Discard,
 				sealtest.NewHolder(memberSeed), now)
 			want := error(nil)

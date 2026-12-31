@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"ok\":true,\"evidence\":{\"ref\":\"ref-2\",\"material\":\"eA==\"}}\n{\"v\":1,\"ok\":true}\n")

@@ -16,6 +16,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/plans"
 	"github.com/noidme-git/NamusKit/relay/staff"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // member is who the tests' sessions are for, as the operator's stores name a member of staff.
@@ -118,11 +119,12 @@ func (d *fakeDesk) Evidence(_ context.Context, by string, n cases.TicketNumber, 
 }
 
 // serve runs a session of requests against desk, for member, each signed by them, and returns what it answered, line
-// by line.
+// by line. The seeds of FuzzRequest hold each request.
 func serve(t *testing.T, desk staff.Desk, requests ...string) []string {
 	t.Helper()
 	lines := make([]string, len(requests))
 	for index, request := range requests {
+		testkit.CheckSeeds(t, "FuzzRequest", []byte(request))
 		lines[index] = signed(t, request)
 	}
 	return serveLines(t, desk, lines...)
@@ -346,6 +348,8 @@ func TestALineTooLongIsRefusedWhole(t *testing.T) {
 	desk := &fakeDesk{}
 	longLine := `{"v":1,"op":"queue","class":"` + strings.Repeat("x", staff.MostLine) + `"}`
 	longRequest := signed(t, `{"v":1,"op":"queue","class":"`+strings.Repeat("x", staff.MostRequest)+`"}`)
+	testkit.CheckSeeds(t, "FuzzServe",
+		[]byte(strings.Replace(longLine, strings.Repeat("x", staff.MostLine), lineMarker, 1)+"\n"))
 	answers := serveLines(t, desk, longLine, longRequest, signed(t, `{"v":1,"op":"queue"}`))
 	want := []string{`{"v":1,"ok":false,"error":"` + string(staff.TooLong) + `"}`,
 		`{"v":1,"ok":false,"error":"$.content: ` + string(staff.TooLong) + `"}`, `{"v":1,"ok":true}`}
@@ -433,6 +437,7 @@ func TestARequestIsTheMembersOwnSigned(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzServe", []byte(test.line+"\n"))
 			desk := &fakeDesk{}
 			answers := serveLines(t, desk, test.line, signed(t, `{"v":1,"op":"queue"}`))
 			if len(answers) != 2 {
@@ -458,6 +463,7 @@ func TestARequestIsTheMembersOwnSigned(t *testing.T) {
 	desk := &fakeDesk{}
 	edge := []string{signedBy(t, memberSeed, now().Add(-staff.Window), approve),
 		signedBy(t, memberSeed, now().Add(staff.Window), approve)}
+	testkit.CheckSeeds(t, "FuzzServe", []byte(strings.Join(edge, "\n")))
 	if answers := serveLines(t, desk, edge...); len(answers) != 2 || answers[0] != `{"v":1,"ok":true}` ||
 		answers[1] != `{"v":1,"ok":true}` {
 		t.Errorf("requests made Window before and after the worker's time were answered %q, want both done", answers)
@@ -532,8 +538,9 @@ func TestTheQueueIsCutAtMostQueued(t *testing.T) {
 func TestASessionEndsWithItsInput(t *testing.T) {
 	desk := &fakeDesk{}
 	var out strings.Builder
-	in := strings.NewReader("\n" + signed(t, `{"v":1,"op":"queue"}`) + "\n\n" + signed(t, `{"v":1,"op":"queue"}`))
-	if err := staff.Serve(t.Context(), in, &out, session(), now, desk); err != nil {
+	lines := "\n" + signed(t, `{"v":1,"op":"queue"}`) + "\n\n" + signed(t, `{"v":1,"op":"queue"}`)
+	testkit.CheckSeeds(t, "FuzzServe", []byte(lines))
+	if err := staff.Serve(t.Context(), strings.NewReader(lines), &out, session(), now, desk); err != nil {
 		t.Fatalf("Serve = %v, want nil at the end of its input", err)
 	}
 	if out.String() != `{"v":1,"ok":true}`+"\n"+`{"v":1,"ok":true}`+"\n" || len(desk.calls) != 2 {

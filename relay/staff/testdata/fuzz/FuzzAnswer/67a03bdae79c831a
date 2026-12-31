@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"ok\":true,\"case\":{\"ticket\":\"R-4F2R-NYCX-3TC3\",\"kind\":\"report\",\"trail\":[]}}\n{\"v\":1,\"ok\":true}\n")
