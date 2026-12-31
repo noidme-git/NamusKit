@@ -214,17 +214,18 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   services, with no interface, no words and no backend of its own:
   - values for listings, prices, photos, localities, placements (a paid one always marks the listing as an ad),
     moderators' decisions, allowances, packages, saved listings, saved searches, drafts and pending changes, with
-    identifiers checked where they come in and Core's `PersonID` for people;
+    identifiers checked where they come in and Core's `PersonID` for people (696d4f178);
   - a listing's life under a lifecycle the app can change, with expiry applied as time passes, the owner's moves at any
-    moment, and an appeal only while one is open;
+    moment, and an appeal only while one is open (4458531ef);
   - category trees checked whole before use, and schemas that check a listing's attributes, giving each problem typed
-    and in a fixed order;
+    and in a fixed order (8823426c9, 2327ab1ee);
   - offers under the marketplace's rules (an answer window, the most rounds, open offers per buyer, negotiable prices
     only), applied the same way wherever a step comes from, with a tolerance for phones' clocks, 5 minutes by default,
-    that both sides apply;
+    that both sides apply (7a53c8c15, 74646c642);
   - `AllowanceLedger`, which says which allowance a listing or a placement would use; `ListingQuery`'s normalising and
-    equivalence; and `Listing.Reference`, a listing a message carries as a typed part;
-  - `ListingService`, a seam neutral of any backend, with `InMemoryListingService` for tests and previews;
+    equivalence; and `Listing.Reference`, a listing a message carries as a typed part (a895bf7ef, abdcc6d8a, 081f8cab1);
+  - `ListingService`, a seam neutral of any backend, with `InMemoryListingService` for tests and previews (6f783e2e2,
+    41380b7ed);
   - `ListingCenter`, which keeps the catalogue and the person's listings, drafts, offers, saved listings, saved searches
     and allowances on the device across launches. It sends each change once through an outbox, in order and retried
     until it's done, and shows one the backend can't take yet as waiting; uploads each photo as it's added, so posting
@@ -234,7 +235,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
     marketplace keeps none, showing a saved listing that has gone as unavailable until it's unsaved; tells the app about
     new matches for saved searches with alerts when it refreshes in the background, as they come (with a 15-minute quiet
     period), daily or weekly, and never twice for one listing; and removes every draft, photo, cached list and change
-    waiting to be sent when the app's data is erased, keeping nothing from before the wipe that arrives afterwards;
+    waiting to be sent when the app's data is erased, keeping nothing from before the wipe that arrives afterwards
+    (eb650e5ff, e47cd9e04, e64486a6b, 0fd9a840c, 6d59f75ce, 5061e8d9f, d0ea17a59, 9e32b30ce, 318444f98);
   - `AreaListingService`, a marketplace's listings kept as posts filed in areas over any NamusKitPlaces
     `AreaPostService`, such as one on relays, with no server of its own: search by area, category and price, and by a
     region, read by the cells listings are filed in when it has such cells, and otherwise everywhere and checked on the
@@ -252,11 +254,11 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
     labels from the catalogue, or standard bands, in the marketplace's currency, and the cells a search reads
     (`cover(of:)`) (d33c8a8d2, 33add0272);
   - `Listing.Photo.thumbnailURL`, the address of a photo's smaller copy for grids and lists, kept when the listing is
-    posted and removed with the photo (3f33c0977); `ListingQuery.matches(_:in:currencyCode:locale:areaTolerance:)`, the
-    one matcher of a query's fields (89506d482); and `SavedSearchSchedule.interval(for:)`, the least time between two
-    alerts of a saved search (a6495e3f2);
+    posted and removed with the photo (3f33c0977);
+  - `ListingQuery.matches(_:in:currencyCode:locale:areaTolerance:)`, the one matcher of a query's fields (89506d482);
+  - `SavedSearchSchedule.interval(for:)`, the least time between two alerts of a saved search (a6495e3f2);
   - a Getting Started article on the protected store, refreshing, photos, packages bought in the app, saved-search
-    alerts and an HTTP adapter with its error table.
+    alerts, an HTTP adapter with its error table, and a marketplace on Nostr relays (1cfcbe685, 440d637c5, 28aa0204a).
 - **NamusKitListingsNostr,** a new kit: the Listings kit's service over Nostr relays, with photos on Blossom hosts,
   composed from the kits' generic parts, NamusKitListings' `AreaListingService` over NamusKitPlacesNostr's area posts,
   with NamusKitMediaNostr's photo host:
@@ -289,7 +291,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
     cells, category, price bands and how often it may alert, never its point, name, words, attributes or exact prices. A
     search of everywhere, or of a region whose code isn't a cell listings are filed in, isn't watched (a7a730851,
     a6495e3f2, fd43ac957, 1c8b85b25, 33add0272);
-  - the articles "Listings over Nostr" and "The relay's side" set the marketplace up and say what its relay does.
+  - the articles "Listings over Nostr" and "The relay's side" set the marketplace up and say what its relay does
+    (623d860e9, e470764ca).
 - **NamusKitModeration,** a new kit for reporting and moderation in any app, with no backend and no screens of its own:
   - what a person reports, a `ReportSubject` (a person, an item, a message, or a photo or video, by its `ContentID`),
     and the `Report`, which names a reason from the operator's catalogue, with the person's words, answers and
@@ -318,7 +321,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   - `VisibilityPolicy`, which shows, warns about or hides each subject an app may show, from the person's blocks, the
     operator's deny list and labels, and warnings (`ContentVisibility`), a blocked word or phrase hidden however it's
     typed, spaced or broken across lines (37ad234db);
-  - articles on filing a report, report records, data formats, the text screen's format and blocking.
+  - articles on filing a report, report records, data formats, the text screen's format and blocking (525f2fdf2,
+    b499a3965, c38b74bf1, 37120fea3).
 - **NamusKitModerationNostr,** a new kit: NamusKitModeration over Nostr relays, with the operator's keys, relays and
   namespace the app's configuration:
   - `CatalogueSource` reads the operator's report catalogue from the document its keys sign (NIP-78), in the person's
@@ -341,7 +345,7 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
     with the first save after the pause; items with no Nostr name stay on the device; and a list sealed in a form the
     kit can't open is never written over until the person agrees (`discardUnreadableItems()`) (b8a77e3b5, ca07e46cf,
     762c66757, 4832eb938);
-  - the articles "Getting started" and "Reports over Nostr".
+  - the articles "Getting started" and "Reports over Nostr" (1f60d81a9, 45050c0d1).
 - **NamusKitTrust,** a new kit for how far to trust a person, with no backend and no screens of its own. A
   `VerificationMark` says what an issuer checked about a person, never more; `TrustSignals` are what one of the app's
   sources knows of them; a `TrustPolicy` weighs them into a `TrustAssessment` (the person using the app, an operator,
@@ -395,12 +399,13 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   offered to VoiceOver (1886b05b1).
 - **NamusKitUI:** `ReportForm.Reason(id:title:requiresDetails:)`, so only the reasons that ask for details need them,
   and `reportSheet(isPresented:title:question:reasons:report:)` and `reportSheet(item:title:question:reasons:report:)`,
-  the kit's one way to show a report form in a sheet: on the kit's sheet surface, and not closed while a report sends.
+  the kit's one way to show a report form in a sheet: on the kit's sheet surface, and not closed while a report sends
+  (666159673, 0751b4638).
 - **NamusKitUI:** `OverflowMenu`, an ellipsis button that opens an app's menu of more actions, named "More Actions" by
-  default.
+  default (8a92dac47).
 - **NamusKitUI:** `StepFlowTemplate` takes `focus:` and `problems:`. Trying to go on from a step with fields in error
   shows what to fix and takes people to the first such field (VoiceOver to the summary), and `StepFlowProxy.finish(_:)`
-  runs the last action only when the step allows it.
+  runs the last action only when the step allows it (c4e862f29).
 - **NamusKitUI:** stories play on by themselves. Each item shows for its `Story.Item.duration` (5 seconds by default, or
   a video's length) while its bar fills, then the next one shows, and each person's items slide in from the side the
   viewer moves towards. A finger held down, a reply being typed, VoiceOver, Switch Control, Reduce Motion or the app not
@@ -430,7 +435,7 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   never writes the amount to the log (2cc2fa1bd).
 - **NamusKitUI:** the words added in this release are in Hindi, Tamil and Telugu as well as English: prices per period
   and renewal lines, the camera's Photo and Video modes, an address form's field names, and the offer card's and offer
-  sheet's words.
+  sheet's words (bfbd930b3, 1a627939c, b59f075fe, 435f316d4).
 - **NamusKitChatUI:** a message can carry a typed part the app defines, such as an offer: `MessageItem.part` exposes it,
   `ConversationModel.send(_:text:)` sends it with its fallback words, and a message with a part offers no Edit
   (4310611b9).
@@ -446,14 +451,14 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   withdrawing ends an offer (ca7d695e3, a0faab49c, 9cad89cdd, 08fcb1609, d24dcbeb3, 015339a7e).
 - **NamusKitChatUI:** `ConversationError.notOpen`, left by a send while the conversation isn't open (ca7d695e3).
 - **NamusKitChatUI:** its documentation's "Your own backend" section, a conversation service over an app's own server in
-  the app's own identifiers, and the article "A conversation about a thing".
+  the app's own identifiers, and the article "A conversation about a thing" (c09d669e8, 5c4fae257, c498e738b).
 - **NamusKitChatsUI:** an app chooses which of the kit's filters the inbox bar offers (`InboxPolicy.standardFilters`)
   and adds filters of its own, shown between the kit's filters and the person's folders (`InboxModel.customFilters`)
   (8454cde29, 08a42d6d7).
 - **NamusKitChatsUI:** mute a chat for 8 hours, 1 week or always, or a person across all their chats. A muted chat shows
   as muted, offers Unmute, and stops being muted by itself when a timed mute ends. Muted chats, whether muted on their
   own or through their person, leave the unread total and the badge but keep their own unread count; a reply to you in a
-  muted group still counts.
+  muted group still counts (c883f99b8).
 - **NamusKitChatMessaging,** a new kit that puts NamusKitMessaging behind the two chat screen kits, so neither imports a
   backend: `MessengerConversationService`, a conversation screen's service over the messenger and its store;
   `MessengerInbox`, an inbox over the same store, named from the contacts and the groups' members, renamed as members
@@ -465,15 +470,17 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitListingsUI,** a new kit that shows listings with NamusKitUI's parts and draws no views of its own: listings
   as cards, filter facets, facts, quotas, request bars and chat rows; the posting form's model, which saves drafts by
   itself, shows each photo's upload with Try Again on one that failed, puts a removed photo back when Undo is tapped and
-  lets the removal go when the person leaves the form while Undo still shows (3c10a3912), and shows a field's error only
-  after the person leaves the field or tries to post; `SavedListingsModel`, behind the cards' hearts, which fill at once
-  and go back with a short note when a save fails or the saved list is full; `ListingWords`, default words for listing
-  states, the owner's moves, field names and problems, report reasons, saved-search alert frequencies and price periods,
-  in English, Hindi, Tamil and Telugu, which an app replaces group by group; and a chat about a listing: one thread for
+  lets the removal go when the person leaves the form while Undo still shows, and shows a field's error only after the
+  person leaves the field or tries to post; `SavedListingsModel`, behind the cards' hearts, which fill at once and go
+  back with a short note when a save fails or the saved list is full; `ListingWords`, default words for listing states,
+  the owner's moves, field names and problems, report reasons, saved-search alert frequencies and price periods, in
+  English, Hindi, Tamil and Telugu, which an app replaces group by group; and a chat about a listing: one thread for
   each person and listing (`ListingSubjectForm`), the listing on top with Sold or its other state, Mark as Sold from the
   card's menu even offline (`ListingConversationActions`), and offers that follow the listing's rules for rounds, prices
   that take no offers and the answer window (`ListingOfferPolicy`). Recipes cover the posting form in steps, a field for
-  each kind of attribute, saved hearts and chats about listings.
+  each kind of attribute, saved hearts and chats about listings (2733090e6, 444144d65, cb26bae60, ee13567a1, 02341595c,
+  c080380eb, f629d8058, eb31d6f6e, 331b3910c, 3c10a3912, 980f302fc, 242c49636, ac202628c, 767340f2e, d644ab0db,
+  b855a322e, 1cfcbe685, d918d02a0).
 - **NamusKitModerationUI,** a new kit that wires NamusKitModeration's reports and decisions to NamusKitUI's views, with
   no look and no words of its own: `ReportFiling` gives the report sheet the operator's reasons for a kind of subject,
   the pinned ones first and already in the person's language (`ReportForm.Reason(_:)`), and files what the person chose
@@ -765,7 +772,7 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitAPI:** `WriteBudget`'s `burst` and `refillPerSecond` are read on the budget, with `await`, as a relay now
   changes its budget's pace to the write buckets the relay publishes (4e86be1a2).
 - **NamusKitNostr:** it depends on NamusKitAPI now, for `BlossomClient`, and on NamusKitIdentity and NamusKitSync, for
-  keys kept in a `KeyRing`, attested logins and the outbox transport.
+  keys kept in a `KeyRing`, attested logins and the outbox transport (716258286, fd1429a97, ee8aa5798).
 - **NamusKitNostr:** a pool keeps each relay's health, on by default. A relay that fails 3 times in a row rests for a
   minute, twice as long after each later failure up to an hour, and 6 hours after an answer no relay would give; one
   that refuses writes has them paused, for a minute after `rate-limited:` and 15 minutes after `blocked:`, `restricted:`
@@ -851,7 +858,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   fdc9ca643, 1914cb116, c5bdddca6).
 - **NamusKitPlaces:** `LocationShare.stop()` on a share that has already ended now returns once its end, if still on its
   way, has been handed to the sender, as it does for a share it ends itself (55daa93bb).
-- **NamusKitListings:** it depends on NamusKitMedia now, for the photos `AreaListingService` prepares and hosts.
+- **NamusKitListings:** it depends on NamusKitMedia now, for the photos `AreaListingService` prepares and hosts
+  (0553d9850).
 - **NamusKitListings:** `InMemoryListingService` searches through `ListingQuery.matches`, so each word typed matches at
   the start of a word in a listing's title or details: "bike" finds "e-bike", but "cycle" no longer finds "bicycle"; a
   Hindi word matches however its nasal is written, even while it's still being typed, and a Chinese, Japanese or Thai
@@ -927,12 +935,13 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitUI:** `ProviderCard` shows several checks, each with its words, and can explain each one from its badge or a
   VoiceOver action: it takes `verifications:` (f7c0f3040).
 - **NamusKitUI:** a report form's send runs to its end even if the form goes, and a send the app cancels is no longer
-  shown or logged as a failure.
+  shown or logged as a failure (0751b4638).
 - **NamusKitUI:** `SafetyMenu`'s button is called "More Actions" by VoiceOver and Voice Control, like every menu of more
-  actions in the kit.
+  actions in the kit (8a92dac47).
 - **NamusKitUI:** `StepFlowTemplate` has a new first generic parameter, `Field`, which is `Never` for a flow with no
-  fields.
-- **NamusKitUI:** an action bar's busy button keeps its title beside a spinner, like every busy button in the kit.
+  fields (c4e862f29).
+- **NamusKitUI:** an action bar's busy button keeps its title beside a spinner, like every busy button in the kit
+  (781bc0370).
 - **NamusKitUI:** when a person chooses a page's action through VoiceOver, `PagedFeedTemplate` logs `menuItemChosen`
   with the action's place, as every kit menu does (c97022045).
 - **NamusKitUI:** `Carousel` stops its own paging while its page in view holds a zoomed `ZoomableImage`, and only then;
@@ -948,7 +957,7 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   takes a `MessageRecord.Key`, and `MessageItem.inReplyTo` is a `MessageRecord.Key?` (29e77f578, 850161c4d).
 - **NamusKitChatUI:** it no longer depends on NamusKitMessaging, NamusKitIdentity or NamusKitSync. It builds with
   NamusKitCore, NamusKitUI and NamusKitMedia alone, and an app puts any backend behind `ConversationService`;
-  NamusKitChatMessaging puts NamusKitMessaging there.
+  NamusKitChatMessaging puts NamusKitMessaging there (850161c4d, 6820c76b1).
 - **NamusKitChatUI:** messages are placed, days started and runs grouped by each message's place in history, so a sender
   whose clock runs behind no longer jumps above earlier messages; each bubble still shows the sender's time (b013281fd).
 - **NamusKitChatsUI:** the inbox runs on an app's own backend. It reads conversations and messages by the app's own
@@ -957,7 +966,7 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitChatsUI:** a row is titled only by the name the app vouches for; a name a stranger gave themselves shows
   apart, and a person's checks and highlight come from the app (8454cde29).
 - **NamusKitChatMessaging:** message search rebuilds its index once after the update, so it finds messages again, and
-  two people who used the same message ID both show in results.
+  two people who used the same message ID both show in results (ddaf5199e, fbef051de).
 - **NamusKitChatMessaging:** `MessengerInbox` takes the app's `BlockList` (`blocks:`): someone blocked anywhere in the
   app leaves the inbox at once, and comes back when unblocked. The kit depends on NamusKitModeration now (f7721291b).
 - **NamusKitContactsUI:** muting someone from their profile mutes their notifications too: `ContactProfileModel` takes
@@ -988,7 +997,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **The repository:** the kits have versions from 0.1.0: install with `from: "0.1.0"`, or
   `.upToNextMinor(from: "0.1.0")` while the version is 0.x, instead of the `main` branch. From 0.1.0, public API is
   deprecated before it's removed, except in the three kits still marked as a draft (NamusKitLanguage,
-  NamusKitRenderer and NamusKitRendererTesting), and the latest minor version gets security fixes.
+  NamusKitRenderer and NamusKitRendererTesting), and the latest minor version gets security fixes (0395a11bb, e3077a05a,
+  010047576).
 - **The repository:** the Nostr conformance check, `Tools/nostr-conformance/run.sh`, also runs both ways against the
   relay module's Go packages: they open NamusKitNostr's NIP-44 payloads and gift wraps, and write their own events,
   payloads and gift wraps, which NamusKitNostr verifies, opens and unwraps. It needs Go 1.26 or later, fails when any
@@ -1054,7 +1064,7 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   periods (6a901febc).
 - **NamusKitUI:** `ProviderCard`'s initialiser for a single verification: use `verifications:` (f7c0f3040).
 - **NamusKitUI:** `ReportForm`'s and `SafetyMenu`'s `detailsRequired:`: mark the reasons that ask for details with
-  `ReportForm.Reason(id:title:requiresDetails:)`.
+  `ReportForm.Reason(id:title:requiresDetails:)` (666159673).
 - **NamusKitUI:** `CouponFieldTokens`' `buttonControlSize`, `appliedSymbol` and `rejectedSymbol`: a coupon field takes
   `CheckedField`'s size and symbols (4a52a3e80).
 - **NamusKitUI:** `StoryViewer`'s `progress:`, now that the viewer keeps the time, and `onZoomChange(_:)`, now that
@@ -1156,9 +1166,9 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitUI:** a `SharedContactCard` holds controls only while it offers actions, so a person's own card, or one with
   no actions, reads as one item with its time, Try Again and Reply (35add3d1b).
 - **NamusKitUI:** an action bar whose summary, such as a price, the app hides behind a condition gives its buttons the
-  bar's full width, as a bar with no summary does.
+  bar's full width, as a bar with no summary does (eef66d840).
 - **NamusKitUI:** a person's safety menu no longer shows a stray divider above Report and Block when the app hides its
-  own actions behind a condition.
+  own actions behind a condition (eef66d840).
 - **NamusKitUI:** in a list where people choose rows while editing, the rows they tap are selected and reach the app,
   and those the app already holds show as chosen; before, nothing was selected (83153dca3).
 - **NamusKitUI:** `BidPanel` takes a bid equal to the minimum when the two amounts differ only by rounding (39915b4be).
@@ -1194,7 +1204,7 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitChatsUI:** an unnamed group of more than four people is titled with its first four names and how many
   others, instead of as if it had four, and with one more, "and 1 other", in every language the kits ship (b7c820bc3).
 - **NamusKitChatsUI:** a contact without a photo has the same avatar colour in the chat list as in the conversation and
-  on other screens.
+  on other screens (1b0512f2b).
 - **NamusKitPlacesUI:** stopping a live location share while its extension sends its first update sends one end, the
   longer share's, not two (55daa93bb).
 - **NamusKitPlacesUI:** `NearbyChannelsModel.requestPermission()` returns once the channels are found, after one search.
@@ -1214,6 +1224,6 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   before them, Telugu's లో joined to the number before it, and Telugu's ళ్ల (d7fab4af9, 284363384, 3a7765c4f,
   6ee5caa49).
 - **The repository:** the documentation website builds again: its landing page lists only the kits that are library
-  products in `Package.swift`, so the component gallery and the UI tests' harness no longer stop the build.
+  products in `Package.swift`, so the component gallery and the UI tests' harness no longer stop the build (65a9f8909).
 
 [Unreleased]: https://github.com/noidme-git/NamusKit/commits/main
