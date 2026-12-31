@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"regexp"
+	"slices"
+	"strings"
 )
 
 // JSONRead is what encoding/json's tokens show of a document, read with nothing of strict's, as a fuzz test's oracle
@@ -68,4 +71,14 @@ func (r *JSONRead) value(decoder *json.Decoder, depth int) bool {
 		r.Texts = append(r.Texts, string(token))
 	}
 	return true
+}
+
+// HoldsKey reports whether one of the document's texts holds a key's shape, as config.RefuseInlineKeys's doc gives the
+// shapes, apart from its code: 64 hex digits in a row; "nsec1" and a bech32 checksum's worth of bech32 characters; the
+// start of a PEM block; or the word "bearer", spaces and a token of 16 or more characters, each in any case. No loader
+// that refuses inline keys takes such a document, wherever the key stands in it.
+func (r JSONRead) HoldsKey() bool {
+	shape := regexp.MustCompile(`[0-9a-f]{64}|nsec1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{6}|-----begin|` +
+		`(?:^|[^a-z])bearer[ \t]+[a-z0-9._~+/=-]{16}`)
+	return slices.ContainsFunc(r.Texts, func(text string) bool { return shape.MatchString(strings.ToLower(text)) })
 }

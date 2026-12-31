@@ -17,18 +17,6 @@ import (
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
-// keyShapes are the shapes RefuseInlineKeys's words give a key, as regular expressions over text in lower case: 64
-// hex digits in a row; "nsec1" and a bech32 checksum's worth of bech32 characters; the start of a PEM block; and the
-// word "bearer", spaces and a token of 16 or more characters.
-func keyShapes() []*regexp.Regexp {
-	return []*regexp.Regexp{
-		regexp.MustCompile(`[0-9a-f]{64}`),
-		regexp.MustCompile(`nsec1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{6}`),
-		regexp.MustCompile(`-----begin`),
-		regexp.MustCompile(`(^|[^a-z])bearer[ \t]+[a-z0-9._~+/=-]{16}`),
-	}
-}
-
 // rawRule is a rule's fields as encoding/json reads them into plain types: the text the document gave each.
 type rawRule struct {
 	Past     *string      `json:"past"`
@@ -45,11 +33,12 @@ type rawProfile struct {
 // FuzzValues reads any profile, with the keys testkit.PlantKeys plants in it, as a loader that refuses inline keys
 // reads one, and holds config to what it promises: a refusal within strict's bounds that repeats no key
 // (testkit.CheckRefusal); a refused profile stores nothing; a profile the plain reader takes is refused with
-// InlineKey alone, and then exactly when one of its keys, strings or numbers holds a shape keyShapes gives; a
-// duration it takes is a whole number of seconds or more, written with no sign, space or leading zero, that reads
-// back the same written in seconds; a size it takes is the number its document wrote, in its one spelling; a
-// reference names one of the profile's sets, or the file at that path inside the profile's folder, never outside it
-// or hidden; and a secret names itself, never a path. Its seeds hold every profile a unit table refuses.
+// InlineKey alone, and then exactly when one of its keys, strings or numbers holds a key's shape
+// (testkit.JSONRead.HoldsKey); a duration it takes is a whole number of seconds or more, written with no sign, space
+// or leading zero, that reads back the same written in seconds; a size it takes is the number its document wrote, in
+// its one spelling; a reference names one of the profile's sets, or the file at that path inside the profile's folder,
+// never outside it or hidden; and a secret names itself, never a path. Its seeds hold every profile a unit table
+// refuses.
 func FuzzValues(f *testing.F) {
 	// Beside the unit tables' refusals: every field at its edge, and text that just misses each shape, all taken;
 	// each key's marker in every place a profile holds text; and the word bearer where it is no word of its own.
@@ -63,13 +52,12 @@ func FuzzValues(f *testing.F) {
 		[]byte(`{"v":1,"words":{"a":"xbearer 0123456789abcdefghij","b":"bearerbearer 0123456789abcdefghij",`+
 			`"c":"1bearer 0123456789abcdefghij","d":"\u0062earer\t0123456789abcdefghij"}}`),
 	)
-	shapes := keyShapes()
 	f.Fuzz(func(t *testing.T, doc []byte) {
 		planted := testkit.PlantKeys(doc)
 		var got profile
 		err := strict.DecodeFile(planted, &got, config.RefuseInlineKeys())
 		testkit.CheckRefusal(t, err)
-		checkInlineKeys(t, planted, err, shapes)
+		checkInlineKeys(t, planted, err)
 		if err != nil {
 			if !reflect.DeepEqual(got, profile{}) {
 				t.Errorf("a refused profile stored %+v", got)
@@ -87,18 +75,15 @@ func FuzzValues(f *testing.F) {
 }
 
 // checkInlineKeys checks that the reader that refuses inline keys refuses a profile the plain reader takes exactly
-// when one of its keys, strings or numbers, read with encoding/json, holds a shape keyShapes gives, and then with
-// InlineKey alone.
-func checkInlineKeys(t *testing.T, doc []byte, err error, shapes []*regexp.Regexp) {
+// when one of its keys, strings or numbers, read with encoding/json, holds a key's shape, and then with InlineKey
+// alone.
+func checkInlineKeys(t *testing.T, doc []byte, err error) {
 	t.Helper()
 	var plain profile
 	if strict.DecodeFile(doc, &plain) != nil {
 		return
 	}
-	isShaped := slices.ContainsFunc(testkit.ReadJSON(doc).Texts, func(text string) bool {
-		lower := strings.ToLower(text)
-		return slices.ContainsFunc(shapes, func(shape *regexp.Regexp) bool { return shape.MatchString(lower) })
-	})
+	isShaped := testkit.ReadJSON(doc).HoldsKey()
 	refusals, _ := errors.AsType[strict.Errors](err)
 	switch {
 	case isShaped && err == nil:

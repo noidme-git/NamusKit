@@ -2,6 +2,7 @@ package testkit_test
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/testkit"
@@ -34,6 +35,34 @@ func TestReadJSONShowsWhatEncodingJSONsTokensShow(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			if got := testkit.ReadJSON([]byte(test.doc)); !reflect.DeepEqual(got, test.want) {
 				t.Errorf("got %+v, want %+v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestHoldsKeyFindsEveryPlantedKeyWhereverItStands(t *testing.T) {
+	const hex = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde"
+	tests := []struct {
+		name string
+		doc  string
+		want bool
+	}{
+		{"a raw key", `{"a":["$KEY"]}`, true},
+		{"a raw key in capitals", `["` + strings.ToUpper(hex) + `F"]`, true},
+		{"a raw key as a number", `[` + strings.Repeat("9", 64) + `]`, true},
+		{"a raw key as an object's key, inside other text", `{"x$KEY.":0}`, true},
+		{"a raw key a digit short", `["` + hex + `"]`, false},
+		{"a Nostr secret key", `"$NSEC"`, true},
+		{"a PEM block", `{"a":{"b":"$PEM"}}`, true},
+		{"a credential", `["$BEARER"]`, true},
+		{"a credential in JSON's escapes", `["\u0062earer\t0123456789abcdefghij"]`, true},
+		{"the word in another word", `["forbearer 0123456789abcdefghij"]`, false},
+		{"no key", `{"key":"member.key","ssh":["/usr/bin/ssh"]}`, false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := testkit.ReadJSON(testkit.PlantKeys([]byte(test.doc))).HoldsKey(); got != test.want {
+				t.Errorf("HoldsKey of %s = %v, want %v", test.doc, got, test.want)
 			}
 		})
 	}
