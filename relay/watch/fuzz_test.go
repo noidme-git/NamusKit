@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
 	"github.com/noidme-git/NamusKit/relay/testkit"
@@ -191,4 +192,89 @@ func checkWatchRefusal(t *testing.T, fieldPath *regexp.Regexp, err error) {
 		}
 		lastKey, lastIndex = key, index
 	}
+}
+
+// placeByTheDoc is the one place event's g tags name, as Place's doc says, apart from the code: the longest of them,
+// when each is a cell, no two are of one length and each is the start of the next longer; empty for none.
+func placeByTheDoc(cell *regexp.Regexp, event nostr.Event) string {
+	cells := event.TagValues("g")
+	slices.SortStableFunc(cells, func(a, b string) int { return len(a) - len(b) })
+	place := ""
+	for _, c := range cells {
+		if !cell.MatchString(c) || len(c) > 12 || len(c) == len(place) || !strings.HasPrefix(c, place) {
+			return ""
+		}
+		place = c
+	}
+	return place
+}
+
+// matchByTheDoc reports whether w asks for the listing event gives, as Match's doc says, from the event's own tags,
+// apart from the code. A field nip99 finds malformed gives the listing nothing, so a topic or a label with an empty
+// value leaves the listing without any.
+func matchByTheDoc(cell *regexp.Regexp, event nostr.Event, w watch.Watch) bool {
+	place := placeByTheDoc(cell, event)
+	isListing := event.Kind >= 30000 && event.Kind <= 39999 && len(event.TagValues("d")) <= 1
+	isNear := place != "" && slices.ContainsFunc(w.Cells, func(c string) bool { return strings.HasPrefix(place, c) })
+	topics := event.TagValues("t")
+	hasTopic := !slices.Contains(topics, "") &&
+		slices.ContainsFunc(topics, func(topic string) bool { return slices.Contains(w.Topics, topic) })
+	hasLabel := false
+	for _, tag := range event.Tags {
+		if len(tag) < 2 || tag[0] != "l" {
+			continue
+		}
+		mark := "ugc"
+		if len(tag) > 2 {
+			mark = tag[2]
+		}
+		if tag[1] == "" || mark == "" {
+			hasLabel = false
+			break
+		}
+		hasLabel = hasLabel || mark == w.LabelNamespace && slices.Contains(w.Labels, tag[1])
+	}
+	return isListing && slices.Contains(w.Kinds, event.Kind) && isNear && (len(w.Topics) == 0 || hasTopic) &&
+		(len(w.Labels) == 0 || hasLabel)
+}
+
+// fuzzWatches are watches of each shape Match tells apart: the unit tests' sample, one of any topic, one of any
+// label, one of labels with no mark, and one that lists kinds of every class.
+func fuzzWatches() []watch.Watch {
+	anyTopic, anyLabel, unmarked, everyKind := sampleWatch(), sampleWatch(), sampleWatch(), sampleWatch()
+	anyTopic.Topics = nil
+	anyLabel.Labels = nil
+	unmarked.LabelNamespace = "ugc"
+	everyKind.Kinds = []nostr.Kind{0, 1, 20000, 30402, 30403}
+	return []watch.Watch{sampleWatch(), anyTopic, anyLabel, unmarked, everyKind}
+}
+
+// FuzzMatch matches any event a relay may hand a matcher, as nip99 reads it, against watches of each shape, and holds
+// Place and Match to their docs, apart from the code (placeByTheDoc, matchByTheDoc): the place is the one the listing's
+// cells name, or none, and a watch matches the listings its doc says it asks for and no others. A match allocates no
+// more for a longer listing, as a matcher makes one for each of a cell's watches. Its seeds hold every listing a unit
+// test makes from an event.
+func FuzzMatch(f *testing.F) {
+	cell := newCell()
+	testkit.CheckSeeds(f, f.Name())
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		event, err := nostr.ParseEvent(raw)
+		if err != nil {
+			return
+		}
+		l, _ := nip99.Read(event)
+		want := placeByTheDoc(cell, event)
+		if place, found := watch.Place(l); place != want || found != (want != "") {
+			t.Errorf("Place = %q, %v; the doc says %q of %s", place, found, want, raw)
+		}
+		for _, w := range fuzzWatches() {
+			var got bool
+			if grown := testkit.Measure(func() { got = watch.Match(l, w) }).Bytes; grown > 1<<10 {
+				t.Errorf("Match allocated %d bytes for a listing of %d", grown, len(raw))
+			}
+			if want := matchByTheDoc(cell, event, w); got != want {
+				t.Errorf("Match = %v; the doc says %v of %s and %+v", got, want, raw, w)
+			}
+		}
+	})
 }

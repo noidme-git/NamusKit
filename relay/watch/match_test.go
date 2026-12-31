@@ -6,6 +6,8 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/watch"
 )
 
@@ -23,6 +25,7 @@ func listing(t *testing.T, tags ...[]string) nip99.Listing {
 func listingOf(t *testing.T, kind nostr.Kind, tags ...[]string) nip99.Listing {
 	t.Helper()
 	event := nostr.Event{PubKey: seller, Kind: kind, Tags: append([][]string{{"d", "lamp-1"}}, tags...)}
+	testkit.CheckSeeds(t, "FuzzMatch", nostrtest.JSON(event))
 	read, _ := nip99.Read(event)
 	return read
 }
@@ -75,6 +78,8 @@ func TestMatch(t *testing.T) {
 		{"a cell that isn't a prefix of the finest",
 			listing(t, tagged([][]string{{"g", "u4pr"}, {"g", "tdr1vx"}}, topicAndLabel...)...), nil, false},
 		{"no cell", listing(t, topicAndLabel...), nil, false},
+		{"one cell given twice", listing(t, tagged([][]string{{"g", "tdr1vx"}, {"g", "tdr1vx"}}, topicAndLabel...)...),
+			nil, false},
 		{"a malformed cell, which nip99 leaves out with the rest",
 			listing(t, tagged(tagged(chain("tdr1vx"), []string{"g", "TDR"}), topicAndLabel...)...), nil, false},
 		{"one of its topics watched", listing(t, tagged(chain("tdr1vx"), []string{"t", "cars"}, []string{"t", "books"},
@@ -135,6 +140,11 @@ func TestPlace(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			var tags [][]string
+			for _, cell := range test.cells {
+				tags = append(tags, []string{"g", cell})
+			}
+			listing(t, tags...) // the seeds of FuzzMatch hold the listing that gives the cells
 			got, found := watch.Place(nip99.Listing{Cells: test.cells})
 			if got != test.want || found != test.wantFound {
 				t.Errorf("Place = %q, %v; want %q, %v", got, found, test.want, test.wantFound)
