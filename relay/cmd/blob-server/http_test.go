@@ -2,187 +2,20 @@ package main
 
 import (
 	"bytes"
-	"errors"
 	"io"
-	"net"
 	"net/http"
-	"net/http/httptest"
-	"os"
-	"sync"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/noidme-git/NamusKit/relay/blob"
 	"github.com/noidme-git/NamusKit/relay/bloblife"
-	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 )
 
-// slowConn is a client's connection that sends the start of a request's header and then nothing, until the test
-// lets the server's read deadline pass. It reports each read deadline the server sets.
-type slowConn struct {
-	header    []byte
-	deadlines chan time.Time
-	expired   chan struct{}
-	closed    chan struct{}
-	closeOnce sync.Once
-
-	lock    sync.Mutex
-	sent    bool
-	written bytes.Buffer
-}
-
-func newSlowConn(header string) *slowConn {
-	return &slowConn{header: []byte(header), deadlines: make(chan time.Time, 16), expired: make(chan struct{}),
-		closed: make(chan struct{})}
-}
-
-// Read gives the header's start once, then waits until the deadline passes, as the test says, or the connection
-// closes.
-func (c *slowConn) Read(p []byte) (int, error) {
-	c.lock.Lock()
-	if !c.sent {
-		c.sent = true
-		c.lock.Unlock()
-		return copy(p, c.header), nil
-	}
-	c.lock.Unlock()
-	select {
-	case <-c.expired:
-		return 0, os.ErrDeadlineExceeded
-	case <-c.closed:
-		return 0, net.ErrClosed
-	}
-}
-
-func (c *slowConn) Write(p []byte) (int, error) {
-	c.lock.Lock()
-	defer c.lock.Unlock()
-	return c.written.Write(p)
-}
-
-func (c *slowConn) Close() error {
-	c.closeOnce.Do(func() { close(c.closed) })
-	return nil
-}
-
-func (c *slowConn) LocalAddr() net.Addr {
-	return &net.TCPAddr{IP: net.IPv4(192, 0, 2, 80), Port: 443}
-}
-
-func (c *slowConn) RemoteAddr() net.Addr {
-	return &net.TCPAddr{IP: net.IPv4(192, 0, 2, 1), Port: 41000}
-}
-
-func (c *slowConn) SetDeadline(t time.Time) error {
-	return c.SetReadDeadline(t)
-}
-
-func (c *slowConn) SetReadDeadline(t time.Time) error {
-	c.deadlines <- t
-	return nil
-}
-
-func (c *slowConn) SetWriteDeadline(time.Time) error {
-	return nil
-}
-
-// listener hands the server the connections the test gives it.
-type listener struct {
-	conns  chan net.Conn
-	closed chan struct{}
-	once   sync.Once
-}
-
-func newListener(conns ...net.Conn) *listener {
-	l := &listener{conns: make(chan net.Conn, len(conns)), closed: make(chan struct{})}
-	for _, conn := range conns {
-		l.conns <- conn
-	}
-	return l
-}
-
-func (l *listener) Accept() (net.Conn, error) {
-	select {
-	case conn := <-l.conns:
-		return conn, nil
-	case <-l.closed:
-		return nil, net.ErrClosed
-	}
-}
-
-func (l *listener) Close() error {
-	l.once.Do(func() { close(l.closed) })
-	return nil
-}
-
-func (l *listener) Addr() net.Addr {
-	return &net.TCPAddr{IP: net.IPv4(192, 0, 2, 80), Port: 443}
-}
-
-// TestServerCutsOffASlowHeader: a client that sends its request's header too slowly is cut off at the server's
-// header deadline, with no answer and before any handler runs, so it holds no more of the server than that.
-func TestServerCutsOffASlowHeader(t *testing.T) {
-	var served atomic.Bool
-	handler := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { served.Store(true) })
-	server := newHTTPServer(handler, limitsConfig{ReadHeader: config.Duration(5 * time.Second)}, 1<<20, func() {})
-	conn := newSlowConn("PUT /upload HTTP/1.1\r\nHost: " + host + "\r\nX-SHA-256: ")
-	done := make(chan error, 1)
-	go func() { done <- server.Serve(newListener(conn)) }()
-	select {
-	case deadline := <-conn.deadlines:
-		if until := time.Until(deadline); until <= 0 || until > 5*time.Second {
-			t.Fatalf("the header's deadline is %v away, want within the 5s limit", until)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the server set no deadline on the header")
-	}
-	close(conn.expired)
-	select {
-	case <-conn.closed:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the server never cut the connection off")
-	}
-	if err := server.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := <-done; err != http.ErrServerClosed {
-		t.Errorf("Serve: %v, want ErrServerClosed", err)
-	}
-	if served.Load() {
-		t.Error("a request whose header never ended reached the handler")
-	}
-	conn.lock.Lock()
-	defer conn.lock.Unlock()
-	if conn.written.Len() != 0 {
-		t.Errorf("the server answered %d bytes, want none", conn.written.Len())
-	}
-}
-
-// TestServerTakesItsLimits: the limits a configuration gives are the server's, and those it leaves out are the
-// defaults, so no deployment runs a server without them.
-func TestServerTakesItsLimits(t *testing.T) {
-	given := newHTTPServer(http.NotFoundHandler(), limitsConfig{ReadHeader: config.Duration(time.Second),
-		Read: config.Duration(time.Minute), Write: config.Duration(2 * time.Minute),
-		Idle: config.Duration(3 * time.Minute), HeaderBytes: 4096}, 1<<20, func() {})
-	if given.ReadHeaderTimeout != time.Second || given.ReadTimeout != time.Minute ||
-		given.WriteTimeout != 2*time.Minute || given.IdleTimeout != 3*time.Minute || given.MaxHeaderBytes != 4096 {
-		t.Errorf("the server's limits are %v, %v, %v, %v and %d, want the configuration's", given.ReadHeaderTimeout,
-			given.ReadTimeout, given.WriteTimeout, given.IdleTimeout, given.MaxHeaderBytes)
-	}
-	defaults := newHTTPServer(http.NotFoundHandler(), limitsConfig{}, 1<<20, func() {})
-	if defaults.ReadHeaderTimeout <= 0 || defaults.ReadTimeout <= 0 || defaults.WriteTimeout <= 0 ||
-		defaults.IdleTimeout <= 0 || defaults.MaxHeaderBytes <= 0 {
-		t.Errorf("a configuration with no limits leaves the server without one: %+v", defaults)
-	}
-}
-
-// TestServerReadsNoBodyPastTheMostARouteReads: whatever a route bounds of its own, the server reads no request's
-// body past the most any of its routes reads: the largest blob any namespace takes, or a report and the byte that
-// shows it's too long, whichever is more. So a route that reads its body whole holds no more of the server than
-// that, and no route's own answer to a body too long changes.
-func TestServerReadsNoBodyPastTheMostARouteReads(t *testing.T) {
+// TestTheBodysBoundIsTheMostARouteReads: the server reads no request's body past the most any of its routes reads
+// (package httpserver): the largest blob any namespace takes, or a report and the byte that shows it's too long,
+// whichever is more. So a route that reads its body whole holds no more of the server than that, and no route's own
+// answer to a body too long changes.
+func TestTheBodysBoundIsTheMostARouteReads(t *testing.T) {
 	photos := spec{name: "photos", hosts: []string{host}, profile: publicImages()}
 	sealed := spec{name: "sealed", hosts: []string{"sealed.example.com"}, profile: sealedTransit()}
 	for _, test := range []struct {
@@ -204,25 +37,6 @@ func TestServerReadsNoBodyPastTheMostARouteReads(t *testing.T) {
 				t.Errorf("the most a route reads is %d bytes, want %d", got, test.want)
 			}
 		})
-	}
-
-	var read []error
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, err := io.Copy(io.Discard, r.Body)
-		read = append(read, err)
-	})
-	server := newHTTPServer(handler, limitsConfig{}, 16, func() {})
-	for _, size := range []int{16, 17} {
-		body := bytes.NewReader(make([]byte, size))
-		server.Handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPut, "https://"+host+"/upload",
-			body))
-	}
-	if len(read) != 2 {
-		t.Fatalf("the handler read %d bodies, want 2", len(read))
-	}
-	tooLarge, isTooLarge := errors.AsType[*http.MaxBytesError](read[1])
-	if read[0] != nil || !isTooLarge || tooLarge.Limit != 16 {
-		t.Errorf("reading bodies of 16 and 17 bytes gave %v, want the first whole and the second cut off at 16", read)
 	}
 }
 

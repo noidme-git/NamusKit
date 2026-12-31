@@ -6,9 +6,12 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/noidme-git/NamusKit/relay/blob"
 	"github.com/noidme-git/NamusKit/relay/blobauth"
+	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/httpserver"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
@@ -114,6 +117,50 @@ func TestReadConfigChecksTheNamespaces(t *testing.T) {
 				t.Fatalf("readConfig = %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// TestReadConfigTakesTheLimits: a configuration's limits bound what one client may hold of the server (package
+// httpserver): each it leaves out keeps the server's default, each it gives is the server's, and one of zero, which
+// would bound nothing, is refused at its path.
+func TestReadConfigTakesTheLimits(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "blob-server.json")
+	configWith := func(limits string) string {
+		return `{"v": 1, "listen": ":8080",` + limits + ` "namespaces": [{"name": "photos", "hosts": ["` + host +
+			`"], "store": "/srv/blobs/photos", "profile": "p.json", "bans": "/srv/relay/bans", ` +
+			`"drafts": "/srv/relay/drafts", "control": "/run/relay/photos.sock"}]}`
+	}
+	writeSeeded(t, "FuzzReadConfig", path, configWith(""))
+	c, err := readConfig(path)
+	if err != nil {
+		t.Fatalf("readConfig: %v", err)
+	}
+	if want := (httpserver.Limits{ReadHeader: config.Duration(10 * time.Second),
+		Read: config.Duration(10 * time.Minute), Write: config.Duration(10 * time.Minute),
+		Idle: config.Duration(2 * time.Minute), HeaderBytes: 16 << 10}); c.Limits != want {
+		t.Errorf("no limits read as %+v, want the defaults %+v", c.Limits, want)
+	}
+	writeSeeded(t, "FuzzReadConfig", path, configWith(` "limits": {"read": "30m", "headerBytes": 8192},`))
+	if c, err = readConfig(path); err != nil {
+		t.Fatalf("readConfig: %v", err)
+	}
+	if c.Limits.Read != config.Duration(30*time.Minute) || c.Limits.HeaderBytes != 8192 ||
+		c.Limits.ReadHeader != config.Duration(10*time.Second) || c.Limits.Write != config.Duration(10*time.Minute) {
+		t.Errorf("limits read as %+v, want the two given and the defaults for the rest", c.Limits)
+	}
+	for _, key := range []string{"readHeader", "read", "write", "idle"} {
+		writeSeeded(t, "FuzzReadConfig", path, configWith(` "limits": {"`+key+`": "0s"},`))
+		_, err := readConfig(path)
+		want := strict.Errors{{Path: "$.limits." + key, Problem: httpserver.Unbounded}}
+		if got, isErrors := errors.AsType[strict.Errors](err); !isErrors || !slices.Equal(got, want) {
+			t.Errorf("%s of zero: readConfig = %v, want %v", key, err, want)
+		}
+	}
+	writeSeeded(t, "FuzzReadConfig", path, configWith(` "limits": {"headerBytes": 0},`))
+	_, err = readConfig(path)
+	want := strict.Errors{{Path: "$.limits.headerBytes", Problem: httpserver.Unbounded}}
+	if got, isErrors := errors.AsType[strict.Errors](err); !isErrors || !slices.Equal(got, want) {
+		t.Errorf("a header of no bytes: readConfig = %v, want %v", err, want)
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/blob"
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/httpserver"
 	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
@@ -27,8 +28,9 @@ type serverConfig struct {
 	Listen string `json:"listen"`
 	// Proxy is the proxy in front of the server that says who its clients are; none for a server no proxy fronts.
 	Proxy *proxyConfig `json:"proxy"`
-	// Limits bound what one client may hold of the server; those it leaves out are the defaults.
-	Limits limitsConfig `json:"limits"`
+	// Limits bound what one client may hold of the server (package httpserver): each left out keeps its default
+	// (defaultLimits), and one of zero is refused.
+	Limits httpserver.Limits `json:"limits"`
 	// Namespaces are the apps the server serves, one each, by host.
 	Namespaces []namespaceConfig `json:"namespaces"`
 }
@@ -74,14 +76,14 @@ const (
 )
 
 // readConfig reads the configuration file at path, and refuses one that breaks its rules, saying where, alike on every
-// reading: a namespace's files it doesn't name in the order of its keys. Each namespace's profile path comes back as a
-// path the server opens: beside the configuration when it's relative.
+// reading: a namespace's files it doesn't name in the order of its keys. A limit it leaves out keeps its default. Each
+// namespace's profile path comes back as a path the server opens: beside the configuration when it's relative.
 func readConfig(path string) (serverConfig, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return serverConfig{}, err
 	}
-	var c serverConfig
+	c := serverConfig{Limits: defaultLimits()}
 	if err := strict.DecodeFile(data, &c, config.RefuseInlineKeys()); err != nil {
 		return serverConfig{}, err
 	}
@@ -92,6 +94,7 @@ func readConfig(path string) (serverConfig, error) {
 	if c.Listen == "" {
 		refusals.Refuse("$.listen", noListen)
 	}
+	c.Limits.Check("$.limits", &refusals)
 	if c.Proxy != nil && c.Proxy.Header == "" {
 		refusals.Refuse("$.proxy.header", noProxyHeader)
 	}

@@ -8,7 +8,6 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -153,12 +152,6 @@ func TestTheLogHoldsNoKeyAddressCellOrWordOfASession(t *testing.T) {
 		t.Fatalf("the sweep failed: %v", err)
 	}
 	f.clock.waitFor(t) // the sweep's read waits on the clock for a sweep's time at most, so the next wait is the counts'
-	var httpErrors atomic.Int64
-	server := newHTTPServer(f.handler, limitsConfig{}, 1<<20, func() { httpErrors.Add(1) })
-	server.ErrorLog.Print("http: TLS handshake error from " + testClient + ":41000: EOF")
-	if httpErrors.Load() != 1 {
-		t.Errorf("the HTTP server's error counted %d times, want once", httpErrors.Load())
-	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go sp.site.counts.Run(ctx)
