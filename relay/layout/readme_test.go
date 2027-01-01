@@ -1,6 +1,8 @@
 package layout
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,12 +16,21 @@ import (
 // The sections that say how the relay modules are run, changed and kept safe each state the rules statedRules lists,
 // in the words it gives, so an edit can't drop a rule unseen. Words the code owns, such as a variable's name, come
 // from the code.
+//
+// docs/KITS.md lists the packages, each in code by its folder ("`search/index`"), under its level's heading, and the
+// template level's ready-made settings, the folders of templates/, under that level's. The list is the tree's: a new
+// package, or one whose level changes, is red here until its line follows.
 
 // The rules the documents can break, as their problems name them.
 const (
 	ruleReadmeLevels = "levels other than the levels test's"
 	ruleNoSection    = "a document without its section"
 	ruleUnstated     = "a section that leaves out a rule"
+	ruleUnlisted     = "a package the list leaves out of its level"
+	ruleNotThere     = "a listed package that isn't at that level"
+	ruleListedTwice  = "a package listed twice at its level"
+	kitsFile         = "../docs/KITS.md"
+	packagesHeading  = "## Relay modules"
 )
 
 // readmeLevels lists the levels a README gives, in the order it first gives them: each as a package declares it, in
@@ -118,6 +129,64 @@ func statedProblems(file, text string, rules []statedRule) []problem {
 	return problems
 }
 
+// templateFolders lists the folders of ready-made settings, as the package list names them: "templates/blob".
+func templateFolders() ([]string, error) {
+	entries, err := os.ReadDir(filepath.Join(moduleRoot, "templates"))
+	var folders []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			folders = append(folders, "templates/"+entry.Name())
+		}
+	}
+	return folders, err
+}
+
+// packagesByLevel lists the tree's packages by level, each by its folder, with the template level's settings folders.
+func packagesByLevel(read tree, templates []string) map[string][]string {
+	byLevel := map[string][]string{"template": slices.Clone(templates)}
+	for _, p := range read.packages {
+		level, _ := packageLevel(read, p) // the levels test reports a package with no level
+		byLevel[level] = append(byLevel[level], p.dir)
+	}
+	return byLevel
+}
+
+// listProblems checks the package list in a document's text against the packages at each level. Under a level's
+// heading ("### Atoms") everything in code is a package.
+func listProblems(text string, byLevel map[string][]string) []problem {
+	section, found := sectionLines(text, packagesHeading)
+	if !found {
+		return []problem{{kitsFile, ruleNoSection, packagesHeading}}
+	}
+	var problems []problem
+	code := regexp.MustCompile("`([^`]+)`")
+	for _, level := range levelNames() {
+		heading := "### " + strings.ToUpper(level[:1]) + level[1:] + "s"
+		lines, found := sectionLines(strings.Join(section, "\n"), heading)
+		if !found {
+			problems = append(problems, problem{kitsFile, ruleNoSection, heading})
+			continue
+		}
+		var listed []string
+		for _, match := range code.FindAllStringSubmatch(strings.Join(lines, "\n"), -1) {
+			name := match[1]
+			switch {
+			case slices.Contains(listed, name):
+				problems = append(problems, problem{kitsFile, ruleListedTwice, heading + ": " + name})
+			case !slices.Contains(byLevel[level], name):
+				problems = append(problems, problem{kitsFile, ruleNotThere, heading + ": " + name})
+			}
+			listed = append(listed, name)
+		}
+		for _, name := range byLevel[level] {
+			if !slices.Contains(listed, name) {
+				problems = append(problems, problem{kitsFile, ruleUnlisted, heading + ": " + name})
+			}
+		}
+	}
+	return problems
+}
+
 func TestReadmeRules(t *testing.T) {
 	const table = "| Atom | `Level: atom.` |\n| Molecule | `Level: molecule.` |\n" +
 		"| Organism | `Level: organism.` |\n| Template | `Level: template.` |\n"
@@ -203,5 +272,56 @@ func TestDocumentsStateTheirRules(t *testing.T) {
 		for _, p := range statedProblems(r.file, text, rules) {
 			t.Error(p)
 		}
+	}
+}
+
+func TestPackageListRules(t *testing.T) {
+	byLevel := map[string][]string{"atom": {"bans", "nostr"}, "molecule": {"gate"}, "organism": {"cmd/relay"},
+		"template": {"templates/blob"}}
+	const atoms, rest = "## Relay modules\n\nPackages, with `go list`.\n\n### Atoms\n\n- Bans: `bans`.\n- Events: `nostr`.\n",
+		"\n### Molecules\n\n- `gate`\n\n### Organisms\n\n- `cmd/relay`\n\n### Templates\n\n- `templates/blob`\n"
+	tests := []struct {
+		name string
+		text string
+		want []problem
+	}{
+		{"each at its level", "# Map\n\n" + atoms + rest + "\n## Next\n\n`elsewhere`\n", nil},
+		{"no section", "# Map\n", []problem{{kitsFile, ruleNoSection, "## Relay modules"}}},
+		{"a level left out", atoms + strings.Replace(rest, "### Templates", "### Others", 1),
+			[]problem{{kitsFile, ruleNoSection, "### Templates"}}},
+		{"a package left out", strings.Replace(atoms, "`nostr`", "", 1) + rest,
+			[]problem{{kitsFile, ruleUnlisted, "### Atoms: nostr"}}},
+		{"a package that has gone", atoms + strings.Replace(rest, "`gate`", "`gate`, `gone`", 1),
+			[]problem{{kitsFile, ruleNotThere, "### Molecules: gone"}}},
+		{"a package at another level", strings.Replace(atoms, "`nostr`", "", 1) +
+			strings.Replace(rest, "`gate`", "`gate`, `nostr`", 1),
+			[]problem{{kitsFile, ruleUnlisted, "### Atoms: nostr"}, {kitsFile, ruleNotThere, "### Molecules: nostr"}}},
+		{"a package listed twice", atoms + strings.Replace(rest, "`gate`", "`gate`, `gate`", 1),
+			[]problem{{kitsFile, ruleListedTwice, "### Molecules: gate"}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := listProblems(test.text, byLevel); !slices.Equal(got, test.want) {
+				t.Errorf("got %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestPackageList(t *testing.T) {
+	read, err := readTree(moduleRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	templates, err := templateFolders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := readFile(kitsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range listProblems(text, packagesByLevel(read, templates)) {
+		t.Error(p)
 	}
 }

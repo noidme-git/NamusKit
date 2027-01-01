@@ -93,6 +93,83 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 49 | NamusKitTrustUI | Screens | wiring: verification marks and highlights from trust assessments, shown with NamusKitUI's marks | 8 |
 | 50 | NamusKitModerationNostr | Domain | wiring: Moderation's catalogue, labels, deny list, reports and blocks over Nostr | 8 |
 
+## Relay modules
+
+[`relay/`](../relay/README.md) holds Go packages for the server side of apps built on Nostr. They aren't kits: the
+Swift package doesn't contain them, and no app links them. They form one Go module with levels of its own, and each
+package uses only its own level and those below; the relay README says what each level may do. Each package's comment
+says what it does, and `go doc ./relay/<package>` prints it.
+
+Each package is listed once below, by its folder in `relay/`, under the level it declares. The module's layout tests
+fail when this list and the tree differ, so a new package adds itself here.
+
+### Atoms
+
+Values, rules, parsers and interfaces, with no files, network or clock.
+
+- **Shared values:** `config` (the values profiles and instance files share), `strict` (JSON read strictly), `instance`
+  (an operator's description of one deployment), `contract` (the interfaces services meet at), `webfolder` (whether a
+  URL is in a server's folder).
+- **Nostr:** `nostr` (events, filters and messages), `nostr/internal/bip340` (signatures), `httpauth` (signed HTTP
+  requests, NIP-98), `nip11` (the relay's information document), `nip99` (classified listings).
+- **Text and places:** `fold` (one folding, so a word matches however it's typed), `intake/internal/grapheme`
+  (characters as a person counts them), `geohash`.
+- **Write policy:** `policy` (what every rule shares), `policy/plugin` (the line protocol a relay speaks with it).
+- **Listings and search:** `catalogue` (categories, attributes and prices), `search/doc`, `search/query`,
+  `search/rank`, `watch` (saved searches of an area).
+- **Blobs and pushes:** `blob` (checks on an upload), `push` (an app's push profile, templates and limits).
+- **Moderation:** `bans` (the ban list), `cases` (a case, its states and its clocks), `plans` (what a decision does,
+  step by step).
+
+### Molecules
+
+Compositions of atoms that give the same result for the same input; the time and random bytes are passed in.
+
+- **Write policy:** `policy/profile` (reads a profile and builds its rules), `policy/chain` (runs them in order),
+  `policy/rules` (every rule by name), and the rules: `policy/access`, `policy/content`, `policy/listing`,
+  `policy/quota`, `policy/shape`, with `policy/detect` (contact details, listed words and reserved names in text).
+- **Connections and pace:** `gate` (who may read and write), `gate/budget` (what one connection may spend),
+  `ratelimit` (token buckets), `replay` (a credential taken once).
+- **Blobs:** `blobauth` (signed upload and delete requests), `blobauth/quota`, `bloblife` (when a blob is served, held
+  and deleted).
+- **Search and removals:** `search/index` (the index in memory), `removals` (what has been removed, for services that
+  follow the relay).
+- **Keys and private messages:** `seal` (a secret key that signs and opens, and is never given out), `wrap` (gift
+  wraps, NIP-59).
+- **Moderation:** `intake` (a report becomes a case), `holds` (automatic holds), `notices` (what people are told),
+  `rights` (requests about a person's own data), `staff` (the protocol staff give orders by).
+- **Pushes:** `pushenv` (a push relay's sealed request), `pushproof` (proof that a stranger's push may be sent).
+- **Running a relay:** `render` (the files an instance runs with).
+- **Test support:** `nostr/nostrtest`, `policy/policytest`, `pushenv/pushenvtest`, `seal/sealtest`.
+
+### Organisms
+
+Files, sockets, processes and the clock, each passed in through a constructor.
+
+- **Commands:** `cmd/relay-policy` (the write policy, as a relay's plugin), `cmd/search-relay`, `cmd/blob-server`,
+  `cmd/area-matcher` (matches new listings to saved searches), `cmd/mod-worker` (moderation), `cmd/modctl` (a staff
+  member's tool for it), `cmd/relay-backup`, `cmd/relay-monitor`, `cmd/relay-render`. The gate and the push relay
+  have packages here but no command yet.
+- **Connections:** `httpserver` (the one HTTP server, with bounds), `ws` (WebSocket), `control` (local control
+  sockets), `webhook`, `pushclient`, `relaylink` (the relay a program reads from), `follow` (reads stored and new
+  events).
+- **Stored state:** `journal` (a file that only grows), `banfile`, `blobstore`, `casejournal`, `policy/facts`,
+  `sealed` (evidence, sealed and kept for a set time), `spool` (ticket drafts), `watchstore`, `backup`.
+- **Running services:** `executor` (carries out a decision's plan), `keyfile` (reads secrets), `reload` (settings read
+  again as they change), `counts` (an hourly line of counts), `monitor`, `purge` (drops a cache's copies).
+- **Test support:** `testkit` (a manual clock, seeded random bytes, temporary files), `vectors` (reads the kits'
+  relay vectors), `harness` (runs a real relay in Docker), `blobstore/blobstoretest`, `contract/contracttest`,
+  `follow/followtest`, `monitor/monitortest`.
+- **The module's own checks:** `layout`.
+
+### Templates
+
+Ready-made settings with neutral values, as JSON files an operator starts from.
+
+- `templates/policy` (a private mailbox, and public listings), `templates/blob` (public images, and sealed files in
+  transit), `templates/search` (listings), `templates/push` (messaging, and listings), `templates/instance` (a sample
+  deployment, with example names only).
+
 ## Naming and API design
 
 The kits must read naturally to a developer who has never seen the app they came from. Code adapted from an earlier
