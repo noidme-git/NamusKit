@@ -7,6 +7,7 @@ After=sample-relay.service
 
 [Service]
 Type=oneshot
+TimeoutStartSec=45min
 User=sample-services
 Group=sample-services
 ExecStart=/opt/relay/sample/bin/strfry --config=/opt/relay/sample/strfry.conf --verbosity=WARNING delete --age=604800 '--filter={"kinds":[1059]}'

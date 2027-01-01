@@ -3,6 +3,7 @@ package render_test
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // The sample's prune: its service and the timer that starts it.
@@ -18,6 +19,40 @@ func TestPruneOfTheSample(t *testing.T) {
 		if mode := files[path].Mode; mode != 0o644 {
 			t.Errorf("%s: mode %v, want 0644", path, mode)
 		}
+	}
+}
+
+// TestPruneIsStoppedBeforeItsTimerIsDueAgain: systemd gives a oneshot service no time limit, and its timer starts none
+// that's still running, so a prune that hangs would stop every one after it. Its unit gives it a limit that ends before
+// the earliest the timer may be due again: an hour, less the most the timer's delay may take off it.
+func TestPruneIsStoppedBeforeItsTimerIsDueAgain(t *testing.T) {
+	files := renderSample(t)
+	setting := func(path, name string) string {
+		t.Helper()
+		var values []string
+		for line := range strings.Lines(string(files[path].Data)) {
+			if value, isNamed := strings.CutPrefix(line, name+"="); isNamed {
+				values = append(values, strings.TrimSpace(value))
+			}
+		}
+		if len(values) != 1 {
+			t.Fatalf("%s gives %s the values %q, want one", path, name, values)
+		}
+		return values[0]
+	}
+	if due := setting(pruneTimer, "OnCalendar"); due != "hourly" {
+		t.Fatalf("the timer is due %s, and this test reads its interval as an hour", due)
+	}
+	delay, err := time.ParseDuration(setting(pruneTimer, "RandomizedDelaySec") + "s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	limit, err := time.ParseDuration(strings.TrimSuffix(setting(pruneService, "TimeoutStartSec"), "in"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if most := time.Hour - delay; limit <= 0 || limit >= most {
+		t.Errorf("a prune may run %v, want less than the %v its timer leaves it", limit, most)
 	}
 }
 

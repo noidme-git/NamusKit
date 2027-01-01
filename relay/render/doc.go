@@ -50,7 +50,8 @@
 //
 // When the relay prunes kinds of event, it renders <name>-prune.service, which has strfry delete, off the network, the
 // events of each prune's kinds older than its age, one prune after another; and <name>-prune.timer, which starts it
-// each hour. A relay that prunes nothing gets neither.
+// each hour. systemd ends a prune still running after 45 minutes, marks it failed, and starts the next at its hour. A
+// relay that prunes nothing gets neither.
 //
 // Beside the host's files it renders tunnel/routes.json, the routes the instance's tunnel takes, as data a tunnel's
 // own configuration is made from: each module the instance routes, by its hostname and path, the blob server on its
@@ -175,9 +176,9 @@
 //   - One that reads the ban list can hold the lock the list's writer waits for, as a lock takes no write.
 //   - One can signal another, as each has the host's process IDs. A service that a signal ends, systemd starts again,
 //     the prune at its timer's next hour; but one that a signal freezes (SIGSTOP) stays frozen, while systemd shows it
-//     as running, until someone restarts it. So a monitor should ask each service how it is, rather than systemd:
-//     relay-monitor asks those the instance routes, and the moderation worker, which takes no route, answers only its
-//     staff's sessions (cmd/modctl).
+//     as running, until someone restarts it, but for the prune, whose time limit ends it. So a monitor should ask each
+//     service how it is, rather than systemd: relay-monitor asks those the instance routes, and the moderation worker,
+//     which takes no route, answers only its staff's sessions (cmd/modctl).
 //
 // # What the configurations name
 //

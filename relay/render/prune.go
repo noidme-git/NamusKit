@@ -10,7 +10,9 @@ import (
 )
 
 // pruneTemplate is the service that runs the relay's prunes: strfry deletes, on its own database, the events of each
-// prune's kinds older than its age, one prune after another, slowly and off the network.
+// prune's kinds older than its age, one prune after another, slowly and off the network. systemd gives a oneshot
+// service no time limit of its own, so the unit gives one shorter than the timer's hour: one that hangs is ended and
+// marked failed, and the next hour's starts. Ended midway it harms nothing, as strfry deletes in database transactions.
 const pruneTemplate = `# The relay's prunes of the instance {{.Instance}}, rendered from the instance.
 # Render it again rather than edit it: the next render replaces it.
 
@@ -20,6 +22,7 @@ After={{.After}}
 
 [Service]
 Type=oneshot
+TimeoutStartSec=45min
 User={{.Sandbox.User}}
 Group={{.Sandbox.User}}
 {{- range .Prunes}}
