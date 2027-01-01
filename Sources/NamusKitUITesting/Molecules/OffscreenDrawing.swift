@@ -33,19 +33,25 @@ package enum OffscreenDrawing {
     /// makes a view's ideal size a fraction of a point, so iOS lays the view out on the drawing's pixels from the
     /// top-leading corner, and draws its ideal size to the nearest pixel (``HostedView/image()``). A view that changes
     /// its size as it's laid out is drawn at the size it settles at.
+    ///
+    /// The view is let go of before this returns. AppKit and UIKit leave a hosting view in the autorelease pool, which
+    /// a loop of drawings doesn't empty until it ends: the website's gallery kept 2,700 views that way, and SwiftUI
+    /// stopped the process, with no room for the next one.
     package static func image(of view: some View, scale: Int? = nil) -> CGImage? {
-        #if os(macOS)
-        let host = NSHostingView(rootView: view)
-        IdealLayout.laidOut(rounded: scale != nil) {
-            host.fittingSize
-        } layOut: { room in
-            host.frame = CGRect(origin: .zero, size: room)
-            host.layoutSubtreeIfNeeded()
+        autoreleasepool { () -> CGImage? in
+            #if os(macOS)
+            let host = NSHostingView(rootView: view)
+            IdealLayout.laidOut(rounded: scale != nil) {
+                host.fittingSize
+            } layOut: { room in
+                host.frame = CGRect(origin: .zero, size: room)
+                host.layoutSubtreeIfNeeded()
+            }
+            return image(of: host, scale: scale)
+            #else
+            return HostedView(view, scale: scale).image()
+            #endif
         }
-        return image(of: host, scale: scale)
-        #else
-        return HostedView(view, scale: scale).image()
-        #endif
     }
 
     #if os(macOS)
@@ -54,12 +60,14 @@ package enum OffscreenDrawing {
     ///
     /// A scroll view scrolls only in a window, once the run loop has turned: drawn by ``image(of:scale:)``, it shows
     /// its top, wherever it was asked to scroll. Settled first, it shows where it scrolled to, such as its default
-    /// anchor's end, or a row it scrolls to as it appears.
+    /// anchor's end, or a row it scrolls to as it appears. The view and its window are let go of before this returns.
     package static func settledImage(of view: some View, scale: Int) -> CGImage? {
-        let host = NSHostingView(rootView: view)
-        let windowed = WindowedView(host: host, size: IdealLayout.wholePoints(host.fittingSize))
-        defer { windowed.close() }
-        return image(of: host, scale: scale)
+        autoreleasepool { () -> CGImage? in
+            let host = NSHostingView(rootView: view)
+            let windowed = WindowedView(host: host, size: IdealLayout.wholePoints(host.fittingSize))
+            defer { windowed.close() }
+            return image(of: host, scale: scale)
+        }
     }
 
     /// `host` as it draws now, or nil when it has no size or can't be drawn.

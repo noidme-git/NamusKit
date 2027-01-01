@@ -2,11 +2,10 @@ import Foundation
 import ImageIO
 import NamusKitUITesting
 import SwiftUI
-import UniformTypeIdentifiers
 @testable import NamusKitUI
 @testable import NamusKitUIGallery
 
-/// The component gallery on the kit's website: every gallery sample in every built-in theme, light and dark, as PNG
+/// The component gallery on the kit's website: every gallery sample in every built-in theme, light and dark, as AVIF
 /// images, with a manifest the website's gallery page is built from (`Tools/docs/build-site.sh`).
 ///
 /// It draws ``ComponentSample/allCases``, the list the render, accessibility and log coverage tests go through, so the
@@ -196,7 +195,7 @@ enum WebsiteGallery {
         return string.isEmpty ? nil : string
     }
 
-    /// Draws every sample in every built-in theme, light and dark, into `folder` as `<theme>/<appearance>/<id>.png`,
+    /// Draws every sample in every built-in theme, light and dark, into `folder` as `<theme>/<appearance>/<id>.avif`,
     /// writes `gallery.json` beside them, and returns what it wrote.
     @discardableResult
     static func write(to folder: URL) throws -> Manifest {
@@ -212,8 +211,8 @@ enum WebsiteGallery {
                     guard let image = OffscreenDrawing.image(of: view, scale: scale) else {
                         throw GalleryError.notDrawn(entry.id)
                     }
-                    let file = "\(family.rawValue)/\(name)/\(entry.id).png"
-                    try writePNG(image, to: folder.appending(path: file))
+                    let file = "\(family.rawValue)/\(name)/\(entry.id).avif"
+                    try write(image, to: folder.appending(path: file))
                     images.append(Drawing(
                         sample: entry.id,
                         theme: family.rawValue,
@@ -281,17 +280,20 @@ enum WebsiteGallery {
         .joined(separator: " ")
     }
 
-    /// Writes `image` to `file` as a PNG.
-    private static func writePNG(_ image: CGImage, to file: URL) throws {
+    /// Writes `image` to `file` as AVIF, which every current browser shows, at a sixth of a PNG's size. At this
+    /// quality a picture looks as it was drawn: only a few pixels, where one colour meets another, differ enough to
+    /// measure.
+    static func write(_ image: CGImage, to file: URL) throws {
         guard let destination = CGImageDestinationCreateWithURL(
             file as CFURL,
-            UTType.png.identifier as CFString,
+            "public.avif" as CFString,
             1,
             nil
         ) else {
             throw GalleryError.notWritten(file.lastPathComponent)
         }
-        CGImageDestinationAddImage(destination, image, nil)
+        let quality = [kCGImageDestinationLossyCompressionQuality: 0.7]
+        CGImageDestinationAddImage(destination, image, quality as CFDictionary)
         guard CGImageDestinationFinalize(destination) else {
             throw GalleryError.notWritten(file.lastPathComponent)
         }

@@ -189,7 +189,7 @@ It takes three steps, all with Xcode's own tools and no package plugin:
    in `Package.swift`, so each kit sits at `<kit>/documentation/<kit>/`, such as
    `namuskitcore/documentation/namuskitcore/`.
 2. The gallery: `WebsiteGalleryTests`, in NamusKitUIGallery's tests (`NamusKitUIGalleryTests`), draws every sample
-   the UI kit's render tests draw, from the same list, into `gallery/` as PNG images with a manifest. The test writes
+   the UI kit's render tests draw, from the same list, into `gallery/` as AVIF images with a manifest. The test writes
    only when `NAMUSKIT_GALLERY_OUTPUT` names a folder; in a plain `swift test` it checks the listing and skips the
    drawing.
 3. The pages: `Tools/docs/pages.py` writes `index.html` from `docs/KITS.md`, the README's first paragraph and the
