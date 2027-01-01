@@ -6,6 +6,260 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), with
 
 ## [Unreleased]
 
+### Added
+
+- **The relay module:** the server side of an app built on Nostr, for an operator to compose for any app, now has a
+  program for a search relay, saved-search alerts and moderation, beside 0.1.0's write policy, blob server, backups and
+  monitor, and one that renders the files an instance runs with. The gate and the push relay have packages but no
+  program yet, and nothing deploys from `relay/`. README.md introduces the modules, [docs/KITS.md](docs/KITS.md) lists
+  every package by level, and [relay/README.md](relay/README.md) says how to test and change them, who runs as whom and
+  how their security works; layout tests hold those lists, links and commands to the tree (ec528bad4, 1b01d5c9a,
+  216d2670b, 221c9b059, 4f3c870f7, c0b4ba135, 02549e76a, 48a69f671).
+- **The relay module:** the `search-relay` command, a read-only relay that searches an instance's listings (NIP-50). It
+  serves only once it holds every listing its relay stores, read through the relay's own scan, then follows new
+  listings, deletions and the ban list, and takes its moderation's orders on a control socket. A search gets its results
+  in rank order, each event in the bytes the relay stored, then an EOSE, with no live updates; COUNT (NIP-45) counts the
+  listings its filters find together; an EVENT is refused. Each refusal names its rule, and its NIP-11 document gives
+  the limits it keeps. Its profile must give `budget.filtersPerRequest`, and its command line `-client-address-header`,
+  the header its front gives each client's address in, so each network and site spends a read budget of its own. A
+  changed profile is loaded again without a restart. Its log holds hourly counts, never a client's words, places, keys
+  or address (40b5a155d, 69610d521, 9c7bad1e7, a72b079f2, c5ae84bc3, c1bf55a11, 8e35eb6d5, 1ee508cbd, 9346c2918,
+  57ac20437, c66c7f881, a4bdd8de8).
+- **The relay module:** for a program that mirrors its relay or answers clients, `nostr` reads what a client sends
+  (`ParseClientMessage`) and writes a relay's EVENT, EOSE, CLOSED, NOTICE, OK and COUNT, and `ParseRelayMessageStored`
+  and `follow`'s `RunRaw` keep each event's JSON as its source gave it. `search/doc` and `search/index` keep those
+  bytes, and the index gives all it holds, drops what its relay no longer has, and counts several queries together
+  (169ede1e4, 371a5fbd8, b4c54a445, 61cf9bd55, af41a9e1b, 987e3aeb6, 6147bba50, 29b849001, 0774e9b09).
+- **The relay module:** the `area-matcher` command, which sends the alerts of a search a person saved while their app is
+  closed. A device leaves, renews and takes back a watch with requests its owner signs (NIP-98), each taken only once,
+  as NamusKitNostr's `AreaWatchRegistrar` sends them. The first new listing in the area alerts at once, and those that
+  come within the watch's quiet period alert together at its end: one sealed push through the operator's push relay,
+  naming the watch by a digest (`watch.AlertID`) and giving a count. A listing its seller deleted, that expired or that
+  the relay's moderation took down never alerts. A restart carries on from each watch's pace, so it neither drops an
+  alert that waits for its quiet period to end nor sends one early; one still waiting for the push relay as the matcher
+  stops is lost (21ac843b6, 6bcc32b5c, e688f8ead, 297527eec, 39cf0b35c, b9fab9ab6, 669eef8f7, 74eef9dd7, c91441444,
+  bd16b80b5).
+- **The relay module:** parts the matcher is made of: `removals`, which remembers the deletions and evictions a service
+  that follows a relay must honour; `replay`, a bounded memory of what was taken, each until it expires, which the blob
+  server's authorizations now use too; and a watch's pace (`watch.Pace`), which `watchstore` keeps beside the watch and
+  `watch.NewThrottle` carries on from. `push.IDRule.Takes` says whether a template takes an ID (b0fcc7706, e948ab66a,
+  7a49698c8, 75f02a2ce, fb4926da5, 376950470, 2fb75bfcc, 56c08cde1).
+- **The relay module:** the `mod-worker` command, a relay operator's moderation. It takes the reports wrapped to its
+  report key and the drafts the relay's own services write, opens a case for each, answers the reporter at once from the
+  operator's key, and deletes the report's wrap from the relay. It carries out staff's takedowns and bans: it seals what
+  a takedown removes into the case's evidence, bans and deletes it, evicts it from the search relay, publishes or
+  withdraws the operator's labels, and tells the author and the reporter privately. It carries out requests to vanish
+  (NIP-62), and a stuck one stays open in the queue. Each minute it checks the cases' clocks and posts each warning,
+  page and missed clock to the operator's webhook once, for whoever the rota names. It serves the data-rights export
+  route on loopback, and shreds case material whose retention, and any legal hold, has ended. It can't reach the write
+  policy's hold store, the blob server, a cache or the push relay yet, so a plan that needs one, as an automatic hold,
+  an approval and a rejection do, is refused whole before anything of it runs; and a takedown doesn't remove a listing's
+  photos yet: staff ban each by its hash. Its log holds hourly counts, and a fixed line for what fails (48b9a31ed,
+  b0ea08622, a9b0343e7, fb8a1abc3, ff0435c99, e5699a14d, 0ac6de095, 30fc5a2d9, 7a688dd58, c40a43997, eb4cf5803,
+  7119d2efd, c5c6c6055, 3d3eb234a, 756ef4056, 05033f2ee).
+- **The relay module:** staff give the moderation worker orders over a channel of its own (`staff`), on a private Unix
+  socket with no listening port, which each member reaches through SSH as their key's forced command; the command's
+  documentation gives the restricted `authorized_keys` line each key needs. Each request is signed by the member's own
+  key, which the worker's `control.members` lists, and recorded under their name before it's carried out; a takedown, a
+  rejection or a ban needs a reason from the operator's catalogue. `modctl` is the command a member runs on their own
+  machine: it lists the queue, shows a case, approves, rejects, takes down, bans, carries out a request to vanish, moves
+  or refers a ticket, and opens evidence, also what's sealed to the offline evidence key. Neither that key nor the
+  member's leaves the machine. It prints keys, events, addresses, devices and blobs as hashes that change each run,
+  unless `show -show` asks for the one case, and then quotes any value a terminal could act on. Other programs use
+  `staff.Client` (8c908ae86, 1d2ba00d5, 7681bd9e5, 81bfa4c86, 86c4e4721, 3f2206c18, 4524dd24f, 7b83eb10a, 97805c046,
+  84bdca0b8, eda3288ec, 01c38e0a6, 509064f17, 18fa7abcb).
+- **The relay module:** `render`, and the `relay-render` command, turn an instance file and its profiles into the files
+  a host runs the instance with: strfry's configuration and its write-policy plugin, one systemd unit for each module
+  with its limits, the hourly prune and its timer, the users and folders, the relay's NIP-11 document and the tunnel's
+  routes. `relay-render -against <folder>` prints how they differ from the files as they are. It deploys nothing. A
+  prune that hangs or is frozen is ended after 45 minutes, so it can't stop the next ones (71683d739, 8b07086a0,
+  52dd7ea0f, e0edd9c1b, a6549f7ce, 561536b03, ee5c173a4, 019a121f4, dae1e575a, a79b5a2e3).
+- **The relay module:** in a render, the services that share the relay's files (the relay and its write policy, its
+  prune, the search relay, the blob server and the moderation worker) run as one user, `<name>-services`, so each can
+  open the database, the ban list, the ticket drafts and the control sockets it shares; the gate and the push relay have
+  users of their own. Each unit keeps its service from seeing the folders, sockets and keys it has no use for, and from
+  tracing another or reading its memory. The services read the relay's stored events through its own scan, so a second
+  crowded with events is read whole. An instance's secrets must be in `/etc/relay/secrets`. The package's documentation
+  says what these walls leave, and which paths each command's configuration must name (4661098a8, 1970b1742, e597136b3,
+  e3103009e, 45ab5db4b, bfb25331b, c6cccec7a, be28dc93c, b2ed9f582).
+- **The relay module:** the render refuses what wouldn't run. It builds the write policy's profile with `relay-policy`'s
+  own rules, now the package `policy/rules`, so a profile the plugin can't build is refused at its path; and it refuses
+  a data folder systemd would read as another (`ErrDataFolderNotPlain`), and a search relay or a moderation worker with
+  no relay. It keeps each module's data in the folder the instance names (65e152b5b, 323a81a7c, 198fd008a, 3e1a48509,
+  6d6db435a).
+- **The relay module:** an instance file can give each module's limits of memory, processor time, tasks and open files
+  (`resources`), the catalogue in force for its write policy (`catalogue`), and the header its front gives each client's
+  address in (`clientAddressHeader`), which the relay may name and the search relay must. A name strfry can't match, one
+  with a capital letter, `^` or `_`, is refused, since the relay would count every client as one network; and the
+  rendered NIP-11 document publishes a network's write bucket only when the relay names a header (4c573ca09, 2cd9bc5e4,
+  a9a777cd5, c3316455f, 9f71bb8c6, bf91e482b, 323a81a7c).
+- **The relay module:** a write policy can screen text with its `content` rule: it reads an event's content, tags or
+  profile fields with a text screen, and refuses, holds or flags each class of finding. A refusal gives the configured
+  words, the rule and the field, never the text matched. It holds an event it couldn't read whole, refuses a profile
+  whose metadata isn't one whole JSON object, and refuses a reserved name from any key but the operators'. A flag
+  accepts the event and, with `relay-policy --drafts <folder>`, leaves a ticket draft for the moderation worker; a
+  listing with a very long identifier is flagged too. `relay/templates/policy/public-listings.json` is a profile to
+  start from for public listings, with a sample screen and empty lists of operators and moderators, and a profile's
+  `notes` say what to review in it (06e6e97a8, fdd6383a5, 757b2fba7, dead736a3, 79c8f9630, d1a8cd73f, b370583dd,
+  0e9f4f2ae, e8ff64633, 86209cc58, 33e729300).
+- **The relay module:** a catalogue may name its price bands (`priceBands`); one that names none uses the kits' standard
+  1-2-5 bands, and an empty list means none (85bb190c6).
+- **The relay module:** `notices.TicketUpdate` writes every ticket update the kits read: a failed ticket, an automated
+  decision, reasons with their details and each state of an appeal (0882301c4).
+- **The relay module:** parts its programs share: `httpserver`, one HTTP server with every time and size limit set,
+  which refuses a limit of zero; `relaylink`, how a program reads its relay; `webhook`, which posts JSON to an
+  operator's webhook with no redirect and no URL in any error; `webfolder`, whether an address stays in a server's
+  folder; `control.ListenSocket` and `DialSocket`, for a private socket with a protocol of its own; `keyfile.LoadFile`;
+  and one rule each for a service's URL, an https origin and a header's name (`config.IsServiceURL`, `IsOrigin`,
+  `IsFieldName`) and a public key (`nostr.IsPublicKey`) (49c99d9ca, 0a90b8ed5, 11cc67658, 9d526c431, 2937d555c,
+  0ec42522d, 15ef3bcea, dfac621d6, 7d5033beb, c965da440, dc8c48bbf).
+- **The relay module:** `harness`, test support that runs a whole relay for a test. `Start` runs strfry 1.1.3, built in
+  Docker from its pinned release, with the real write policy as its plugin; `StartFake` runs the same flow on a stand-in
+  for strfry, with the same write policy and no Docker. What the modules rely on strfry to do is recorded in
+  `relay/harness/testdata/strfry-facts.json`, and the stand-ins and the kits' store-rules vectors are held to it
+  (2578a781a, 22d4b9a68, 86f171a42, 813b0e123, cd9681883, 89cf9aacc, c5ae05abc, 1ed681c90).
+- **The relay module:** end-to-end tests show the modules work together: a listing posted, found by search, approved,
+  taken down, deleted by its seller and kept out of a restored backup; a report and its answers; a request to vanish; a
+  listing held once enough known people report it; a saved search's alerts; a stranger's push proved by a gift wrap; and
+  a monitor's alerts. They run on a fake relay in every test run, and on strfry itself only in CI's harness job
+  (7eb8135c5, 0b158ba40, a224b0b54, 557411324, 145cb340d, 0773084e8, 39cf067d1, 3bb6d3900, 912330cfd).
+- **The relay module:** fuzz tests, with checked-in seeds that a plain `go test` replays, hold every strict reader in
+  `relay/` to its documentation: Nostr's messages and credentials, the write policy, uploads, search texts, reports,
+  profiles, configurations, the staff channel, the journals and the render. `testkit.Never` checks that a log holds none
+  of a test's keys, addresses, places, words or events, and each command has a test built on it (afcf1c1ee, 9ef974242,
+  8f6cf8924, 26d810df4, ebd27d6bb, a71924c07, 4b1b7c86d, 997343731, 5a924c214, 71644e658, 7f6bb9e35, 34ea21212,
+  69bf11bab, 8f062070c, 1da698ed4, 597e76140).
+- **The relay module:** its tests read the kits' relay vectors, 24 of the 26 areas and 705 of the 728 cases, so they
+  fail where the relay and the kits disagree. App Attest's client data and push passes wait for the gate and push relay
+  that read them, and a layout test fails when an area is neither read nor listed with its reason (537ad2141, f4b64618b,
+  d437f31bf, 097434e41, 8d73f9a45, 6e4dffa84, 83a7243f0, 8fd2ebace, cd1f8feed, 782cbdd3b, d7c60499d, 27cd151e2,
+  b27f9adf5, 9e0f3f9f6, 44164ab74, 0882301c4, 08789bb28, c791fd377, 527c055d8, 35647263f, 4af17bf63, d2604ce4b,
+  22d4b9a68).
+- **NamusKitListings:** `ListingVisibility` decides which listings a person sees, from NamusKitModeration's
+  `VisibilityPolicy`, their block list and what the operator denies and labels. Give it to `AreaListingService`, and its
+  searches and reads leave out blocked sellers and words, and listings the operator removed or holds; one behind a
+  warning comes with the new `Listing.warning`, for the screen to show first. People still read their own listings, with
+  the decision on them (e8ad71e19, 59c6339ee).
+- **NamusKitListingsNostr:** `NostrListingService` takes the app's moderation (`NostrListingService.Moderation`): the
+  policy, the person's block list and the app's `OperatorFeed`. Its searches then leave out what the policy hides, and
+  the operator's public labels "removed", "held" and "warning" become each listing's `ListingModeration`
+  (`ListingModerationLabels`), with no reasons, which a public label never carries (8119471e7, 88e4f1f3f).
+- **NamusKitListingsUI:** `ListingWords.reportCatalogue(locale:)` gives the six reasons to report a listing as a
+  `ReportCatalogue`, a report desk's fallback. Report a listing with NamusKitModerationUI's `ReportFiling` on the new
+  `Listing.reportSubject`, as the listings guides show (431db84e9, 7e47fdf30).
+- **The repository:** CI's macOS job and the release gate first run a short suite by itself, `MachineCanaryTests`, which
+  checks what the drawn tests assume of the Mac they run on. If it's red, that Mac differs from what they assume, and
+  your change is probably not the cause: the failure says what differs and which tests it breaks, with the Mac's macOS
+  version, motion and transparency settings and display scale, and the whole suite doesn't run. The iOS job builds and
+  tests in steps of their own, and the release gate's iOS run is unsigned, as CI's is (d947123ef, 485c0ed48, be628cb86,
+  00563bcfe, 65ac28170).
+- **The repository:** a CI job, started by hand only, runs the relay module's tests against strfry itself, with Docker
+  required (03b8c1d7f, 02dc05569).
+
+### Changed
+
+- **NamusKitListings:** a listing's moderation is a `ListingModeration`, which holds NamusKitModeration's
+  `ModerationDecision` beside the fields at fault and the category the listing was moved from, so an app handles one
+  decision type for everything it shows. Source break: the kit's own `ModerationDecision` is gone; import
+  NamusKitModeration for it. "Recategorized" is now the `amended` outcome, and an appeal's end its `deadlineDate`
+  (9096099b1, 6aa6c47df).
+- **NamusKitListings:** a listing is reported through NamusKitModeration's `ReportDesk`, on `Listing.reportSubject`, and
+  no longer through the listing service: `InMemoryListingService` now throws `unsupported` for a report, as every other
+  service does (2ec42bea5, 784fd4bd4).
+- **NamusKitListings:** a listing centre's files are version 2. A store from 0.1.0 opens as before, but a report it had
+  queued offline is dropped unsent, with a notice in the log. 0.1.0 leaves version 2's files as they are (2ec42bea5).
+- **NamusKitListingsNostr:** the operator's labels are read only through the `OperatorFeed` given in
+  `NostrListingService.Moderation`. After upgrading, give the service its `Moderation`, or its listings carry no
+  decision: the moderators' keys in its configuration are no longer read, nor labels in the earlier namespace's own
+  outcome words, with their reasons (88e4f1f3f).
+- **NamusKitNostr:** `InMemoryRelay` keeps an event that expires after it's kept, as strfry does: it stays in
+  `storedEvents` and keeps out an older version of its address, and an expired event sent again is refused as expired,
+  not as a duplicate. A subscription and a fetch still leave expired events out (e813ff939).
+- **Relay vectors:** store-rules' expiry cases describe a relay that keeps an expired event until it deletes it:
+  `an-expired-event-stays-kept` and `an-expired-version-keeps-out-an-older-one` replace `an-event-leaves-at-its-expiry`
+  and `an-expired-version-gives-way-to-an-older-one`, so a relay's tests that read the vectors need the new names. The
+  listing-reasons cases give the relay templates' real rule names and words; what each is read as is unchanged
+  (e813ff939, 5a1dd3b38).
+- **The relay module:** `relay/templates/search/listings.json` gives the limits a search relay's profile requires, among
+  them `budget` and `maxMessage` (a72b079f2, 1ee508cbd).
+- **The relay module:** the size rule names the tag it refuses, as in `[size.tag-value@title]`, so an app can show which
+  part of a listing is too long (8e1eab9d3).
+- **The relay module:** a program's log holds what goes wrong, not what goes right: `follow` hands its states to
+  `OnState` alone, and `reload` logs only a load that fails, so `relay-policy` writes no line as its rules or ban list
+  change (b936b2c9b, 20dc25ed4).
+- **The relay module:** source breaks for a program built on its packages: `profile.Options.Secret` says only whether
+  the instance names a secret, and gives no path; `quota.New` takes `func() quota.Stored`; and `watch.NewThrottle` takes
+  a `watch.Pace` (d82f62277, 8d5769758, fb4926da5).
+- **The repository:** the documentation website's pictures are AVIF, about a sixth of the size they were as PNG, so
+  adding the package downloads less once the site is published with them (e4418234c).
+
+### Deprecated
+
+- **NamusKitListings:** the names 0.1.0 had for a listing's moderation and reports keep working for one minor version,
+  and each one's message names what replaces it: `ListingModeration`'s `outcome`, `reasons`, `decisionDate`,
+  `isAutomated` and `appeal` (use `decision`), `recategorized` (use `amended`), an appeal's `endDate` (use
+  `deadlineDate`), `InMemoryListingService.decide` with a bare decision, and `AreaListingService`'s `hiding:` (use
+  `visibility:`). `ListingReport`, `ListingCenter.report`, `ListingService.report` and the requests' `report` cases
+  report nothing and throw `ListingsError.unsupported`: use `ReportDesk.file(_:)` (6aa6c47df, e8ad71e19, 2ec42bea5,
+  784fd4bd4).
+- **NamusKitListingsNostr:** `NostrListingService.Configuration.moderators`, `ListingEventFormat.moderationNamespace`,
+  and `ListingEventCodec`'s `label(_:for:by:)` and `decision(from:)`: use `NostrListingService.Moderation` and
+  `ListingModerationLabels` (88e4f1f3f).
+- **NamusKitListingsUI:** `ListingWords.reportReasons`: use `ListingWords.reportCatalogue(locale:)` (431db84e9).
+
+### Fixed
+
+- **The relay module:** a relay takes priced listings as the kits write them. Its listing rules refused every priced kit
+  listing, at its price's band labels; they now accept the bands the price, or its range, reaches, and read required
+  attributes from the listing's `spec` tags (85bb190c6, 3c15ff880).
+- **The relay module:** a price range's upper amount (`price_max`) is checked: one below the price or with too many
+  digits is refused, and a range that reaches outside its category's usual prices is held for review (53f94605e,
+  753b74db8).
+- **The relay module:** a search for a number, such as 100, no longer finds every listing whose price falls in the band
+  from 100. A price's band labels still match exactly as labels (17b41b386).
+- **The relay module:** `relay-policy` refuses a banned event from the very next one it's asked about. Before, a listing
+  sent again within a second of its takedown could be taken and stay on the relay (409b91e30).
+- **The relay module:** when two members of staff decide one case at once, only the first decision is carried out: the
+  second bans, deletes and tells no one. `executor.Run` refuses such a plan before its first step (`executor.ErrStale`),
+  and a request to vanish taken twice at once is carried out once (b9e9d2507, 6ec453636).
+- **The relay module:** `relay-monitor` finishes and records the alerts it's sending as it stops, so its operator isn't
+  told twice after a restart (317be0f53).
+- **The relay module:** intake never picks a report catalogue's words in another script: someone whose languages are
+  Simplified Chinese, then English, gets English, not Traditional Chinese. And a report of a listing's photo keeps the
+  listing it belongs to (9e0f3f9f6, 44164ab74).
+- **The relay module:** `nostr` reads the `replaced:` and `deleted:` answers relays give as reasons with those codes, as
+  the kits do, not as plain words (8fd2ebace).
+- **The relay module:** a photo's address with a port and no host, such as `https://:443/x.jpg`, is refused in a listing
+  (53ab84a8d).
+- **The relay module:** a file it refuses is refused alike on every reading and within the same bounds: a push profile
+  or template set gives at most 16 faults, and a report catalogue's and a blob server's faults keep one order. A word
+  that only ends in "bearer", as in `bearerbearer <token>`, isn't taken for an inline bearer token, and a ticket draft
+  that couldn't be written back is refused as it's read (971be186c, ca481b755, 29422a706, 4e2b104aa, 1604e8ded).
+- **NamusKitUITesting:** a test run that draws many views off screen no longer stops the process: each view is let go of
+  before its drawing returns, where thousands stayed in memory before (7ac367b97).
+
+### Security
+
+- **The relay module:** every HTTP server sets its header, read, write and idle timeouts and a header size limit, and
+  bounds each request's body; the blob server reads none past the largest blob or report it accepts. Layout tests refuse
+  a server without these bounds (bdd681063, eaaa75956, 1cc8efbfd).
+- **The relay module:** what strangers send can no longer fill a service's memory. The write policy's facts are bounded
+  (`relay-policy --max-facts`, a million by default, and `--max-held-bytes`, 256 MiB): past the first it forgets only
+  facts whose loss makes no rule looser, and keeps taking what its rules accept; past the second it refuses only an
+  event to hold. A blob server keeps at most `maxStoredBlobs` blobs for each namespace, a million by default, and
+  answers 507 past it; the case journal (`MaxCases`, `MaxTraces`) and the evidence store (`MaxObjects`) refuse past
+  theirs with `ErrFull`. A journal or index that already holds more still opens (d65ff3ca8, c94859c72, c0623e32c,
+  c494f5967, 8d5769758, 002fe7fdf, 0373687ed, f4fc74055, 13ff2cd8c).
+- **The relay module:** a blob server's list of a key's blobs reads only that key's own, so asking for lists can't slow
+  the server for everyone (9dbc2efcf).
+- **The relay module:** a listing's photo whose address starts with an accepted photo server's folder but leaves it as a
+  browser reads it, by `..`, `%2e%2e` or a backslash, is refused, and so is a tag's URL that ends in `..` and a space
+  (2937d555c).
+- **The relay module:** a control socket or its folder that belongs to another user is refused (`ForeignOwner`), so
+  another user's socket can't stand in for a service. A control command run as root now refuses the services' sockets:
+  run it as their user (41f3689dd).
+- **The relay module:** only `keyfile` reads the path of a secret's file (d82f62277).
+
 ## [0.1.0] - 2026-12-31
 
 The kits had no versions before 0.1.0 and were used from `main`. This section lists what changed on `main` after commit
