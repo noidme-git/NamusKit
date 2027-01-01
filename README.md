@@ -422,14 +422,14 @@ moderation, backups and monitoring. They work for any app: its hosts, word lists
 operator gives. They're part of this repository under the same licence, but not of the Swift package, so an app that
 links a kit builds none of them.
 
-They need Go 1.26 or later, and no Apple platform. From the repository's root, this checks and tests them all, with no
-network but what Go needs to fetch the two modules they depend on, and no server:
+They need Go 1.26 or later, and no Apple platform. From the repository's root, this checks and tests them all. Once Go
+has fetched the two modules they depend on, it needs no network, and no relay running:
 
 ```sh
 go vet ./relay/... && go test ./relay/...
 ```
 
-Nothing deploys from this repository: no script, test or CI job reaches anyone's server. An operator builds the
+Nothing deploys from `relay/`: no package, test or CI job there reaches anyone's server. An operator builds the
 commands and runs them with settings of their own. [docs/KITS.md](docs/KITS.md#relay-modules) lists the packages by
 level, and [relay/README.md](relay/README.md) says how they're built and the rules they follow.
 
