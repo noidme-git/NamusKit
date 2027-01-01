@@ -266,9 +266,15 @@ func signedListing(t *testing.T, seller nostrtest.Signer, identifier, title, des
 	return signedBy(t, seller, 30402, description, append(tags, more...)...)
 }
 
+// searchRelay is a search relay running beside a relay, as a client searches it, and the path of its control socket.
+type searchRelay struct {
+	*Relay
+	control string
+}
+
 // startSearch runs search-relay beside relay, on the kit's template, until the test ends, and gives it as a relay a
 // client searches.
-func startSearch(t *testing.T, relay *Relay) *Relay {
+func startSearch(t *testing.T, relay *Relay) searchRelay {
 	t.Helper()
 	at, err := url.Parse(relay.URL())
 	if err != nil {
@@ -292,15 +298,16 @@ func startSearch(t *testing.T, relay *Relay) *Relay {
 			t.Fatal(err)
 		}
 	}
-	runBeside(t, port, "search-relay", "-instance", filepath.Join(folder, "instance.json"),
-		"-control", filepath.Join(folder, "control.sock"), "-bans", relay.BanList(),
+	control := filepath.Join(folder, "control.sock")
+	runBeside(t, onPort(port), built(t, "search-relay"), "-instance", filepath.Join(folder, "instance.json"),
+		"-control", control, "-bans", relay.BanList(),
 		"-relay-max-message", strconv.Itoa(maxMessage), "-client-address-header", "x-client-address",
 		"-scan", string(asJSON(t, append(relay.Command(t), "scan"))))
-	return &Relay{url: "ws://[::1]:" + strconv.Itoa(port)}
+	return searchRelay{Relay: &Relay{url: "ws://[::1]:" + strconv.Itoa(port)}, control: control}
 }
 
 // finds are the saws a search for words finds now.
-func finds(t *testing.T, search *Relay, words string) []nostr.Event {
+func finds(t *testing.T, search searchRelay, words string) []nostr.Event {
 	t.Helper()
 	answer := search.Read(t, nostr.Filter{Search: &words, Tags: map[string][]string{"t": {"saws"}}})
 	if answer.Refusal != "" {
@@ -311,7 +318,7 @@ func finds(t *testing.T, search *Relay, words string) []nostr.Event {
 
 // awaitFound is what a search for words finds once it finds anything, as the search relay follows its relay; or
 // nothing, when it found nothing for answerWithin.
-func awaitFound(t *testing.T, search *Relay, words string) []nostr.Event {
+func awaitFound(t *testing.T, search searchRelay, words string) []nostr.Event {
 	t.Helper()
 	// A search every half second stays within the template's read budget, 60 in 20 seconds for each network.
 	for began := time.Now(); time.Since(began) < answerWithin; time.Sleep(2 * retryAfter) {
@@ -322,9 +329,10 @@ func awaitFound(t *testing.T, search *Relay, words string) []nostr.Event {
 	return nil
 }
 
-// blobServer is a blob server running beside a relay, by its port.
+// blobServer is a blob server running beside a relay: its port, and the path of its control socket.
 type blobServer struct {
-	port int
+	port    int
+	control string
 }
 
 // startBlobServer runs blob-server beside relay until the test ends, on the kit's public-images template, but that it
@@ -332,13 +340,14 @@ type blobServer struct {
 func startBlobServer(t *testing.T, relay *Relay) blobServer {
 	t.Helper()
 	port, folder := testPort(t), socketFolder(t)
+	control := filepath.Join(folder, "control.sock")
 	profile := edited(t, imagesTemplate, func(profile map[string]any) {
 		profile["safety"].(map[string]any)["servePending"] = true
 	})
 	config := asJSON(t, map[string]any{"v": 1, "listen": net.JoinHostPort("::1", strconv.Itoa(port)),
 		"namespaces": []map[string]any{{"name": "photos", "hosts": []string{photoHost},
 			"store": filepath.Join(folder, "photos"), "profile": "photos.json", "bans": relay.BanList(),
-			"drafts": filepath.Join(folder, "drafts"), "control": filepath.Join(folder, "control.sock"),
+			"drafts": filepath.Join(folder, "drafts"), "control": control,
 			"relay": map[string]any{"url": relay.URL(), "maxMessage": maxMessage,
 				"scan": append(relay.Command(t), "scan")}}}})
 	for name, data := range map[string][]byte{"photos.json": profile, "config.json": config} {
@@ -346,8 +355,8 @@ func startBlobServer(t *testing.T, relay *Relay) blobServer {
 			t.Fatal(err)
 		}
 	}
-	runBeside(t, port, "blob-server", "-config", filepath.Join(folder, "config.json"))
-	return blobServer{port: port}
+	runBeside(t, onPort(port), built(t, "blob-server"), "-config", filepath.Join(folder, "config.json"))
+	return blobServer{port: port, control: control}
 }
 
 // blobAnswer is the blob server's answer to one request.
@@ -449,13 +458,24 @@ func socketFolder(t *testing.T) string {
 	return folder
 }
 
-// runBeside builds the module's command named and runs it with args, as a service beside the relay, until the test
-// ends, when it's told to stop, and must exit with 0. It returns once the command listens on port, and fails the test,
-// with the end of what the command wrote to its standard error, when it exits first or doesn't listen within a while.
-func runBeside(t *testing.T, port int, name string, args ...string) {
+// built builds the module's command named, and gives its program's path.
+func built(t *testing.T, name string) string {
 	t.Helper()
-	errs := &tail{most: errorTail}
-	service := exec.Command(filepath.Join(Build(t, Native(), name), name), args...)
+	return filepath.Join(Build(t, Native(), name), name)
+}
+
+// onPort is the address of a service on port of the host's IPv6 loopback.
+func onPort(port int) net.Addr {
+	return &net.TCPAddr{IP: net.IPv6loopback, Port: port}
+}
+
+// runBeside runs program, one of the module's commands, with args, as a service beside the relay, until the test
+// ends, when it's told to stop, and must exit with 0. It returns once the command listens at at, and fails the test,
+// with the end of what the command wrote to its standard error, when it exits first or doesn't listen within a while.
+func runBeside(t *testing.T, at net.Addr, program string, args ...string) {
+	t.Helper()
+	name, errs := filepath.Base(program), &tail{most: errorTail}
+	service := exec.Command(program, args...)
 	service.Stderr = errs
 	if err := service.Start(); err != nil {
 		t.Fatal(err)
@@ -474,7 +494,7 @@ func runBeside(t *testing.T, port int, name string, args ...string) {
 		}
 	}
 	for began := time.Now(); ; {
-		conn, err := net.Dial("tcp", net.JoinHostPort("::1", strconv.Itoa(port)))
+		conn, err := net.Dial(at.Network(), at.String())
 		if err == nil {
 			_ = conn.Close()
 			break
