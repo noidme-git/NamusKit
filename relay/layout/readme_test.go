@@ -294,8 +294,8 @@ func TestDocumentsStateTheirRules(t *testing.T) {
 func TestPackageListRules(t *testing.T) {
 	byLevel := map[string][]string{"atom": {"bans", "nostr"}, "molecule": {"gate"}, "organism": {"cmd/relay"},
 		"template": {"templates/blob"}}
-	const atoms, rest = "## Relay modules\n\nPackages, with `go list`.\n\n### Atoms\n\n- Bans: `bans`.\n- Events: `nostr`.\n",
-		"\n### Molecules\n\n- `gate`\n\n### Organisms\n\n- `cmd/relay`\n\n### Templates\n\n- `templates/blob`\n"
+	const atoms, rest = "## Relay modules\n\nPackages, with `go list`.\n\n### Atoms\n\n- Bans: `bans`.\n- Events: " +
+		"`nostr`.\n", "\n### Molecules\n\n- `gate`\n\n### Organisms\n\n- `cmd/relay`\n\n### Templates\n\n- `templates/blob`\n"
 	tests := []struct {
 		name string
 		text string

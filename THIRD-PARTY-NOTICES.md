@@ -158,7 +158,12 @@ They aren't held in the repository, and each comes with its own notices.
 - [nostr-tools](https://github.com/nbd-wtf/nostr-tools), released into the public domain under the Unlicense, which
   only the conformance check in `Tools/nostr-conformance` installs, with the packages its README lists.
   `Tests/NamusKitNostrTests/Molecules/NIP44ExtendedLengthVectors.swift` holds payloads it sealed, and
-  `relay/seal/nip44_test.go` the same payloads' checksums.
+  `relay/seal/nip44_test.go` the same payloads' checksums; [`relay/seal/nip19_test.go`](relay/seal/nip19_test.go)
+  holds pointers it encoded.
+- [strfry](https://github.com/hoytech/strfry) 1.1.3, under the GNU General Public License, version 3, which only the
+  relay parts' harness builds, in Docker, from the source
+  [`relay/harness/Dockerfile.strfry`](relay/harness/Dockerfile.strfry) pins, with the Ubuntu packages it names.
+  Nothing here holds or publishes strfry or that image, and no relay part includes its code.
 
 ### Go modules of the relay parts
 
