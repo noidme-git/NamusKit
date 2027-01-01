@@ -7,7 +7,7 @@ import Testing
 @testable import NamusKitUI
 
 /// What the suite's drawn tests assume of the Mac they run on. CI's macOS job and the release gate run this suite by
-/// itself before the whole one, so a Mac that differs stops the run in its first minutes, with the difference and what
+/// itself before the whole one, so a Mac that differs stops the run soon after the build, with the difference and what
 /// it breaks at the end of the log, not as a hundred failures in tests of something else. Each failure also says what
 /// the Mac reports of itself.
 ///

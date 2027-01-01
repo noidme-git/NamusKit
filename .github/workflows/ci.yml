@@ -133,8 +133,8 @@ jobs:
           osascript -l JavaScript Tools/ci/drawing-settings.js
       - name: Build
         run: swift build --build-tests
-      # What the drawn tests assume of the Mac they run on, by itself: where this Mac differs, the job stops here, in
-      # its first minutes, and the log ends with the difference and what it breaks.
+      # What the drawn tests assume of the Mac they run on, by itself: where this Mac differs, the job stops here,
+      # seconds after the build, and the log ends with the difference and what it breaks.
       - name: Test what the drawn tests assume of this Mac
         run: swift test --skip-build --filter MachineCanaryTests
       # Swift Testing starts every test case of a bundle at once unless it's given a width: thousands of drawn tests
