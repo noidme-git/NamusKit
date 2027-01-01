@@ -805,18 +805,28 @@ func reportOf(listing nostr.Event, id string, at time.Time) nostr.Event {
 		Content: reportText}
 }
 
-// messagesTo are the private messages the relay serves mailbox's holder that are from the operator, as their app
-// opens them: by the state of the ticket each tells of, "" for one that tells of none.
-func messagesTo(t testing.TB, relay safetyRelay, mailbox *contracttest.Mailbox,
-	operator string) map[string]nostr.Event {
+// checkMessages checks that the private messages the relay serves mailbox's holder, as their app opens them, are each
+// from the operator and say want: each text once, and no other message. It gives them in want's order.
+func checkMessages(t testing.TB, relay safetyRelay, mailbox *contracttest.Mailbox, operator string,
+	want ...string) []nostr.Event {
 	t.Helper()
-	messages := map[string]nostr.Event{}
+	var said []string
+	byText := map[string]nostr.Event{}
 	for _, event := range relay.read(t, wrapsTo(mailbox.PublicKey())).Events {
 		opened := succeeded(mailbox.Unwrap(context.Background(), event))(t)
 		if opened.Seal.PubKey != operator || opened.Rumor.PubKey != operator {
 			t.Error("a message isn't from the operator's key")
 		}
-		messages[strings.Join(opened.Rumor.TagValues("state"), ",")] = opened.Rumor
+		said = append(said, opened.Rumor.Content)
+		byText[opened.Rumor.Content] = opened.Rumor
+	}
+	slices.Sort(said)
+	if !slices.Equal(said, slices.Sorted(slices.Values(want))) {
+		t.Fatalf("the messages say %q, want %q, each once", said, want)
+	}
+	messages := make([]nostr.Event, len(want))
+	for i, text := range want {
+		messages[i] = byText[text]
 	}
 	return messages
 }
@@ -856,11 +866,9 @@ func reportFlow(t *testing.T, relay safetyRelay) {
 		t.Errorf("the case stands %s, want acknowledged", state)
 	}
 	checkServed(t, relay, "the report, once taken", false, report)
-	messages := messagesTo(t, relay, reporter, desk.operator.PublicKey())
-	acknowledged, found := messages["acknowledged"]
-	if !found || len(messages) != 1 {
-		t.Fatalf("the reporter has %d messages, want the acknowledgement alone", len(messages))
-	}
+	operator := desk.operator.PublicKey()
+	acknowledged := checkMessages(t, relay, reporter, operator, "reporter-acknowledged "+ticket)[0]
+	checkTag(t, acknowledged, "state", "acknowledged")
 	checkTag(t, acknowledged, "ticket", ticket)
 	checkTag(t, acknowledged, "due", strconv.FormatInt(result.Case.Trail[0].At.Add(resolveWithin).Unix(), 10))
 	checkTag(t, acknowledged, "digest", hex.EncodeToString(digestOf(fmt.Sprintf(
@@ -877,16 +885,13 @@ func reportFlow(t *testing.T, relay safetyRelay) {
 	checkServed(t, relay, "the listing taken down", false, listing)
 	relay.pass(banListRead)
 	publishRefused(t, relay, listing, "bans.address")
-	decided, found := messagesTo(t, relay, reporter, desk.operator.PublicKey())["decided"]
-	if !found {
-		t.Fatal("the reporter wasn't told the decision")
-	}
+	decided := checkMessages(t, relay, reporter, operator, "reporter-acknowledged "+ticket,
+		"reporter-removed "+ticket)[1]
+	checkTag(t, decided, "state", "decided")
 	checkTag(t, decided, "ticket", ticket)
 	checkTag(t, decided, "outcome", "removed")
-	told := messagesTo(t, relay, contracttest.NewMailbox("seller", nil, now, wrap.Options{}), desk.operator.PublicKey())
-	if len(told) != 1 {
-		t.Errorf("the seller has %d messages, want the decision alone", len(told))
-	}
+	checkMessages(t, relay, contracttest.NewMailbox("seller", nil, now, wrap.Options{}), operator,
+		"author-removed "+ticket)
 }
 
 // banListRead is long enough for the write policy to have read a change of its ban list, which it looks at once a
@@ -900,7 +905,7 @@ type blobHouse struct {
 	life  *bloblife.Lifecycle
 }
 
-// newBlobHouse opens an empty blobHouse that refuses what reader's ban list bans.
+// newBlobHouse opens an empty blobHouse that refuses what relay's ban list bans.
 func newBlobHouse(t *testing.T, relay safetyRelay) blobHouse {
 	t.Helper()
 	reader := succeeded(banfile.OpenReader(relay.banList, reload.Options{Now: relay.clock.Now}))(t)
