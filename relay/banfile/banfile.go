@@ -25,8 +25,9 @@
 // of a line with no newline: readers leave it out, and the next writer cuts it off before it appends, and logs that it
 // did. Any other last line with no newline stays, as package bans reads it: a whole line, as an editor may save it,
 // is read, and anything else is skipped and counted. The next writer ends it with a newline before it appends, and
-// logs that it did, so neither the line nor what was put at the path is cut away. A new list is made readable and writable by its owner alone (mode 0600), since it may name networks, which can
-// point at people; a list already there keeps its mode. The lock is flock(2)'s, as Linux, macOS and the BSDs give it.
+// logs that it did, so neither the line nor what was put at the path is cut away. A new list is made readable and
+// writable by its owner alone (mode 0600), since it may name networks, which can point at people; a list already there
+// keeps its mode. The lock is flock(2)'s, as Linux, macOS and the BSDs give it.
 //
 // Level: organism.
 package banfile
@@ -144,10 +145,10 @@ func NewWriter(path string, log func(line string)) *Writer {
 
 // Append adds entries at the file's end, in their order, each a line following the one before, and returns once they
 // are synced to the disk. It makes the file when it isn't there. It cuts off what a writer stopped in the middle of its
-// write left, ends any other last line that has no newline, and logs either. Append refuses an entry package bans refuses, naming it by its place, and a file
-// whose lines hold no entry, with ErrUnreadable, and then writes nothing. When a write fails, the entries before the
-// one it failed on may be in the file: appending them again is harmless, since the latest entry for a value is the one
-// in force.
+// write left, ends any other last line that has no newline, and logs either. Append refuses an entry package bans
+// refuses, naming it by its place, and a file whose lines hold no entry, with ErrUnreadable, and then writes nothing.
+// When a write fails, the entries before the one it failed on may be in the file: appending them again is harmless,
+// since the latest entry for a value is the one in force.
 func (w *Writer) Append(entries ...bans.Entry) error {
 	if len(entries) == 0 {
 		return nil
