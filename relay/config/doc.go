@@ -10,8 +10,8 @@
 // The rules for the names, paths and URLs those files give, each checked by every package that reads one: IsName for
 // a plain name, such as an instance's or a secret's; IsAppName for an app's name, as the modules several apps share
 // know it; IsRelativePath for a file beside the one that names it; IsAbsolutePath and Overlaps for a folder or a file
-// on a host; IsHostname for a hostname; IsOrigin for the https origin a service is reached at; and IsServiceURL for a
-// URL a program sends requests to. A package's own vocabulary, such as a push template set's names for its templates
+// on a host; IsHostname for a hostname; IsFieldName for a header's name; IsOrigin for the https origin a service is
+// reached at; and IsServiceURL for a URL a program sends requests to. A package's own vocabulary, such as a push template set's names for its templates
 // and classes, keeps the package's own rule.
 //
 // A Scope resolves a profile's references. A secret's value never sits in a profile or an instance file, only the

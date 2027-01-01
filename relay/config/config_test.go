@@ -388,6 +388,20 @@ func TestOverlaps(t *testing.T) {
 	}
 }
 
+// IsFieldName is the one rule for an HTTP field's name, such as the client-address header the instance file and the
+// search relay's command line name: RFC 9110's token, any of its marks and either case.
+func TestFieldNames(t *testing.T) {
+	for text, want := range map[string]bool{
+		"x-client-address": true, "X-Client-Address": true, "x": true, "0": true, "!#$%&'*+-.^_`|~09azAZ": true,
+		"": false, "x client": false, "x-client:": false, "x\tclient": false, "x\r\nhost": false, `x"client"`: false,
+		"x(client)": false, "x/client": false, "x,client": false, "x@client": false, "x-clïent": false, "x\x7f": false,
+	} {
+		if got := config.IsFieldName(text); got != want {
+			t.Errorf("IsFieldName(%q) = %v, want %v", text, got, want)
+		}
+	}
+}
+
 // IsHostname is the one rule for a hostname a file gives: lower-case DNS labels with no port, final dot or wildcard,
 // and not an address. One label is a hostname; a package that wants a name under a domain asks for a dot itself.
 func TestHostnames(t *testing.T) {

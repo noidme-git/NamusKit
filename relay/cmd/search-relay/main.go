@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/banfile"
+	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/control"
 	"github.com/noidme-git/NamusKit/relay/counts"
 	"github.com/noidme-git/NamusKit/relay/follow"
@@ -133,9 +134,8 @@ func readFlags(args []string) (setup, error) {
 	case given.clientHeader == "":
 		return setup{}, errors.New("-client-address-header is required: the header the relay's front gives each " +
 			"client's address in")
-	case !isFieldName(given.clientHeader):
-		return setup{}, errors.New("-client-address-header is a header's name: letters, digits and " +
-			fieldNameMarks)
+	case !config.IsFieldName(given.clientHeader):
+		return setup{}, errors.New("-client-address-header is a header's name: letters, digits and !#$%&'*+-.^_`|~")
 	case socketOnly:
 		return given, nil
 	}

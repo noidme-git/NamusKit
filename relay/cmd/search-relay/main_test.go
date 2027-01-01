@@ -622,6 +622,9 @@ func TestTheCommandRefusesWhatItCantRun(t *testing.T) {
 		{"a client address header that isn't a header's name", with("-client-address-header", "x client"), false, 2,
 			"search-relay: -client-address-header is a header's name: letters, digits and !#$%&'*+-.^_`|~\n" +
 				usage + "\n"},
+		{"a client address header with the colon that ends its name", with("-client-address-header", "x-client:"),
+			false, 2, "search-relay: -client-address-header is a header's name: letters, digits and " +
+				"!#$%&'*+-.^_`|~\n" + usage + "\n"},
 		{"an argument that isn't a flag", append(c.args(), "more"), false, 2,
 			"search-relay: an argument that isn't a flag\n" + usage + "\n"},
 		{"a flag it doesn't take", append(c.args(), "-config", c.path), false, 2,

@@ -102,6 +102,20 @@ func IsHostname(text string) bool {
 	return strings.Trim(labels[len(labels)-1], "0123456789") != ""
 }
 
+// IsFieldName reports whether text is an HTTP field's name, a header's, as a file or a command line the relay reads
+// gives one: one or more ASCII letters, digits and the marks RFC 9110 lets a token hold (section 5.6.2), so it holds no
+// space and no colon, which ends a field's name. Case means nothing in one, and either is taken. What takes a name in
+// one case alone, or can't match every mark, checks that too: the instance file's rule for strfry is package
+// instance's.
+func IsFieldName(text string) bool {
+	for _, c := range []byte(text) {
+		if !isAlphanumeric(c) && strings.IndexByte("!#$%&'*+-.^_`|~", c) < 0 {
+			return false
+		}
+	}
+	return text != ""
+}
+
 // IsServiceURL reports whether text is a URL a program of the relay sends requests to, as a file the relay reads
 // gives one, such as a webhook's, a canary's or an alert's: https, or http only to a loopback address written as one,
 // so cleartext goes no further than the machine, as package ws takes ws:// only to one; with a host, and no user

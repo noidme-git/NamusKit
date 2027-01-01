@@ -157,6 +157,7 @@ func FuzzNames(f *testing.F) {
 	appName := regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 	relativePath := regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(/[A-Za-z0-9][A-Za-z0-9._-]{0,63})*$`)
 	labels := regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$`)
+	fieldName := regexp.MustCompile("^[A-Za-z0-9!#$%&'*+.^_`|~-]+$")
 	lastAllDigits := regexp.MustCompile(`(^|\.)[0-9]+$`)
 	isHostname := func(text string) bool {
 		return len(text) <= 253 && labels.MatchString(text) && !lastAllDigits.MatchString(text)
@@ -178,6 +179,7 @@ func FuzzNames(f *testing.F) {
 			{"IsRelativePath", config.IsRelativePath(text), relativePath.MatchString(text)},
 			{"IsAbsolutePath", config.IsAbsolutePath(text), isAbsolute(text)},
 			{"IsHostname", config.IsHostname(text), isHostname(text)},
+			{"IsFieldName", config.IsFieldName(text), fieldName.MatchString(text)},
 			{"IsOrigin", config.IsOrigin(text), isOrigin(text)},
 		}
 		for _, each := range rules {

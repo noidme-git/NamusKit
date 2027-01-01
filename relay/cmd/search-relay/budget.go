@@ -63,17 +63,3 @@ func clientAddress(r *http.Request, header string) netip.Addr {
 	}
 	return address.Unmap()
 }
-
-// fieldNameMarks are the marks an HTTP field's name may hold beside letters and digits (RFC 9110, section 5.6.2).
-const fieldNameMarks = "!#$%&'*+-.^_`|~"
-
-// isFieldName reports whether name is an HTTP field's name: one or more letters, digits and fieldNameMarks.
-func isFieldName(name string) bool {
-	for _, c := range []byte(name) {
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' ||
-			strings.IndexByte(fieldNameMarks, c) >= 0) {
-			return false
-		}
-	}
-	return name != ""
-}
