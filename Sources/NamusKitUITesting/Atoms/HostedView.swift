@@ -20,9 +20,13 @@ import UIKit
 /// is drawn where it starts, as a screen shows it the moment it appears, and as the Mac draws a view before it
 /// appears; a change after that, such as new content shown or a clock moved on, is drawn where it ends, as the Mac
 /// draws a view's new state.
+///
+/// What it hosts goes when it does, even while UIKit still holds the hosting view: with its layout feedback loop
+/// debugging on, which a simulator's settings can turn on for a test process, UIKit holds every view it has laid out
+/// until the run loop turns, and a loop of drawings never turns it.
 @MainActor
 package final class HostedView<Content: View> {
-    private let controller: UIHostingController<TopLeading<Content>>
+    private let controller: UIHostingController<TopLeading>
     private let window = UIWindow(frame: .zero)
     private let scale: Int?
 
@@ -30,7 +34,7 @@ package final class HostedView<Content: View> {
     /// the display where `scale` is nil.
     package init(_ content: Content, scale: Int? = nil) {
         self.scale = scale
-        controller = UIHostingController(rootView: TopLeading(content: content, animates: true))
+        controller = UIHostingController(rootView: TopLeading(content: AnyView(content), animates: true))
         controller.sizingOptions = .intrinsicContentSize
         controller.safeAreaRegions = []
         controller.traitOverrides.horizontalSizeClass = .regular
@@ -45,17 +49,21 @@ package final class HostedView<Content: View> {
         // starts, and stays where it starts. Every change after is drawn where it ends.
         layOut()
         layOut()
-        controller.rootView = TopLeading(content: content, animates: false)
+        controller.rootView = TopLeading(content: AnyView(content), animates: false)
     }
 
+    /// Empties the hosting view while it's still in its window, and lays that out, which is when SwiftUI lets go of the
+    /// view it held: a new root view alone isn't taken up, nor is one laid out once the window is gone.
     isolated deinit {
+        controller.rootView = TopLeading(content: AnyView(EmptyView()), animates: false)
+        layOut()
         window.isHidden = true
         window.rootViewController = nil
     }
 
     /// Hosts `content` in place of what was hosted, as one view whose state carries over, and lays it out.
     package func show(_ content: Content) {
-        controller.rootView = TopLeading(content: content, animates: false)
+        controller.rootView = TopLeading(content: AnyView(content), animates: false)
         layOut()
     }
 
@@ -98,8 +106,11 @@ package final class HostedView<Content: View> {
 
 /// `content` at the top-leading corner of the room it's given, where a drawing's edges are read, with its animations,
 /// where it `animates`, or with them turned off.
-private struct TopLeading<Content: View>: View {
-    let content: Content
+///
+/// The content's type is erased so a hosting view can be emptied. An optional or an `if` would empty it too, but a view
+/// inside one appears in another order: its parts' `onAppear` ran before its own first `onChange`.
+private struct TopLeading: View {
+    let content: AnyView
     let animates: Bool
 
     var body: some View {

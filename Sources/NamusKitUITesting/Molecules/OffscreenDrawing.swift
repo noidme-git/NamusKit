@@ -36,7 +36,8 @@ package enum OffscreenDrawing {
     ///
     /// The view is let go of before this returns. AppKit and UIKit leave a hosting view in the autorelease pool, which
     /// a loop of drawings doesn't empty until it ends: the website's gallery kept 2,700 views that way, and SwiftUI
-    /// stopped the process, with no room for the next one.
+    /// stopped the process, with no room for the next one. On iOS the ``HostedView`` also empties its hosting view as
+    /// it goes, since UIKit can hold that one outside any pool.
     package static func image(of view: some View, scale: Int? = nil) -> CGImage? {
         autoreleasepool { () -> CGImage? in
             #if os(macOS)

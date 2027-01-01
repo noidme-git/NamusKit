@@ -39,6 +39,29 @@ struct StageTests {
         #expect(pixels.count(of: ComponentDirection.red, inColumns: 0..<pixels.width) == 0, "faded away")
     }
 
+    #if os(iOS)
+    @Test("On iOS a stage that goes lets go of its view while UIKit still holds the hosting view it was drawn in")
+    func letsGoWhileTheHostIsHeld() {
+        weak var first: Kept?
+        weak var second: Kept?
+        let host = HeldValue<UIView?>(nil)
+        func view(_ object: Kept) -> some View {
+            Keeping(object: object).background(HandsOverItsHost(host: host))
+        }
+        func draw() {
+            let objects = (Kept(), Kept())
+            (first, second) = objects
+            let stage = Stage(view(objects.0))
+            stage.show(view(objects.1))
+            #expect(stage.draw() != nil)
+        }
+        draw()
+        #expect(host.value != nil, "the hosting view is held")
+        #expect(first == nil, "the view first hosted")
+        #expect(second == nil, "the view shown in its place")
+    }
+    #endif
+
     /// A red square over a navigation stack around a blue one, each running `onAppear` as it appears: what appears
     /// inside the stack is what `ImageRenderer` let go of outside an update.
     private static func withNavigationStack(onAppear: @escaping () -> Void) -> some View {

@@ -47,6 +47,39 @@ struct OffscreenDrawingTests {
         #endif
     }
 
+    @Test("In a loop of drawings, each view is gone before the next one is made")
+    func holdsOneViewAtATime() {
+        weak var kept: Kept?
+        func view() -> some View {
+            let object = Kept()
+            kept = object
+            return Keeping(object: object)
+        }
+        for drawing in 1...3 {
+            #expect(kept == nil, "before drawing \(drawing)")
+            #expect(OffscreenDrawing.image(of: view(), scale: 1) != nil)
+        }
+        #expect(kept == nil, "after the last")
+    }
+
+    #if os(iOS)
+    /// With its layout feedback loop debugging on, as a simulator's settings can leave it, UIKit holds every view it
+    /// has laid out until the run loop turns, and a loop of drawings never turns it.
+    @Test("On iOS a drawing lets go of its view while UIKit still holds the hosting view it was drawn in")
+    func letsGoWhileTheHostIsHeld() {
+        weak var kept: Kept?
+        let host = HeldValue<UIView?>(nil)
+        func view() -> some View {
+            let object = Kept()
+            kept = object
+            return Keeping(object: object).background(HandsOverItsHost(host: host))
+        }
+        #expect(OffscreenDrawing.image(of: view(), scale: 1) != nil)
+        #expect(host.value != nil, "the hosting view is held")
+        #expect(kept == nil)
+    }
+    #endif
+
     @Test("Where the view draws nothing the drawing is clear, and its first row is the view's top")
     func clearWhereNothingIsDrawn() throws {
         let view = VStack(spacing: 0) {
@@ -218,18 +251,6 @@ private struct FadesAsItAppears: View {
                     isGone = true
                 }
             }
-    }
-}
-
-/// An object that lasts as long as the view that holds it.
-private final class Kept {}
-
-/// A view that holds an object, to see how long the view is kept.
-private struct Keeping: View {
-    let object: Kept
-
-    var body: some View {
-        Color(ComponentDirection.red).frame(width: 10, height: 10)
     }
 }
 
