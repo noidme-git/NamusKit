@@ -50,8 +50,8 @@
 //
 // When the relay prunes kinds of event, it renders <name>-prune.service, which has strfry delete, off the network, the
 // events of each prune's kinds older than its age, one prune after another; and <name>-prune.timer, which starts it
-// each hour. systemd ends a prune still running after 45 minutes, marks it failed, and starts the next at its hour. A
-// relay that prunes nothing gets neither.
+// each hour. systemd gives each prune 45 minutes: it ends one still running then, leaves the rest of that run undone,
+// marks the service failed, and starts it again at its next hour. A relay that prunes nothing gets neither.
 //
 // Beside the host's files it renders tunnel/routes.json, the routes the instance's tunnel takes, as data a tunnel's
 // own configuration is made from: each module the instance routes, by its hostname and path, the blob server on its

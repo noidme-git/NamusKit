@@ -22,10 +22,11 @@ func TestPruneOfTheSample(t *testing.T) {
 	}
 }
 
-// TestPruneIsStoppedBeforeItsTimerIsDueAgain: systemd gives a oneshot service no time limit, and its timer starts none
-// that's still running, so a prune that hangs would stop every one after it. Its unit gives it a limit that ends before
-// the earliest the timer may be due again: an hour, less the most the timer's delay may take off it.
-func TestPruneIsStoppedBeforeItsTimerIsDueAgain(t *testing.T) {
+// TestEachPruneHasLessThanItsTimersHour: systemd gives a oneshot service no time limit, and its timer starts none
+// while it still runs, so a prune that hangs would stop every one after it. Its unit gives each prune's command, as
+// systemd counts the limit, less than the shortest time between two runs: an hour, less the most the timer's delay may
+// take off it.
+func TestEachPruneHasLessThanItsTimersHour(t *testing.T) {
 	files := renderSample(t)
 	setting := func(path, name string) string {
 		t.Helper()
@@ -52,7 +53,7 @@ func TestPruneIsStoppedBeforeItsTimerIsDueAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	if most := time.Hour - delay; limit <= 0 || limit >= most {
-		t.Errorf("a prune may run %v, want less than the %v its timer leaves it", limit, most)
+		t.Errorf("one prune may run %v, want less than the %v between two runs", limit, most)
 	}
 }
 
