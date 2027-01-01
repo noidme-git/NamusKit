@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 @testable import NamusKitNostr
 import NamusKitRealtime
 import NamusKitTesting
@@ -19,7 +20,9 @@ struct RelayCredentialTimeoutTests {
         let refusal = RelayReason("auth-required: log in")
         socket.deliver(.closed(subscriptionID: "all", reason: refusal))
         socket.deliver(.eventResult(eventID: event.id, isAccepted: false, reason: refusal))
-        // The publish's timeout and the challenge's deadline, both 10 seconds.
+        // The event's refusal comes after the subscription's, so once it's held both are. Then the publish's timeout
+        // and the challenge's deadline, both 10 seconds, end.
+        #expect(await eventually { await harness.relay.isHoldingRefusal(ofEvent: event.id) })
         #expect(await eventually { harness.clock.pendingWaits.filter { $0 == .seconds(10) }.count == 2 })
         harness.clock.advance(by: .seconds(10))
 
@@ -150,27 +153,33 @@ struct RelayCredentialTimeoutTests {
     }
 
     @Test func aChallengeAtConnectWithNoVerdictLetsTheSubscriptionsGoOutOnceTheCredentialTimeoutPasses() async throws {
+        let sink = InMemoryLogSink()
         let harness = RelayHarness(
-            credentials: [alice],
+            credentials: [alice, bob],
             configuration: Relay.Configuration(
                 connection: WebSocketConnection.Configuration(pingInterval: nil),
                 challengeTimeout: .seconds(2)
-            )
+            ),
+            log: Log(category: "tests", sink: sink)
         )
         let subscription = try await harness.relay.subscribe(to: [Filter()], id: "all")
         await harness.relay.start()
         let socket = try await harness.server.nextSocket()
         socket.deliver(.challenge("challenge-1"))
         socket.accept()
-        _ = try await readChallengeResponse(on: socket, challenge: "challenge-1", key: alice)
+        let logins = try await readChallengeResponses(on: socket, challenge: "challenge-1", keys: [alice, bob])
+        let bobResponse = try #require(logins[bob.publicKey])
 
-        // The relay never gives its verdict, and what else it sends meanwhile doesn't make the client wait longer.
+        // The relay never gives its verdict on alice's key, and what else it sends meanwhile doesn't make the client
+        // wait longer. Its verdict on bob's comes after the notice, so once it's logged, both are taken.
         #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(10)) })
         harness.clock.advance(by: .seconds(5))
         socket.deliver(.notice("still here"))
+        socket.deliver(.eventResult(eventID: bobResponse.id, isAccepted: false, reason: RelayReason("blocked: no")))
+        #expect(await sink.waitForEntry { $0.message.contains("refused a credential") } != nil)
         harness.clock.advance(by: .seconds(5))
 
-        // The socket opens without the key, rather than failing the attempt.
+        // The socket opens without either key, rather than failing the attempt.
         #expect(try await socket.nextClientMessage() == .request(subscriptionID: "all", filters: [Filter()]))
         await harness.relay.waitUntil { $0 == .open }
         #expect(harness.relay.session.withState { $0.credentialPhase } == .settled(accepted: []))
