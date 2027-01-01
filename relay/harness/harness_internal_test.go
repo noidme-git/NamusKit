@@ -225,7 +225,8 @@ func TestLayOutWritesTheRenderedRelayAsTheContainerMountsIt(t *testing.T) {
 
 // authorsListed is a write policy that takes documents from listed keys alone, and checks listings against the
 // catalogue in force.
-const authorsListed = `{"v":1,"rules":[{"rule":"authors","options":{"authors":[{"kinds":[30078],"allow":"@lists/staff"}]}},
+const authorsListed = `{"v":1,"rules":[
+	{"rule":"authors","options":{"authors":[{"kinds":[30078],"allow":"@lists/staff"}]}},
 	{"rule":"catalogue","options":{"kinds":[30402]}}]}`
 
 func TestLayOutPutsTheProfilesFilesBesideItAndNamesTheCatalogueInForce(t *testing.T) {

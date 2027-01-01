@@ -164,8 +164,8 @@ func (f *fakeDocker) run(args []string, input []byte) ([]byte, error) {
 // whose address, port and plugin it reads from it as strfry does.
 func (f *fakeDocker) start(args []string) error {
 	for _, arg := range args {
-		if source, target, isMount := strings.Cut(strings.TrimPrefix(arg, "type=bind,source="), ",target=/var/lib/harness"); isMount &&
-			target == "" {
+		mount := strings.TrimPrefix(arg, "type=bind,source=")
+		if source, isMount := strings.CutSuffix(mount, ",target=/var/lib/harness"); isMount {
 			f.root = strings.TrimSuffix(source, "/var/lib/harness")
 		}
 	}
