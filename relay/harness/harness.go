@@ -8,7 +8,7 @@
 // saying why, or fails it when RequireDocker is 1, as CI's harness job sets it, so a run without Docker can't pass
 // unseen. The tests that run strfry carry the harness build tag, so go test runs them only when asked:
 //
-//	go test -tags harness ./relay/harness/...
+//	go test -tags harness -count=1 -timeout 40m -v ./relay/harness/...
 //
 // StartFake starts the same relay on a fake of strfry, with the real relay-policy, and no Docker, on any system: a flow
 // written for a Relay runs on it in every run of go test, and on strfry itself behind the tag.
