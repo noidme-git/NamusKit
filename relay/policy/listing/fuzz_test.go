@@ -246,8 +246,8 @@ func (f docForms) inMarket(event nostr.Event) (policy.Action, string) {
 // FuzzCheck runs the package's rules, as the unit tests make them, on any event a relay may hand them, and holds each
 // to its doc, apart from the code (docForms): it has no opinion on an event of another kind, or on a listing the doc
 // takes, refuses or holds any other, always the same, and gives a verdict a client reads as it's meant, naming a rule
-// of its own and the field at fault; and its work allocates no more than the event's size allows. Its seeds hold every event a
-// unit test checks.
+// of its own and the field at fault; and its work allocates no more than the event's size allows. Its seeds hold every
+// event a unit test checks.
 func FuzzCheck(f *testing.F) {
 	forms := newDocForms()
 	testkit.CheckSeeds(f, f.Name())
