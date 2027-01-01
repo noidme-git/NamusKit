@@ -88,8 +88,8 @@ listing every package and test with `GOWORK=off` checks that `go.sum` is whole w
 
 `Tools/release-gate/run.sh` runs its own tests, the word check and the canary, then the whole suite with
 `NAMUSKIT_RELEASE_GATE=1` on the Mac and on an iPhone simulator, which is what the macOS and iOS jobs run on `main`;
-"Before a release: the release gate" below says what each step proves. It stops at the first step that fails, so while a word awaits review
-it stops before the suites; run the Mac suite as the macOS job does, with
+"Before a release: the release gate" below says what each step proves. It stops at the first step that fails, so while a
+word awaits review it stops before the suites; run the Mac suite as the macOS job does, with
 `NAMUSKIT_RELEASE_GATE=1 swift test --experimental-maximum-parallelization-width 8`. For a tool you changed, run its
 tests as the Tools job does:
 `python3 -I -B -m unittest discover -s Tools/<tool> -p 'test_*.py'`.
@@ -162,17 +162,17 @@ the drawn tests assume of the Mac they run on. If it's red, your Mac differs fro
 what differs and which tests that breaks, and the gate stops before the whole suite.
 
 Then the gate runs the whole suite with `NAMUSKIT_RELEASE_GATE=1`, on the Mac, eight test cases at a time as the macOS
-job runs it, and then on an iOS simulator, unsigned as in the iOS job. The tests that read the compiled translations, which the everyday suite skips
-where the build compiled no String Catalogs, run under the gate and fail there instead: NamusKitUI's words resolve from
-the built bundle in each language, and the count
-words its components' tests read take their forms for one and for several in English, Hindi, Tamil and Telugu; the count
-words NamusKitChatsUI's and NamusKitListingsUI's tests read take theirs in English. The everyday tests of those three
-kits check, in each kit's catalogue itself, that every count word it holds has both forms in each language; no other
-kit's tests check its count words yet. On iOS, text grows with Dynamic Type, so the tests at the largest text size run
-there, and so does the code only iOS builds. The gate builds with SwiftPM's default build system, which compiles String
-Catalogs, so don't pass it `--build-system native`. The iOS run needs Xcode and an iPhone simulator: `IOS_DESTINATION`
-names one, as xcodebuild's `-destination` (`platform=iOS Simulator,id=<udid>`), and by default the gate takes the first
-iPhone simulator on the newest iOS.
+job runs it, and then on an iOS simulator, unsigned as in the iOS job. The tests that read the compiled translations,
+which the everyday suite skips where the build compiled no String Catalogs, run under the gate and fail there instead:
+NamusKitUI's words resolve from the built bundle in each language, and the count words its components' tests read take
+their forms for one and for several in English, Hindi, Tamil and Telugu; the count words NamusKitChatsUI's and
+NamusKitListingsUI's tests read take theirs in English. The everyday tests of those three kits check, in each kit's
+catalogue itself, that every count word it holds has both forms in each language; no other kit's tests check its count
+words yet. On iOS, text grows with Dynamic Type, so the tests at the largest text size run there, and so does the code
+only iOS builds. The gate builds with SwiftPM's default build system, which compiles String Catalogs, so don't pass it
+`--build-system native`. The iOS run needs Xcode and an iPhone simulator: `IOS_DESTINATION` names one, as xcodebuild's
+`-destination` (`platform=iOS Simulator,id=<udid>`), and by default the gate takes the first iPhone simulator on the
+newest iOS.
 
 The full accessibility audit (`performAccessibilityAudit` over the component gallery) needs an app host and a UI test
 bundle, which a Swift package can't declare, so it isn't part of the gate; the package's tests prove the same
