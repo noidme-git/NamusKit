@@ -140,10 +140,12 @@ also keeps to these, and to the rules above:
   Linux, so `go test` leaves it out unless asked, and CI runs it only on demand:
 
   ```sh
-  go test -tags harness ./relay/harness/...
+  go test -tags harness -count=1 -timeout 40m -v ./relay/harness/...
   ```
 
-  Where Docker can't run the relay, its tests skip and say why; with `RELAY_HARNESS_REQUIRE_DOCKER=1` they fail.
+  The first run builds strfry from source, which can take longer than the 10 minutes Go allows by default. Where
+  Docker can't run the relay, its tests skip, and only `-v` shows that they did and why; with
+  `RELAY_HARNESS_REQUIRE_DOCKER=1` they fail.
 - **Name no app, host or brand.** The layout tests check the tree against a list of such names when
   `RELAY_NAMES_FILE` is set to the list's path. Keep the list outside the tree, as it would publish the very names it
   guards. Without it the tests say so and check the rest: private keys, home folders and addresses that aren't kept

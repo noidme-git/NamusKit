@@ -88,7 +88,10 @@ func statedRules() []statedRule {
 		{relayReadme, changing, "levels", []string{"[level](#levels)", kitsLink}},
 		{relayReadme, changing, "fakes and an injected clock", []string{"fakes", "`testkit.NewManualClock`"}},
 		{relayReadme, changing, "no network", []string{"no network"}},
-		{relayReadme, changing, "the harness tag", []string{"`" + harnessTag + "` build tag", "-tags " + harnessTag}},
+		{relayReadme, changing, "the harness tag", []string{"`" + harnessTag + "` build tag"}},
+		{relayReadme, changing, "how to run the harness", []string{
+			"go test -tags " + harnessTag + " -count=1 -timeout 40m -v ./relay/harness/...", "first run builds strfry",
+			"`-v` shows"}},
 		{relayReadme, changing, "the names list", []string{"`" + namesListVariable + "`", "outside the tree"}},
 		{relayReadme, changing, "what stays out", []string{"instance pages", "runbooks", "never enter"}},
 		{relayReadme, changing, "nothing deploys", []string{"Nothing here deploys", "no test or CI job",
