@@ -31,6 +31,8 @@ const (
 	ruleListedTwice  = "a package listed twice at its level"
 	kitsFile         = "../docs/KITS.md"
 	packagesHeading  = "## Relay modules"
+	kitsLink         = "[docs/KITS.md](../docs/KITS.md#relay-modules)"
+	harnessTag       = "harness"
 )
 
 // readmeLevels lists the levels a README gives, in the order it first gives them: each as a package declares it, in
@@ -62,12 +64,21 @@ type statedRule struct {
 
 // statedRules lists the rules the documents' sections state.
 func statedRules() []statedRule {
-	const readme, relayModules = "../README.md", "## Relay modules"
+	const (
+		readme, relayModules  = "../README.md", "## Relay modules"
+		relayReadme, changing = "README.md", "## Contributing to the relay modules"
+	)
 	return []statedRule{
 		{readme, relayModules, "where the modules are", []string{"[`relay/`](relay/README.md)"}},
 		{readme, relayModules, "the Go version", []string{"Go " + goVersion}},
 		{readme, relayModules, "how to test", []string{"go vet ./relay/... && go test ./relay/..."}},
 		{readme, relayModules, "nothing deploys", []string{"Nothing deploys from"}},
+		{relayReadme, changing, "levels", []string{"[level](#levels)", kitsLink}},
+		{relayReadme, changing, "fakes and an injected clock", []string{"fakes", "`testkit.NewManualClock`"}},
+		{relayReadme, changing, "no network", []string{"no network"}},
+		{relayReadme, changing, "the harness tag", []string{"`" + harnessTag + "` build tag", "-tags " + harnessTag}},
+		{relayReadme, changing, "the names list", []string{"`" + namesListVariable + "`", "outside the tree"}},
+		{relayReadme, changing, "what stays out", []string{"instance pages", "runbooks", "never enter"}},
 	}
 }
 

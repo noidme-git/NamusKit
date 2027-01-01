@@ -77,24 +77,44 @@ gives the paths each command's configuration must name.
 
 ## Tests
 
-Tests are table-driven and run on fakes and an injected clock: no network, no sleeps and no real keys. From the
-repository's root:
+Tests are table-driven, and need nothing but Go. From the repository's root:
 
 ```sh
 go vet ./relay/... && go test ./relay/...
 ```
 
-or `go vet ./... && go test ./...` from this folder. On a machine several people build on, run them through its build
-queue, so heavy jobs take turns.
-
-The layout tests also check the tree against a list of app and host names kept outside it: set `RELAY_NAMES_FILE` to
-the list's path. Without it they say so and check the rest.
+or `go vet ./... && go test ./...` from this folder. One package's tests run alone, as in `go test ./relay/bans`, and
+the layout tests, which check the rules on this page, with `go test ./relay/layout`.
+[CONTRIBUTING.md](../CONTRIBUTING.md#checks-on-every-pull-request) lists the checks CI runs on this folder. On a
+machine several people build on, run them through its build queue, so heavy jobs take turns.
 
 Each area of the kit's vectors, which `relay-vectors/MANIFEST.json` lists, is read by a Go test that calls
 `vectors.Require` with the area's name in quotes, so the two sides can't drift apart unseen. An area no Go test reads
 yet is on the layout tests' kit-only list, with the reason, or they fail.
 
-## What stays out
+## Contributing to the relay modules
 
-Nothing here deploys: no package or test reaches a server, a zone or a tunnel. An operator's instance pages, word
-lists, keys, deploy scripts and runbooks stay in the operator's own private repository, never in this tree.
+[CONTRIBUTING.md](../CONTRIBUTING.md) covers the repository: commits, checks and public API. A change in this folder
+also keeps to these, and to the rules above:
+
+- **Give a package one level.** Declare its [level](#levels) in its doc comment, import only that level and those
+  below, and add the package under that level in [docs/KITS.md](../docs/KITS.md#relay-modules).
+- **Test first, with fakes.** A test reaches every seam through a fake, and time through an injected clock:
+  `testkit.NewManualClock` makes one the test moves by hand. No sleeps, and no real keys: `nostrtest` and `sealtest`
+  make test keys from a short seed.
+- **Use no network.** A test may serve and call itself on the machine's own loopback address, and nothing beyond it.
+- **Put a test that needs a real relay behind the `harness` build tag**, in `harness`. It runs strfry in Docker, on
+  Linux, so `go test` leaves it out unless asked, and CI runs it only on demand:
+
+  ```sh
+  go test -tags harness ./relay/harness/...
+  ```
+
+  Where Docker can't run the relay, its tests skip and say why; with `RELAY_HARNESS_REQUIRE_DOCKER=1` they fail.
+- **Name no app, host or brand.** The layout tests check the tree against a list of such names when
+  `RELAY_NAMES_FILE` is set to the list's path. Keep the list outside the tree, as it would publish the very names it
+  guards. Without it the tests say so and check the rest: private keys, home folders and addresses that aren't kept
+  for documentation.
+- **Keep deployments out.** Nothing here deploys: no package or test reaches a server, a zone or a tunnel. An
+  operator's instance pages (the files that describe a deployment), word lists, keys, deploy scripts and runbooks
+  never enter this repository; they stay in the operator's own private one.
