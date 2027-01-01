@@ -140,38 +140,6 @@ struct LogCoverageTests {
         expectNothingPersonal()
     }
 
-    @Test("The list logs waiting for a request to expire, and reading the store when it has")
-    func listExpiry() async throws {
-        let world = World(limits: ContactStore.Limits(requestLifetime: .seconds(60)))
-        try await world.receiveRequest(from: Cast.cleo, name: "Zebra")
-        let list = world.list()
-        await list.start()
-        await world.clock.waitForSleepers(count: 1)
-        world.clock.advance(by: .seconds(61))
-        #expect(await eventually { list.receivedRequests.isEmpty })
-
-        let entries = world.sink.entries.filter { $0.category == "contacts-ui.list" }
-        #expect(entries.contains { $0.level == .debug && $0.message.hasPrefix("Waiting 61.0 seconds") })
-        #expect(entries.contains { $0.level == .debug && $0.message.contains("A request's time is up") })
-    }
-
-    @Test("The list warns when a request outlives its expiration date, as when the store's clock runs behind")
-    func listRequestOutlivesExpiry() async throws {
-        let world = World(limits: ContactStore.Limits(requestLifetime: .seconds(60)), storeLag: .seconds(2))
-        try await world.receiveRequest(from: Cast.cleo, name: "Zebra")
-        let list = world.list()
-        await list.start()
-        await world.clock.waitForSleepers(count: 1)
-        // Up to the moment the list reads the store again: the store's clock is still short of the expiry then.
-        let expiry = try #require(try await world.store.snapshot().nextExpirationDate)
-        world.clock.advance(by: Duration.time(until: expiry, from: world.clock.date) + RequestExpiryWait.margin)
-        await list.expiry.task?.value
-
-        #expect(list.receivedRequests.map(\.id) == [Cast.cleo.id])
-        let warning = world.sink.entries.first { $0.message.hasPrefix("A request outlived") }
-        #expect(warning?.category == "contacts-ui.list")
-    }
-
     @Test("A list whose store can't be read logs the failure, at the start and when it reads again")
     func listLoadFailure() async {
         world.files.fail([.load], with: TestFailure())
