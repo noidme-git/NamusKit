@@ -180,6 +180,8 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), with
   and `an-expired-version-gives-way-to-an-older-one`, so a relay's tests that read the vectors need the new names. The
   listing-reasons cases give the relay templates' real rule names and words; what each is read as is unchanged
   (e813ff939, 5a1dd3b38).
+- **The relay module:** `blob-server` refuses a limit of zero in its configuration's `limits` as it starts, where 0.1.0
+  read it as the default. To keep a default, leave its limit out (eaaa75956).
 - **The relay module:** `relay/templates/search/listings.json` gives the limits a search relay's profile requires, among
   them `budget` and `maxMessage` (a72b079f2, 1ee508cbd).
 - **The relay module:** the size rule names the tag it refuses, as in `[size.tag-value@title]`, so an app can show which
