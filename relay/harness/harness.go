@@ -192,16 +192,23 @@ type Options struct {
 }
 
 // Relay is strfry, running for a test: its URL, and its container, on the host that runs it, which runs strfry's
-// command line beside it (Run).
+// command line beside it (Run, Command).
 type Relay struct {
 	url       string
 	container string
+	root      string // the folder of the test's the relay's files are laid out in
 	host      host
 }
 
 // URL is the relay's WebSocket URL, on the host's IPv6 loopback, as ws.Dial takes it.
 func (r *Relay) URL() string {
 	return r.url
+}
+
+// BanList is the path, on the test's machine, of the ban list the relay's write policy reads (package banfile): empty
+// until the test, or a module it runs, appends to it, and there only for a relay with a write policy.
+func (r *Relay) BanList() string {
+	return filepath.Join(r.root, banList)
 }
 
 // Start runs strfry for the test, and returns once it answers on its port. It renders an instance of one relay, with
@@ -292,7 +299,7 @@ func start(t testing.TB, o Options, h host) *Relay {
 			t.Errorf("harness: removing strfry's container: %v", err)
 		}
 	})
-	relay := &Relay{url: "ws://[::1]:" + strconv.Itoa(port), container: container, host: h}
+	relay := &Relay{url: "ws://[::1]:" + strconv.Itoa(port), container: container, root: root, host: h}
 	if err := h.awaitAnswer(ctx, container, relay.url); err != nil {
 		t.Fatalf("harness: %v", err)
 		return nil
@@ -359,6 +366,7 @@ const (
 	profileName  = "policy.json"
 	programs     = "/opt/relay/harness/bin"
 	relayData    = "/var/lib/harness/relay"
+	banList      = relayData + "/bans/bans.jsonl" // where the render has the write policy read it
 	policyData   = "/var/lib/harness/policy"
 	strfryConf   = "/opt/relay/harness/strfry.conf"
 	strfry       = "/usr/local/bin/strfry" // where Dockerfile.strfry installs strfry in its image
@@ -379,7 +387,8 @@ func mounts() []mount {
 
 // layOut writes, under root, the files of an instance of one relay on port, pinned to release, with a write policy
 // of profile when it isn't nil: the files the render gives the host, each at its path on the host, the profile in
-// the instance's folder, and the folders the container mounts and its modules keep their data in.
+// the instance's folder, the write policy's ban list, empty, and the folders the container mounts and its modules keep
+// their data in.
 func layOut(root string, port int, release Release, profile []byte) error {
 	in, err := instanceOf(port, release, profile != nil)
 	if err != nil {
@@ -392,6 +401,10 @@ func layOut(root string, port int, release Release, profile []byte) error {
 	folders := []string{programs, relayData + "/db"}
 	if profile != nil {
 		if err := writeFile(filepath.Join(folder, profileName), profile, 0o644); err != nil {
+			return err
+		}
+		// The write policy doesn't start without its ban list, which a deploy makes empty.
+		if err := writeFile(filepath.Join(root, filepath.FromSlash(banList)), nil, 0o600); err != nil {
 			return err
 		}
 		folders = append(folders, policyData)
@@ -647,6 +660,19 @@ func (r *Relay) Run(t testing.TB, input []byte, args ...string) []byte {
 		return nil
 	}
 	return out
+}
+
+// Command is strfry's command line in the relay's container, as Run runs it, for a module that runs it itself, such as
+// one that deletes from the relay's store or reads it by a scan: docker, by its absolute path, and the arguments before
+// strfry's own, with strfry's standard input open. It fails the test when docker isn't on the PATH.
+func (r *Relay) Command(t testing.TB) []string {
+	t.Helper()
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatalf("harness: finding docker: %v", err)
+		return nil
+	}
+	return append([]string{docker}, execArguments(r.container, true)...)
 }
 
 // execArguments are docker's arguments to run strfry's command line, with args, in the container named, on the
