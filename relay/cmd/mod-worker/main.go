@@ -24,6 +24,10 @@
 // cache or the push relay, or search when the configuration gives no socket of its, the executor refuses whole, before
 // anything of it runs, and staff read so in fixed words.
 //
+// A takedown or a rejection doesn't work out the listing's photos yet, so its plan holds no step for them, and nothing
+// refuses it or says so: it's carried out, the case is decided, and the blob server still serves each photo whose hash
+// isn't banned. A member of staff takes each out of service with a ban of its hash, as modctl's doc says.
+//
 // It follows the gift wraps made for the report key, the stored ones through the relay's scan, and takes each into its
 // case with package intake: it answers the reporter at once from the operator's key, moves the case to acknowledged,
 // runs the case's automatic hold with the executor, and last deletes the wrap from the relay's store. It takes the
