@@ -40,10 +40,7 @@ below. The layout tests check this on every run.
   come in through constructors, and a refusal is a constant. The layout tests check that no non-test file declares a
   variable at its package's top level.
 - **No app inside.** No host, word list, key or product rule. An app's values are parameters.
-- **Secrets by reference.** A profile or an instance file names a secret's file, never its value, and refuses a value
-  shaped like a key. Only `keyfile` reads a secret's file, refusing one that others may read, and only it keeps the
-  file's path: the layout tests refuse any other package that uses the path `SecretPath` gives, or reads the paths a
-  `Secrets` map holds outside `config` and `instance`, which declare and carry them.
+- **Secrets and logs.** Both keep to [Security of the relay modules](#security-of-the-relay-modules) below.
 - **Bounded servers.** Only `httpserver` makes an HTTP server: its `http.Server` literal sets the header, read, write
   and idle timeouts and the header's size, and limits a request's body with `http.MaxBytesHandler`, whatever each
   route bounds of its own. It refuses a bound of zero, which net/http reads as none, and counts its error log, whose
@@ -60,7 +57,6 @@ below. The layout tests check this on every run.
 - **Private control sockets.** Only `control` listens on a Unix socket: the socket is mode 0600 in a mode 0700
   folder, and both belong to the one user the service and the commands that give it orders run as, so each refuses a
   socket or a folder another user made, even as root. The layout tests refuse a Unix socket in any other package.
-- **Private.** Nothing logs personal data or an event's contents.
 - **Documented.** A doc comment on every exported name; `gofmt` and `go vet` clean.
 
 ## Who runs as whom
@@ -74,6 +70,27 @@ What keeps the services of one user apart is each unit's sandbox. A service can'
 relay's, which reads what strangers send, sees none of the moderation worker's cases, evidence or keys; and none can
 trace another or read its memory. The package's documentation says what each may open and what the walls leave, and
 gives the paths each command's configuration must name.
+
+## Security of the relay modules
+
+These packages read what strangers send and hold an operator's keys, so a way around a rule they enforce is a
+vulnerability.
+
+- **Reporting.** Report it privately, by the route [SECURITY.md](../SECURITY.md) gives, never in a public issue or
+  pull request. Name the package, as in `relay/gate`, and the commit, and show it with a failing test on fakes if you
+  can. Leave out real keys, addresses and events. An issue in someone's running relay goes to its operator.
+- **Secrets.** A secret lives in a file of its own, mode 0600, and is never printed: not in a log, an error or a
+  command's output. A profile or an instance file names the file, never its value, and refuses a value shaped like a
+  key. Only `keyfile` reads the file, refusing one that others may read, and only it keeps the file's path: the
+  layout tests refuse any other package that uses the path `SecretPath` gives, or reads the paths a `Secrets` map
+  holds outside `config` and `instance`, which declare and carry them.
+- **Logs.** Logs hold counts and codes only, in a program's own fixed words: how many events it took, which check
+  failed, when it tries again. They never hold a person's key, address or place, an event's ID or contents, or what
+  someone searched for. Each command has a test that runs it and checks its log for what the run carried
+  (`testkit.Never`).
+- **What a public pass shows.** A person may publish a push pass so that strangers can reach them. Each push through
+  such a public pass shows the push relay a key and a device together, which links the two. The relay doesn't need to
+  keep that, so neither goes in a log, and an operator who offers public passes says so in their privacy notice.
 
 ## Tests
 

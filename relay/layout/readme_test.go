@@ -67,6 +67,7 @@ func statedRules() []statedRule {
 	const (
 		readme, relayModules  = "../README.md", "## Relay modules"
 		relayReadme, changing = "README.md", "## Contributing to the relay modules"
+		security              = "## Security of the relay modules"
 	)
 	return []statedRule{
 		{readme, relayModules, "where the modules are", []string{"[`relay/`](relay/README.md)"}},
@@ -79,6 +80,10 @@ func statedRules() []statedRule {
 		{relayReadme, changing, "the harness tag", []string{"`" + harnessTag + "` build tag", "-tags " + harnessTag}},
 		{relayReadme, changing, "the names list", []string{"`" + namesListVariable + "`", "outside the tree"}},
 		{relayReadme, changing, "what stays out", []string{"instance pages", "runbooks", "never enter"}},
+		{relayReadme, security, "how to report an issue", []string{"[SECURITY.md](../SECURITY.md)", "privately"}},
+		{relayReadme, security, "secrets", []string{"mode 0600", "never printed"}},
+		{relayReadme, security, "logs", []string{"Logs hold counts and codes only"}},
+		{relayReadme, security, "what a public pass shows", []string{"public pass", "a key and a device together"}},
 	}
 }
 
