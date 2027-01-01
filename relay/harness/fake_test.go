@@ -2,6 +2,8 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -119,6 +121,25 @@ func TestTheFakesCommandLineRunsAsAProgram(t *testing.T) {
 	strfry("", "delete", "--filter="+byAuthor)
 	if got := strfry("", "scan", byAuthor); got != "" {
 		t.Errorf("scan after a delete gave %q, want nothing", got)
+	}
+}
+
+// TestTheFakeServesItsInformationDocument: a request to the fake's URL that asks for no WebSocket gets an information
+// document (NIP-11), as one to strfry's does, so a flow can check a relay as people reach it.
+func TestTheFakeServesItsInformationDocument(t *testing.T) {
+	relay := StartFake(t, Options{})
+	answer, err := http.Get("http" + strings.TrimPrefix(relay.URL(), "ws"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer answer.Body.Close()
+	var document struct {
+		NIPs []int `json:"supported_nips"`
+	}
+	if err := json.NewDecoder(answer.Body).Decode(&document); err != nil || answer.StatusCode != http.StatusOK ||
+		answer.Header.Get("Content-Type") != "application/nostr+json" || !slices.Contains(document.NIPs, 11) {
+		t.Errorf("answered %d, %q and %+v, %v; want a document that names NIP-11", answer.StatusCode,
+			answer.Header.Get("Content-Type"), document, err)
 	}
 }
 

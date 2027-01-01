@@ -81,9 +81,10 @@ import (
 // a listing held once enough people report it; a saved search's alerts; the proofs pushes from strangers carry; and the
 // operator's canaries. Each flow is one function, which goes through a relay as the people's apps and the operator's
 // services do, and through the real modules behind it: in the test's process, or, for the commands that run beside a
-// relay, as programs of their own. It runs twice: here on followtest's relay, in the test's process, with the write
-// policy's chain deciding what it takes, on a clock the test moves, or on the machine's for a flow that runs programs;
-// and, behind the harness tag, on strfry, which runs relay-policy as its plugin (safety_strfry_test.go).
+// relay, as programs of their own. It runs twice: here, on followtest's relay, in the test's process, with the write
+// policy's chain deciding what it takes, on a clock the test moves, or, for a flow that runs programs, on the harness's
+// fake of strfry (harness.StartFake), with relay-policy as its plugin, on the machine's clock; and, behind the harness
+// tag, on strfry itself (safety_strfry_test.go).
 
 // safetyProfile is the write policy of the flows' relay: notes, requests to vanish, gift wraps and listings, but none
 // the ban list bans, each refusal naming its rule.
@@ -98,7 +99,7 @@ const (
 	listingKind nostr.Kind = 30402
 )
 
-// longestMessage is the longest message the flows' services read from the relay, and a fake relay from them.
+// longestMessage is the longest message the flows' services read from the relay.
 const longestMessage = 1 << 20
 
 // safetyRelay is the relay a flow runs on.
@@ -109,8 +110,8 @@ type safetyRelay struct {
 	read func(t testing.TB, filters ...nostr.Filter) harness.Answer
 	// link is how the operator's services read the relay.
 	link relaylink.Link
-	// url is the relay's socket, on the machine's loopback, and scan its scan of its store, nil for none: how the
-	// services that run as programs of their own read the relay. Only a relay on the machine's clock gives them.
+	// url is the relay's socket, on the machine's loopback, and scan its scan of its store: how the services that run
+	// as programs of their own read the relay. Only a relay on the machine's clock gives them.
 	url  string
 	scan []string
 	// store is the relay's own store, as the executor changes it.
@@ -133,39 +134,20 @@ func (wallClock) Now() time.Time { return time.Now() }
 // After receives once d has passed.
 func (wallClock) After(d time.Duration) <-chan time.Time { return time.After(d) }
 
-// fakeSafetyRelay is the fake relay on a clock the test moves.
+// fakeSafetyRelay is followtest's relay, in the test's process, behind the write policy's chain, built from
+// safetyProfile as relay-policy builds it, on a clock the test moves. Its facts are its write policy's own.
 func fakeSafetyRelay(t *testing.T) safetyRelay {
 	t.Helper()
 	clock := testkit.NewManualClock(time.Date(2027, 1, 15, 9, 30, 0, 0, time.UTC))
-	relay, _ := fakeRelayOn(t, clock, clock.Advance)
-	return relay
-}
-
-// fakeServedRelay is the fake relay on the machine's clock, served over a socket, for the flows whose services run as
-// programs. It has no scan: they read its stored events over its socket.
-func fakeServedRelay(t *testing.T) safetyRelay {
-	t.Helper()
-	relay, source := fakeRelayOn(t, wallClock{}, time.Sleep)
-	relay.url = serveRelay(t, relay, source)
-	return relay
-}
-
-// fakeRelayOn is followtest's relay behind the write policy's chain, built from safetyProfile as relay-policy builds
-// it, on clock, which pass moves; and its store. Its facts are its write policy's own.
-func fakeRelayOn(t *testing.T, clock follow.Clock, pass func(d time.Duration)) (safetyRelay, *followtest.Source) {
-	t.Helper()
 	source := followtest.NewSource()
 	dir := testkit.TempDir(t, map[string]string{"bans.jsonl": ""})
 	banList := filepath.Join(dir, "bans.jsonl")
 	loaded := succeeded(profile.Load(fstest.MapFS{"policy.json": {Data: []byte(safetyProfile)}}, "policy.json"))(t)
 	chain := succeeded(profile.Build(loaded, profile.Deps{Rules: rules.Registry(nil, nil)}))(t)
 	kept := openFacts(t, banList, clock)
-	var deciding sync.Mutex // the write policy decides one event at a time, as strfry's plugin does
 	return safetyRelay{
 		publish: func(t testing.TB, event nostr.Event) nostr.RelayMessage {
 			t.Helper()
-			deciding.Lock()
-			defer deciding.Unlock()
 			in := policy.Input{Event: event, Raw: nostrtest.JSON(event), Received: clock.Now(), Now: clock.Now(),
 				Source: policy.Source{Type: policy.SourceIPv6, Network: "network"}}
 			decision := chain.Decide(in, kept)
@@ -184,82 +166,32 @@ func fakeRelayOn(t *testing.T, clock follow.Clock, pass func(d time.Duration)) (
 			return harness.Answer{Events: storedOn(t, source, filters...)}
 		},
 		link: relaylink.Link{Live: source}, store: fakeStrfry{source}, banList: banList, facts: kept, clock: clock,
-		pass: pass,
-	}, source
+		pass: clock.Advance,
+	}
 }
 
-// serveRelay serves relay, whose store is source, over WebSocket on the machine's IPv6 loopback until the test ends, as
-// strfry serves its own port: each EVENT its OK, each REQ its stored events, EOSE, then those that arrive until its
-// CLOSE, and a GET its information document (NIP-11). It gives the relay's URL.
-func serveRelay(t *testing.T, relay safetyRelay, source *followtest.Source) string {
+// servedSafetyRelay is relay, which the harness started with safetyProfile, strfry itself or its fake, as the flows use
+// it: followed over its socket, its stored events read through its own scan, and its store changed by its own commands.
+// The facts are a store of the test's, beside the plugin's own, which only the plugin opens.
+func servedSafetyRelay(t *testing.T, relay *harness.Relay) safetyRelay {
 	t.Helper()
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Upgrade") == "" {
-			w.Header().Set("Content-Type", "application/nostr+json")
-			_, _ = io.WriteString(w, `{"name":"A fake relay","supported_nips":[1,11]}`)
-			return
-		}
-		if conn, err := ws.Accept(w, r, ws.Options{MaxMessage: longestMessage}); err == nil {
-			serveClient(t, conn, relay, source)
-		}
-	}))
-	_ = server.Listener.Close()
-	server.Listener = succeeded(net.Listen("tcp", "[::1]:0"))(t)
-	server.Start()
-	t.Cleanup(server.Close)
-	return "ws" + strings.TrimPrefix(server.URL, "http") + "/"
+	// docker finds its server by the test's environment.
+	command, environment := relay.Command(t), os.Environ()
+	live := succeeded(follow.NewSocketSource(relay.URL(), follow.SocketOptions{
+		Dial: ws.DialOptions{Options: ws.Options{MaxMessage: longestMessage}}}))(t)
+	scan := append(command[:len(command):len(command)], "scan")
+	stored := succeeded(follow.NewScanSource(scan, follow.ScanOptions{MaxLine: longestMessage, Env: environment}))(t)
+	return safetyRelay{publish: relay.Publish, read: relay.Read,
+		link: relaylink.Link{Live: live, Stored: stored}, url: relay.URL(), scan: scan,
+		store:   succeeded(executor.NewStrfry(command, executor.StrfryOptions{Env: environment}))(t),
+		banList: relay.BanList(), facts: openFacts(t, relay.BanList(), wallClock{}), clock: wallClock{}, pass: time.Sleep}
 }
 
-// serveClient answers one connection's messages, as serveRelay says, until it ends.
-func serveClient(t *testing.T, conn *ws.Conn, relay safetyRelay, source *followtest.Source) {
-	ctx, cancel := context.WithCancel(context.Background())
-	var giving sync.WaitGroup
-	defer giving.Wait()
-	defer cancel()
-	send := func(message ...any) {
-		written, _ := json.Marshal(message)
-		_ = conn.Write(ws.Text, written)
-	}
-	reads := map[string]context.CancelFunc{}
-	for {
-		_, data, err := conn.Read()
-		if err != nil {
-			return
-		}
-		message, err := nostr.ParseClientMessage(data)
-		if err != nil {
-			send("NOTICE", "invalid: "+err.Error())
-			continue
-		}
-		if stop, isOpen := reads[message.Subscription]; isOpen {
-			stop()
-		}
-		switch message.Type {
-		case nostr.MessageEvent:
-			answer := relay.publish(t, message.Event)
-			send("OK", answer.EventID, answer.Accepted, answer.Text)
-		case nostr.MessageRequest:
-			read, stop := context.WithCancel(ctx)
-			reads[message.Subscription] = stop
-			for _, filter := range message.Filters {
-				// The live read opens first, so no event falls between the two: one that arrives meanwhile comes twice.
-				arriving, _ := source.Events(read, filter, true)
-				stored, _ := source.Events(read, filter, false)
-				for event := range stored {
-					send("EVENT", message.Subscription, event)
-				}
-				giving.Go(func() {
-					for event, err := range arriving {
-						if err != nil {
-							return
-						}
-						send("EVENT", message.Subscription, event)
-					}
-				})
-			}
-			send("EOSE", message.Subscription)
-		}
-	}
+// fakeServedRelay is the harness's fake of strfry, which runs the real relay-policy, for the flows whose services run
+// as programs.
+func fakeServedRelay(t *testing.T) safetyRelay {
+	t.Helper()
+	return servedSafetyRelay(t, harness.StartFake(t, harness.Options{Profile: []byte(safetyProfile)}))
 }
 
 // openFacts opens a store of facts of the test's own, which reads the ban list at banList.
@@ -1348,12 +1280,7 @@ func startMatcher(t *testing.T, relay safetyRelay, push *fakePushRelay) string {
 				"templates": "@listings.json", "template": "area.match"}}),
 	})
 	at := func(name string) string { return filepath.Join(dir, name) }
-	source := map[string]any{"url": relay.url, "maxMessage": longestMessage}
-	if relay.scan != nil {
-		source["scan"] = relay.scan
-	} else {
-		source["socketOnly"] = true
-	}
+	source := map[string]any{"url": relay.url, "maxMessage": longestMessage, "scan": relay.scan}
 	files := testkit.TempDir(t, map[string]string{
 		"matcher.json": jsonOf(t, map[string]any{"v": 1, "listen": instance.Loopback(port).String(),
 			"origin": matcherOrigin, "profile": at("profile.json"), "state": at("state"),
@@ -1634,12 +1561,8 @@ func canaryFlow(t *testing.T, relay safetyRelay) {
 	path := canaryInstance(t, relayPort, searchPort, blobPort)
 	startBlobServer(t, filepath.Join(programs, "blob-server"), blobPort, relay)
 	args := []string{"-instance", path, "-bans", relay.banList, "-relay-max-message", strconv.Itoa(longestMessage),
-		"-control", filepath.Join(socketFolder(t), "search.sock"), "-client-address-header", "x-client-address"}
-	if relay.scan != nil {
-		args = append(args, "-scan", jsonOf(t, relay.scan))
-	} else {
-		args = append(args, "-socket-only")
-	}
+		"-control", filepath.Join(socketFolder(t), "search.sock"), "-client-address-header", "x-client-address",
+		"-scan", jsonOf(t, relay.scan)}
 	search := startProgram(t, filepath.Join(programs, "search-relay"), searchPort, args...)
 
 	gate := monitortest.NewRelay()
