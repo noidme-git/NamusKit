@@ -4,6 +4,9 @@ NamusKit's kits protect people's data. They sign and seal it (NamusKitIdentity),
 and NIP-59 gift wraps (NamusKitNostr), keep group keys by epoch (NamusKitGroups) and sign mesh packets (NamusKitMesh),
 and they read untrusted input: links, pushes and wire formats. A way around any of that is a vulnerability.
 
+The relay modules in `relay/` are in scope too: name the package, as in `relay/gate`;
+[their README](relay/README.md#security-of-the-relay-modules) gives their rules for secrets and logs.
+
 ## Supported versions
 
 The latest minor version is supported: while that's 0.1, fixes come in 0.1.x. A fix lands on `main` first and goes out

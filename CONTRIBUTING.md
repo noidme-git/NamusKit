@@ -26,6 +26,9 @@ swift test --package-path Tools/namus
 
 The language and its kits, NamusKitLanguage, NamusKitRenderer and NamusKitRendererTesting, are a draft, on hold.
 
+For a change in `relay/`, also follow
+[Contributing to the relay modules](relay/README.md#contributing-to-the-relay-modules).
+
 ## Checks on every pull request
 
 GitHub runs `.github/workflows/ci.yml` on every pull request and every push to `main`, once a week, and on demand. It
@@ -42,11 +45,14 @@ to a commit, with its tag beside it. `Tools/ci/test_workflow.py` checks all of t
   (`python3 -I -B Tools/release-gate/catalogs.py .`), which fails while any word awaits review.
 - **macOS**, on the `xcode-27` runner image, the one free image whose Xcode has the Swift that `Package.swift` needs:
   `Tools/ci/xcode.py` picks the newest Xcode 27 with that Swift, a release before a release candidate and never a
-  beta. The job prints the display's scale and the accessibility settings drawn tests read, builds, runs the whole
-  suite with `NAMUSKIT_RELEASE_GATE=1`, eight test cases at a time, and tests `Tools/namus`.
-- **iOS**, on the same image and Xcode, once the macOS job has ended, with the release gate's iPhone simulator: a pull
-  request is only built for testing; a push to `main`, the weekly run and a run on demand run the whole suite on the
-  simulator, as the release gate does.
+  beta. The job prints the system's version, and the display's scale and the accessibility settings drawn tests read.
+  It builds, then runs a canary by itself, the suite `MachineCanaryTests`, which checks what the drawn tests assume of
+  the Mac they run on. If the canary is red, the runner's Mac differs from what they assume, and your change is
+  probably not the cause: the failure says what differs and which tests that breaks, and the job stops there. Then the
+  job runs the whole suite with `NAMUSKIT_RELEASE_GATE=1`, eight test cases at a time, and tests `Tools/namus`.
+- **iOS**, on the same image and Xcode, once the macOS job has ended, with the release gate's iPhone simulator, in two
+  steps: every run builds the suite for testing (`xcodebuild build-for-testing`), and every run but a pull request's
+  then tests what it built on the simulator (`xcodebuild test-without-building`), unsigned, as the release gate does.
 - **Relay**, on Linux, with the Go that `relay/go.mod` names, from the repository's root, where `go.work` uses the
   relay module, and with `GOFLAGS=-mod=readonly`, so no step changes `go.mod` or `go.sum`: `gofmt -l relay` must list
   no file; `go mod download` and `go mod verify` check the dependencies against `go.sum`;
@@ -80,7 +86,7 @@ listing every package and test with `GOWORK=off` checks that `go.sum` is whole w
 )
 ```
 
-`Tools/release-gate/run.sh` runs its own tests and the word check, then the whole suite with `NAMUSKIT_RELEASE_GATE=1`
+`Tools/release-gate/run.sh` runs its own tests, the word check and the canary, then the whole suite with `NAMUSKIT_RELEASE_GATE=1`
 on the Mac and on an iPhone simulator, which is what the macOS and iOS jobs run on `main`; "Before a release: the
 release gate" below says what each step proves. It stops at the first step that fails, so while a word awaits review
 it stops before the suites; run the Mac suite as the macOS job does, with
@@ -151,8 +157,12 @@ register, consistency and plural forms, and each change that reviewer proposed w
 before it was applied. No native speaker has reviewed these words yet. If you speak one of these languages, corrections
 are welcome as an issue or a pull request.
 
+Then the gate builds the package and runs the canary by itself, as the macOS job does: `MachineCanaryTests` checks what
+the drawn tests assume of the Mac they run on. If it's red, your Mac differs from what they assume, the failure says
+what differs and which tests that breaks, and the gate stops before the whole suite.
+
 Then the gate runs the whole suite with `NAMUSKIT_RELEASE_GATE=1`, on the Mac, eight test cases at a time as the macOS
-job runs it, and then on an iOS simulator. The tests that read the compiled translations, which the everyday suite skips
+job runs it, and then on an iOS simulator, unsigned as in the iOS job. The tests that read the compiled translations, which the everyday suite skips
 where the build compiled no String Catalogs, run under the gate and fail there instead: NamusKitUI's words resolve from
 the built bundle in each language, and the count
 words its components' tests read take their forms for one and for several in English, Hindi, Tamil and Telugu; the count
