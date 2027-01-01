@@ -10,6 +10,9 @@
 //
 //	go test -tags harness ./relay/harness/...
 //
+// StartFake starts the same relay on a fake of strfry, with the real relay-policy, and no Docker, on any system: a flow
+// written for a Relay runs on it in every run of go test, and on strfry itself behind the tag.
+//
 // The harness keeps nothing: a relay's files sit in a folder of the test's, which goes once its container does, when
 // the test ends; strfry's image stays in Docker's cache. It reads no secret, and logs no event and no request.
 //

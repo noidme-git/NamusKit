@@ -38,7 +38,8 @@ const deletion nostr.Kind = 5
 // laid out and started as Start does, but on a fake docker, so a flow written for a Relay runs on both, here with no
 // Docker and on CI against strfry itself. The fake serves WebSockets at the relay's URL, runs the real relay-policy,
 // built for the test's machine, by the plugin the render wrote, and takes strfry's import, delete and scan (Run,
-// Command). What it does with an event is what testdata/strfry-facts.json records of strfry:
+// Command). What it does with an event is what testdata/strfry-facts.json records of strfry, and what the pinned
+// release's source says of a duplicate (src/apps/relay/RelayIngester.cpp:188-196):
 //
 //   - an event the relay holds is answered as a duplicate before the write policy reads it;
 //   - an import is checked and stored, and never reaches the write policy;
