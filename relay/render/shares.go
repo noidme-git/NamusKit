@@ -71,7 +71,8 @@ func (l layout) shared() []folder {
 		// A spool names each draft's temporary file for the process that writes it.
 		{path: l.drafts(), uses: uses{instance.Policy: puts, instance.Blob: puts, instance.Moderation: takes},
 			byProcessID: true},
-		// The moderation worker calls the first two: they take its orders, though its configuration can't name them yet.
+		// The moderation worker calls the first two: they take its orders, though its configuration can't name the
+		// blob server's yet.
 		{path: l.runtimeFolder(instance.Search), uses: uses{instance.Search: serves, instance.Moderation: calls}},
 		{path: l.runtimeFolder(instance.Blob), uses: uses{instance.Blob: serves, instance.Moderation: calls}},
 		// The operator's staff call it, through the worker's bridge, which no unit runs.

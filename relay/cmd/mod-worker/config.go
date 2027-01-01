@@ -43,6 +43,10 @@ type workerConfig struct {
 	Drafts string `json:"drafts"`
 	// Bans is the relay's ban list file, which the executor appends to and the relay's services read.
 	Bans string `json:"bans"`
+	// Search is the absolute path of the search relay's control socket (package control), which the executor evicts
+	// from search what a plan removes on, given when the instance runs the search relay. Without it, the executor
+	// refuses whole each plan that evicts on such an instance (executor.ErrNoTarget).
+	Search string `json:"search"`
 	// Export serves the data-rights exports people ask for (SR12), when it's given.
 	Export *exportConfig `json:"export"`
 	// Control serves the staff channel, when it's given: the socket the sessions of the operator's staff come to.
@@ -111,6 +115,7 @@ const (
 	unknownVersion strict.Problem = "a version this worker doesn't read"
 	noPath         strict.Problem = "no path: the configuration names each file the worker reads or shares"
 	notAbsolute    strict.Problem = "not an absolute path: the command's binary is never looked for on a PATH"
+	searchRelative strict.Problem = "not an absolute path: the search relay's control socket, as the relay is given it"
 	noModeration   strict.Problem = "no moderation module: the instance runs the worker as its moderation module"
 	noRetention    strict.Problem = "no retention: the moderation module says how long cases and evidence are kept"
 	noZone         strict.Problem = "not a time zone: an IANA zone's name, such as Asia/Kolkata"
@@ -143,6 +148,9 @@ func readConfig(path string) (workerConfig, error) {
 		refusals.Refuse("$.store", noPath)
 	case !filepath.IsAbs(c.Store[0]):
 		refusals.Refuse("$.store[0]", notAbsolute)
+	}
+	if c.Search != "" && !filepath.IsAbs(c.Search) {
+		refusals.Refuse("$.search", searchRelative)
 	}
 	c.Relay.Check("$.relay", &refusals)
 	if c.Export != nil {

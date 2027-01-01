@@ -51,10 +51,10 @@ const staffIdentity = `[A-Za-z0-9._:-]{1,122}`
 // FuzzReadConfig reads any file as the worker's configuration, and holds readConfig to what every loader promises
 // (testkit.CheckLoad), and a configuration it takes to the worker's rules: its version; the instance file as a path
 // the worker opens from any folder; the drafts' folder and the ban list named; a store command and a relay's scan
-// whose binaries are at absolute paths; an export route on a loopback address and port alone, as package net reads
-// it, under an https origin, at no pace below zero; and a staff channel at an absolute socket, for one member or
-// more, each by an identity the case journal takes and with a key no other member has. Its seeds hold every
-// configuration a unit table reads.
+// whose binaries are at absolute paths; a search relay's control socket, if any, at one too; an export route on a
+// loopback address and port alone, as package net reads it, under an https origin, at no pace below zero; and a staff
+// channel at an absolute socket, for one member or more, each by an identity the case journal takes and with a key no
+// other member has. Its seeds hold every configuration a unit table reads.
 func FuzzReadConfig(f *testing.F) {
 	path := filepath.Join(f.TempDir(), "mod-worker.json")
 	testkit.CheckSeeds(f, f.Name(), configServing(`"control":{"socket":"/run/mw/s.sock","members":{"$KEY":"$NSEC"}}`))
@@ -67,7 +67,7 @@ func FuzzReadConfig(f *testing.F) {
 		var relay strict.Collector
 		c.Relay.Check("$.relay", &relay)
 		if c.V != 1 || !filepath.IsAbs(c.Instance) || c.Drafts == "" || c.Bans == "" || len(c.Store) == 0 ||
-			!filepath.IsAbs(c.Store[0]) || relay.Err() != nil {
+			!filepath.IsAbs(c.Store[0]) || c.Search != "" && !filepath.IsAbs(c.Search) || relay.Err() != nil {
 			t.Errorf("took the configuration %+v, whose relay is refused with %v", c, relay.Err())
 		}
 		if export := c.Export; export != nil && (!isLoopbackPort(export.Listen) || !config.IsOrigin(export.Origin) ||

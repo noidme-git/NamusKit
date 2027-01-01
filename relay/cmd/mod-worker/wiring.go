@@ -102,9 +102,10 @@ const (
 // each made the first time; the keeper of its cases' clocks, on the operator's rota, with the alerts it told before;
 // its mailboxes, one for each of its keys' roles; intake, on the operator's catalogue and
 // hold rules; the notices, in the profile's words; the spool of drafts; the executor, on the relay's store, its ban
-// list and the case journal; the follower of the reports wrapped to the report key, which reads the relay's
-// stored events through its scan; the data-rights requests it answers; the record of the staff's orders; and, when
-// the configuration gives one, the staff channel's socket. On an error it closes what it opened.
+// list, the case journal and, when the configuration gives its control socket, the search relay; the follower of the
+// reports wrapped to the report key, which reads the relay's stored events through its scan; the data-rights requests
+// it answers; the record of the staff's orders; and, when the configuration gives one, the staff channel's socket. On
+// an error it closes what it opened.
 func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 	o := &opened{} // not the result, which each return of an error sets to nil before the close below reads it
 	defer func() {
@@ -201,6 +202,9 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 			Log: p.log}), stored: stored, tally: p.tally}
 	targets := executor.Targets{Relay: p.store, Bans: banfile.NewWriter(s.config.Bans, p.log), Cases: book,
 		Runners: o.steps.runners()}
+	if s.config.Search != "" {
+		targets.Search = control.NewClient(s.config.Search)
+	}
 	o.executor, err = executor.Open(executor.Options{Dir: folders[executorFolder], Name: plansFile, Targets: targets,
 		Now: p.clock.Now, After: p.clock.After, Random: p.random, Log: p.log})
 	if err != nil {

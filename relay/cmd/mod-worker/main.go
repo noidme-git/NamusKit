@@ -9,19 +9,20 @@
 // The configuration names the instance file, whose moderation module gives the folder the worker keeps its stores
 // in, its moderation profile and how long its cases' material and evidence are kept; the relay it follows and
 // publishes to, on loopback, and the scan its stored events are read through; the command that changes the relay's
-// store; the spool of drafts; the ban list; and, when given, where the data-rights export route listens and the
-// socket of the staff channel. The profile names the worker's keys, each by the secret whose file holds it: the
-// operator's key, which signs and wraps its notices; the report key, a key of its own that people's devices wrap
-// reports to; the audit key, which signs the case journal's checkpoints; and the sealed store's master key and the
-// public half of its evidence key. A key file others than its owner may read is refused. It names the rota too, and
-// the secrets of the webhook the clocks' alerts are posted to.
+// store; the spool of drafts; the ban list; and, when given, the search relay's control socket, where the data-rights
+// export route listens and the socket of the staff channel. The profile names the worker's keys, each by the secret
+// whose file holds it: the operator's key, which signs and wraps its notices; the report key, a key of its own that
+// people's devices wrap reports to; the audit key, which signs the case journal's checkpoints; and the sealed store's
+// master key and the public half of its evidence key. A key file others than its owner may read is refused. It names
+// the rota too, and the secrets of the webhook the clocks' alerts are posted to.
 //
 // It runs each plan, a hold's or a staff order's, step by step on its executor: it bans through the ban list,
-// deletes from the relay's store and moves the case itself; seals what a plan removes into the sealed store, for the
-// law, sealed to the evidence key, and adds it to the case's evidence; publishes the operator's labels, and the
-// deletions that withdraw them; and tells authors and reporters, privately, from the operator's key. A plan that
-// needs a service it can't reach yet, the write policy's hold store, the blob server, search, the cache or the push
-// relay, the executor refuses whole, before anything of it runs, and staff read so in fixed words.
+// deletes from the relay's store, evicts from the search relay and moves the case itself; seals what a plan removes
+// into the sealed store, for the law, sealed to the evidence key, and adds it to the case's evidence; publishes the
+// operator's labels, and the deletions that withdraw them; and tells authors and reporters, privately, from the
+// operator's key. A plan that needs a service it can't reach yet, the write policy's hold store, the blob server, the
+// cache or the push relay, or search when the configuration gives no socket of its, the executor refuses whole, before
+// anything of it runs, and staff read so in fixed words.
 //
 // It follows the gift wraps made for the report key, the stored ones through the relay's scan, and takes each into its
 // case with package intake: it answers the reporter at once from the operator's key, moves the case to acknowledged,

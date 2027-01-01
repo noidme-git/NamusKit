@@ -192,7 +192,8 @@
 //     a file its operator makes, empty, in the module's data folder, and drafts a folder in it, where each draft stays;
 //   - moderation.json gives as instance the instance file, which names the module's data folder and the files of the
 //     keys its profile names by their secrets; as bans, the relay's ban list; as drafts, the spool; as store, strfry;
-//     as its relay's scan, the relay's scan; and as control's socket, /run/<name>-moderation/staff.sock;
+//     as its relay's scan, the relay's scan; as search, in an instance that runs the search relay, its control socket,
+//     /run/<name>-search/control.sock; and as control's socket, /run/<name>-moderation/staff.sock;
 //   - gate.json and push.json name nothing another module keeps: only what's in their own module's data folder, and the
 //     push relay's keys, in the secrets' folder.
 //
