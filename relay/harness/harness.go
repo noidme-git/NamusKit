@@ -229,6 +229,18 @@ func (r *Relay) Facts() string {
 	return filepath.Join(r.root, filepath.FromSlash(policyData))
 }
 
+// Drafts is the folder, on the test's machine, of the spool of ticket drafts (package spool) the relay's write policy
+// puts drafts in, and a moderation worker beside it takes them from.
+func (r *Relay) Drafts() string {
+	return filepath.Join(r.root, filepath.FromSlash(relayData), "drafts")
+}
+
+// Database is the folder, on the test's machine, strfry keeps the relay's events in. A test changes it only while the
+// relay is stopped (WhileStopped), as one that loses it does: the relay starts again with no events once it's empty.
+func (r *Relay) Database() string {
+	return filepath.Join(r.root, filepath.FromSlash(database))
+}
+
 // Command is strfry's command line on the relay, as a program beside it runs it, such as the executor's Strfry or a
 // search relay's scan: the program, by its absolute path, then the arguments it takes before strfry's own command.
 func (r *Relay) Command(t testing.TB) []string {
@@ -422,6 +434,7 @@ const (
 	profileName  = "policy.json"
 	programs     = "/opt/relay/harness/bin"
 	relayData    = "/var/lib/harness/relay"
+	database     = relayData + "/db"
 	policyData   = "/var/lib/harness/policy"
 	moderation   = "/var/lib/harness/moderation"
 	banList      = relayData + "/bans/bans.jsonl"
@@ -455,7 +468,7 @@ func layOut(root string, port int, release Release, o Options) error {
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		return err
 	}
-	folders := []string{programs, relayData + "/db"}
+	folders := []string{programs, database}
 	if o.Profile != nil {
 		if err := writeFile(filepath.Join(folder, profileName), o.Profile, 0o644); err != nil {
 			return err

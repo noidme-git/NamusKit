@@ -43,12 +43,15 @@ const deletion nostr.Kind = 5
 //
 //   - an event the relay holds is answered as a duplicate before the write policy reads it;
 //   - an import is checked and stored, and never reaches the write policy;
-//   - of an address's versions the newest is kept, and an older one is refused as replaced.
+//   - of an address's versions the newest is kept, and an older one is refused as replaced;
+//   - a deletion that names an address of its author's takes down the versions dated at or before it, and keeps each
+//     such version out from then on (deletion-by-address);
+//   - it keeps its events over a stop, and has none once its database is wiped.
 //
 // It keeps its events in a followtest.Source, so it serves the events of one second lowest ID first, where strfry
 // serves the one written later first; and it gives each event in the bytes it came in, where strfry writes its JSON
-// again. It keeps no deletion (NIP-09), refusing one with an error rather than take it and delete nothing, and sweeps
-// out no expired event. It follows a request only when its limit is 0, as package follow's do; any other ends once
+// again. It refuses a deletion (NIP-09) that names an event by its ID with an error, rather than take it and delete
+// nothing, and sweeps out no expired event. It follows a request only when its limit is 0, as package follow's do; any other ends once
 // it's sent what the relay holds.
 //
 // It skips the test where the machine has no IPv6 loopback or no curl.
@@ -80,6 +83,9 @@ type fakeDocker struct {
 	server *httptest.Server // the relay's socket, from docker run until docker rm
 	root   string           // the folder the container's mounts come from
 	plugin string           // the plugin's path in the container; "" for none
+	// database is the path, on the test's machine, of the file that stands for strfry's database: the events are in
+	// source, and go once the file has.
+	database string
 
 	lock    sync.Mutex
 	policy  *fakePlugin // the plugin, running since the first event it was asked about; nil before it
@@ -104,7 +110,7 @@ func (f *fakeDocker) output(ctx context.Context, c command) ([]byte, error) {
 		c.env = slices.Concat(c.env, []string{"GOOS=" + runtime.GOOS, "GOARCH=" + runtime.GOARCH})
 		return execRunner{}.output(ctx, c)
 	}
-	return f.run(ctx, c.args, c.input)
+	return f.run(c.args, c.input)
 }
 
 // serveCommand answers one run of the fake docker's program: its arguments in the request's Argument headers, its
@@ -114,7 +120,7 @@ func (f *fakeDocker) serveCommand(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	out, err := f.run(r.Context(), r.Header.Values("Argument"), input)
+	out, err := f.run(r.Header.Values("Argument"), input)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -123,7 +129,7 @@ func (f *fakeDocker) serveCommand(w http.ResponseWriter, r *http.Request) {
 }
 
 // run answers docker's command line.
-func (f *fakeDocker) run(ctx context.Context, args []string, input []byte) ([]byte, error) {
+func (f *fakeDocker) run(args []string, input []byte) ([]byte, error) {
 	switch args[0] {
 	case "version":
 		return []byte(runtime.GOARCH), nil
@@ -137,10 +143,7 @@ func (f *fakeDocker) run(ctx context.Context, args []string, input []byte) ([]by
 		f.stop()
 		return nil, nil
 	case "start":
-		f.lock.Lock()
-		defer f.lock.Unlock()
-		f.stopped = false
-		return nil, nil
+		return nil, f.startAgain()
 	case "rm":
 		f.stop()
 		if f.server != nil {
@@ -152,7 +155,7 @@ func (f *fakeDocker) run(ctx context.Context, args []string, input []byte) ([]by
 		if at < 0 || at+1 >= len(args) {
 			return nil, errors.New("the fake docker runs strfry alone, on the relay's configuration")
 		}
-		return f.strfry(ctx, args[at+1:], input)
+		return f.strfry(args[at+1:], input)
 	}
 	return nil, fmt.Errorf("the fake docker has no %s", args[0])
 }
@@ -182,10 +185,36 @@ func (f *fakeDocker) start(args []string) error {
 		return err
 	}
 	f.plugin = setting("plugin")
+	f.database = filepath.Join(f.path(setting("db")), "data.mdb")
+	if err := os.WriteFile(f.database, nil, 0o600); err != nil {
+		_ = listener.Close()
+		return err
+	}
 	f.server = httptest.NewUnstartedServer(http.HandlerFunc(f.serveSocket))
 	_ = f.server.Listener.Close()
 	f.server.Listener = listener
 	f.server.Start()
+	return nil
+}
+
+// startAgain starts the container once it was stopped: the relay holds what it held, or nothing once its database was
+// wiped.
+func (f *fakeDocker) startAgain() error {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	if _, err := os.Stat(f.database); errors.Is(err, os.ErrNotExist) {
+		held, err := f.read(nostr.Filter{})
+		if err != nil {
+			return err
+		}
+		for _, event := range held {
+			f.source.Remove(event.ID)
+		}
+		if err := os.WriteFile(f.database, nil, 0o600); err != nil {
+			return err
+		}
+	}
+	f.stopped = false
 	return nil
 }
 
@@ -314,8 +343,8 @@ func (f *fakeDocker) take(event nostr.Event, raw []byte) (accepted bool, words s
 	switch {
 	case event.Verify() != nil:
 		return false, "invalid: bad signature"
-	case event.Kind == deletion:
-		return false, "error: the fake relay keeps no deletion"
+	case event.Kind == deletion && len(event.TagValues("e")) > 0:
+		return false, "error: the fake relay deletes by address alone"
 	case f.holds(event.ID):
 		return true, "duplicate: have this event"
 	}
@@ -331,24 +360,69 @@ func (f *fakeDocker) take(event nostr.Event, raw []byte) (accepted bool, words s
 
 // holds reports whether the relay holds the event with the ID given.
 func (f *fakeDocker) holds(id string) bool {
-	events, err := f.source.Events(context.Background(), nostr.Filter{IDs: []string{id}}, false)
-	if err != nil {
-		return false
-	}
-	for range events {
-		return true
-	}
-	return false
+	held, err := f.read(nostr.Filter{IDs: []string{id}})
+	return err == nil && len(held) > 0
 }
 
-// write stores the event, and gives the relay's answer.
+// read is the events the relay holds that filter matches.
+func (f *fakeDocker) read(filter nostr.Filter) ([]nostr.Event, error) {
+	events, err := f.source.Events(context.Background(), filter, false)
+	if err != nil {
+		return nil, err
+	}
+	var held []nostr.Event
+	for event, err := range events {
+		if err != nil {
+			return nil, err
+		}
+		held = append(held, event)
+	}
+	return held, nil
+}
+
+// write stores the event, unless a deletion the relay holds keeps it out, takes down what it deletes, and gives the
+// relay's answer.
 func (f *fakeDocker) write(event nostr.Event, raw []byte) (written bool, words string) {
+	if address, isAddressed := event.Address(); isAddressed && event.Kind.Class() == nostr.Addressable {
+		deletions, err := f.read(nostr.Filter{Kinds: []nostr.Kind{deletion}, Authors: []string{event.PubKey},
+			Tags: map[string][]string{"a": {address.String()}}, Since: &event.CreatedAt})
+		if err != nil {
+			return false, "error: " + err.Error()
+		}
+		if len(deletions) > 0 {
+			return false, "deleted: user requested deletion"
+		}
+	}
+	if event.Kind == deletion {
+		if err := f.takeDown(event); err != nil {
+			return false, "error: " + err.Error()
+		}
+	}
 	f.stored[event.ID] = bytes.Clone(raw)
 	f.source.Publish(event)
 	if event.Kind.Class() != nostr.Ephemeral && !f.holds(event.ID) {
 		return false, "replaced: have newer event"
 	}
 	return true, ""
+}
+
+// takeDown removes the versions the deletion names by an address of its author's, dated at or before it.
+func (f *fakeDocker) takeDown(deletion nostr.Event) error {
+	for _, named := range deletion.TagValues("a") {
+		address, err := nostr.ParseAddress(named)
+		if err != nil || address.PubKey != deletion.PubKey || address.Kind.Class() != nostr.Addressable {
+			continue
+		}
+		versions, err := f.read(nostr.Filter{Kinds: []nostr.Kind{address.Kind}, Authors: []string{address.PubKey},
+			Tags: map[string][]string{"d": {address.Identifier}}, Until: &deletion.CreatedAt})
+		if err != nil {
+			return err
+		}
+		for _, version := range versions {
+			f.source.Remove(version.ID)
+		}
+	}
+	return nil
 }
 
 // ask asks the relay's plugin about the event, starting it when it isn't running, and gives its answer.
@@ -400,7 +474,7 @@ func (f *fakeDocker) startPlugin() (*fakePlugin, error) {
 }
 
 // strfry answers strfry's command line: import, delete --filter=<filter> and scan <filter>.
-func (f *fakeDocker) strfry(ctx context.Context, args []string, input []byte) ([]byte, error) {
+func (f *fakeDocker) strfry(args []string, input []byte) ([]byte, error) {
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	if args[0] == "import" {
@@ -421,15 +495,12 @@ func (f *fakeDocker) strfry(ctx context.Context, args []string, input []byte) ([
 	if err != nil {
 		return nil, err
 	}
-	events, err := f.source.Events(ctx, filter, false)
+	events, err := f.read(filter)
 	if err != nil {
 		return nil, err
 	}
 	var lines []byte
-	for event, err := range events {
-		if err != nil {
-			return nil, err
-		}
+	for _, event := range events {
 		if args[0] == "delete" {
 			f.source.Remove(event.ID)
 			continue

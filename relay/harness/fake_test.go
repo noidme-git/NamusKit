@@ -2,7 +2,9 @@ package harness
 
 import (
 	"context"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -14,12 +16,13 @@ import (
 	"github.com/noidme-git/NamusKit/relay/policy/facts"
 )
 
-// TestTheFakeKeepsWhatStrfryKeeps holds the fake to the facts file: each store case recorded of strfry that the fake
-// models, sent to a fake of its own, is answered as strfry answers it, and leaves the same events.
+// TestTheFakeKeepsWhatStrfryKeeps holds the fake to the facts file: each store case recorded of strfry but those of
+// events that expire, which the fake doesn't sweep out, sent to a fake of its own, is answered as strfry answers it,
+// and leaves the same events.
 func TestTheFakeKeepsWhatStrfryKeeps(t *testing.T) {
 	cases, replayed := storeCases(t), 0
 	for name, strfry := range readFactsFile(t).stores {
-		if !cases[name].isModelled() {
+		if cases[name].expires() {
 			continue
 		}
 		replayed++
@@ -48,7 +51,7 @@ func TestTheFakeKeepsWhatStrfryKeeps(t *testing.T) {
 		})
 	}
 	if replayed == 0 {
-		t.Error("the facts file records no store case the fake models")
+		t.Error("the facts file records no store case but those of events that expire")
 	}
 }
 
@@ -119,11 +122,66 @@ func TestTheFakesCommandLineRunsAsAProgram(t *testing.T) {
 	}
 }
 
-// TestTheFakeRefusesADeletion: the fake, which deletes nothing for one, never answers that it took a deletion.
-func TestTheFakeRefusesADeletion(t *testing.T) {
+// TestTheFakeRefusesADeletionByID: the fake, which deletes by address alone, never answers that it took a deletion
+// that names an event by its ID.
+func TestTheFakeRefusesADeletionByID(t *testing.T) {
 	relay := StartFake(t, Options{})
-	if answer := relay.Publish(t, signedProbe(t, deletion, 1767225600, "")); answer.Accepted {
-		t.Errorf("a deletion: %+v, want it refused", answer)
+	named := signedProbe(t, 1, 1767225600, "a note")
+	if answer := relay.Publish(t, signedProbe(t, deletion, 1767225601, "", []string{"e", named.ID})); answer.Accepted {
+		t.Errorf("a deletion by ID: %+v, want it refused", answer)
+	}
+}
+
+// TestTheFakeTakesOnlyItsAuthorsVersionsForADeletion: a deletion by address takes down no other author's event at the
+// address it names.
+func TestTheFakeTakesOnlyItsAuthorsVersionsForADeletion(t *testing.T) {
+	relay := StartFake(t, Options{})
+	listing := signedListing(t, nostrtest.NewSigner("market-seller"), "saw-1", "Hand saw", "A sharp saw.")
+	address, _ := listing.Address()
+	if answer := relay.Publish(t, listing); !answer.Accepted {
+		t.Fatalf("the listing: %+v, want it accepted", answer)
+	}
+	another := signedBy(t, nostrtest.NewSigner("market-stranger"), deletion, "", []string{"a", address.String()})
+	if answer := relay.Publish(t, another); !answer.Accepted {
+		t.Fatalf("another author's deletion: %+v, want it accepted", answer)
+	}
+	if served := relay.Read(t, nostr.Filter{IDs: []string{listing.ID}}).Events; len(served) != 1 {
+		t.Errorf("the relay serves %d listings after another author's deletion, want the one", len(served))
+	}
+}
+
+// TestTheFakeStartsEmptyOnceItsDatabaseIsWiped: the relay keeps its events over a stop, and holds none once its
+// database was wiped while it was stopped, as strfry does.
+func TestTheFakeStartsEmptyOnceItsDatabaseIsWiped(t *testing.T) {
+	relay := StartFake(t, Options{})
+	note := signedProbe(t, 1, 1767225600, "a note")
+	if answer := relay.Publish(t, note); !answer.Accepted {
+		t.Fatalf("a note: %+v, want it accepted", answer)
+	}
+	relay.WhileStopped(t, func() {})
+	if served := relay.Read(t, nostr.Filter{}).Events; len(served) != 1 {
+		t.Errorf("the relay serves %d events once started again, want its note", len(served))
+	}
+	relay.WhileStopped(t, func() { wipe(t, relay.Database()) })
+	if served := relay.Read(t, nostr.Filter{}).Events; len(served) != 0 {
+		t.Errorf("the relay serves %d events once its database was wiped, want none", len(served))
+	}
+}
+
+// wipe removes what the folder holds, and leaves the folder.
+func wipe(t *testing.T, folder string) {
+	t.Helper()
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) == 0 {
+		t.Fatalf("%s holds nothing to wipe", folder)
+	}
+	for _, entry := range entries {
+		if err := os.RemoveAll(filepath.Join(folder, entry.Name())); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
