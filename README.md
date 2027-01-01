@@ -429,9 +429,10 @@ has fetched the two modules they depend on, it needs no network, and no relay ru
 go vet ./relay/... && go test ./relay/...
 ```
 
-Nothing deploys from `relay/`: no package, test or CI job there reaches anyone's server. An operator builds the
-commands and runs them with settings of their own. [docs/KITS.md](docs/KITS.md#relay-modules) lists the packages by
-level, and [relay/README.md](relay/README.md) says how they're built and the rules they follow.
+Nothing deploys from `relay/`: no test or CI job there reaches anyone's server. An operator builds the commands and
+runs them with settings of their own, and a command reaches only the servers those settings name.
+[docs/KITS.md](docs/KITS.md#relay-modules) lists the packages by level, and [relay/README.md](relay/README.md) says
+how they're built and the rules they follow.
 
 ## Contributing
 

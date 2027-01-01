@@ -148,6 +148,7 @@ also keeps to these, and to the rules above:
   `RELAY_NAMES_FILE` is set to the list's path. Keep the list outside the tree, as it would publish the very names it
   guards. Without it the tests say so and check the rest: private keys, home folders and addresses that aren't kept
   for documentation.
-- **Keep deployments out.** Nothing here deploys: no package or test reaches a server, a zone or a tunnel. An
-  operator's instance pages (the files that describe a deployment), word lists, keys, deploy scripts and runbooks
-  never enter this repository; they stay in the operator's own private one.
+- **Keep deployments out.** Nothing here deploys: no test or CI job reaches anyone's server, zone or tunnel, and a
+  command reaches only what its operator's settings name. An operator's instance pages (the files that describe a
+  deployment), word lists, keys, deploy scripts and runbooks never enter this repository; they stay in the operator's
+  own private one.
