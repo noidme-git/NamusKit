@@ -14,9 +14,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/netip"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -32,10 +37,12 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/banfile"
 	"github.com/noidme-git/NamusKit/relay/bans"
+	"github.com/noidme-git/NamusKit/relay/blobauth"
 	"github.com/noidme-git/NamusKit/relay/bloblife"
 	"github.com/noidme-git/NamusKit/relay/blobstore"
 	"github.com/noidme-git/NamusKit/relay/casejournal"
 	"github.com/noidme-git/NamusKit/relay/cases"
+	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/contract/contracttest"
 	"github.com/noidme-git/NamusKit/relay/executor"
@@ -48,6 +55,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/keyfile"
+	"github.com/noidme-git/NamusKit/relay/monitor"
 	"github.com/noidme-git/NamusKit/relay/monitor/monitortest"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
@@ -70,8 +78,8 @@ import (
 )
 
 // The safety flows, end to end: a report that becomes a case, an acknowledgement and a decision; a request to vanish;
-// a listing held once enough people report it; a saved search's alerts; and the proofs pushes from
-// strangers carry. Each flow is one function, which goes through a relay as the
+// a listing held once enough people report it; a saved search's alerts; the proofs pushes from strangers carry; and the
+// operator's canaries. Each flow is one function, which goes through a relay as the
 // people's apps and the operator's services do, and through the real modules behind it: the write policy's rules, the
 // ban list's file, intake, the case journal, the sealed store, the notices, the hold rules, the executor and the
 // data-rights requests. It runs twice: here on followtest's relay, in the test's process, with the write policy's
@@ -1517,6 +1525,212 @@ func proofFlow(t *testing.T, relay safetyRelay) {
 	}
 }
 
+// The canaries' instance: what people reach, at the hosts kept for examples, and the time between two rounds, which
+// its file gives as 5m.
+const (
+	relayHost   = "relay.example.org"
+	blobHost    = "blobs.example.org"
+	alertsHost  = "hooks.example.org"
+	roundsEvery = 5 * time.Minute
+)
+
+// roundClock is a monitor's clock the test moves, which tells rounds as each round of checks ends and the monitor
+// starts to wait for the next.
+type roundClock struct {
+	*testkit.ManualClock
+	rounds chan struct{}
+}
+
+// After starts a wait, and tells rounds when it's the one between two rounds.
+func (c roundClock) After(d time.Duration) <-chan time.Time {
+	fire := c.ManualClock.After(d)
+	if d == roundsEvery {
+		c.rounds <- struct{}{}
+	}
+	return fire
+}
+
+// beside passes requests on to the service on port on the machine's loopback, as the instance's tunnel does, with the
+// host each was sent to and its client's address.
+func beside(t *testing.T, port int) http.Handler {
+	t.Helper()
+	target := &url.URL{Scheme: "http", Host: instance.Loopback(port).String()}
+	transport := &http.Transport{}
+	t.Cleanup(transport.CloseIdleConnections)
+	return &httputil.ReverseProxy{Transport: transport, ErrorLog: log.New(io.Discard, "", 0),
+		Rewrite: func(r *httputil.ProxyRequest) {
+			r.SetURL(target)
+			r.Out.Host = r.In.Host
+			r.Out.Header.Set("X-Client-Address", "2001:db8::1")
+		}}
+}
+
+// canaryInstance writes the instance file of relay, on port relayPort, with a gate, a search relay, a blob server and a
+// push relay, in a folder with the search relay's profile and the secret that holds the alerts' webhook, and gives its
+// path.
+func canaryInstance(t *testing.T, relayPort, searchPort, blobPort int) string {
+	t.Helper()
+	route := func(host, path string) map[string]string { return map[string]string{"hostname": host, "path": path} }
+	apps := []map[string]string{{"name": "sample", "profile": "profiles/sample.json"}}
+	module := func(name string, port int, route map[string]string, more map[string]any) map[string]any {
+		given := map[string]any{"module": name, "data": "/var/lib/sample/" + name, "port": port, "route": route}
+		maps.Copy(given, more)
+		return given
+	}
+	dir := testkit.TempDir(t, map[string]string{
+		"alerts-webhook":          "https://" + alertsHost + "/alerts\n",
+		"profiles/search.json":    template(t, "search/listings.json"),
+		"profiles/catalogue.json": `{"v":1,"version":1,"namespace":"shop","categories":[{"id":"tools"}]}`,
+	})
+	path := filepath.Join(dir, "instance.json")
+	if err := os.WriteFile(path, []byte(jsonOf(t, map[string]any{"v": 1, "name": "sample",
+		"hostnames": []string{relayHost, blobHost},
+		"host":      map[string]string{"provider": "example-cloud", "region": "region-1", "size": "small"},
+		"modules": []map[string]any{
+			module("relay", relayPort, route(relayHost, "/"), nil),
+			module("gate", 1, route(relayHost, "/gate"), map[string]any{"profile": "profiles/gate.json"}),
+			module("search", searchPort, route(relayHost, "/search"), map[string]any{"profile": "profiles/search.json",
+				"clientAddressHeader": "x-client-address"}),
+			module("blob", blobPort, route(blobHost, "/"), map[string]any{"apps": apps}),
+			module("push", 2, route(relayHost, "/push/v1"), map[string]any{"apps": apps}),
+		},
+		"canaries": map[string]any{"every": "5m", "accepted": noteKind, "refused": 4,
+			"listing": map[string]any{"kind": listingKind, "category": "canary-reserved",
+				"tags": [][]string{{"g", "u4pruy"}}},
+			"alerts": map[string]any{"webhook": map[string]string{"url": "#secret:alerts-webhook"}}},
+		"secrets": map[string]string{"alerts-webhook": filepath.Join(dir, "alerts-webhook")}})), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// startBlobServer starts the blob server at path, a program, on port, for the namespace of sealed files at blobHost.
+func startBlobServer(t *testing.T, path string, port int, relay safetyRelay) {
+	t.Helper()
+	dir := testkit.TempDir(t, map[string]string{"sealed.json": template(t, "blob/sealed-transit.json")})
+	at := func(name string) string { return filepath.Join(dir, name) }
+	config := at("blob-server.json")
+	if err := os.WriteFile(config, []byte(jsonOf(t, map[string]any{"v": 1, "listen": instance.Loopback(port).String(),
+		"namespaces": []map[string]any{{"name": "sample", "hosts": []string{blobHost}, "store": at("store"),
+			"profile": at("sealed.json"), "bans": relay.banList, "drafts": at("drafts"),
+			"control": filepath.Join(socketFolder(t), "blob.sock")}}})), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	startProgram(t, path, port, "-config", config)
+}
+
+// canaryFlow: the operator's monitor checks each module of an instance as people reach it, over TLS at its public
+// address: the relay, the search relay and the blob server, each running, and a fake gate and a fake push relay. Every
+// canary passes, and the operator hears nothing. The search relay stops: they hear it once, however many rounds find it
+// so, and nothing of the rest; and once more when it's back.
+func canaryFlow(t *testing.T, relay safetyRelay) {
+	programs := harness.Build(t, harness.Native(), "search-relay", "blob-server")
+	relayPort := int(succeeded(netip.ParseAddrPort(succeeded(url.Parse(relay.url))(t).Host))(t).Port())
+	searchPort, blobPort := loopbackPort(t), loopbackPort(t)
+	path := canaryInstance(t, relayPort, searchPort, blobPort)
+	startBlobServer(t, filepath.Join(programs, "blob-server"), blobPort, relay)
+	args := []string{"-instance", path, "-bans", relay.banList, "-relay-max-message", strconv.Itoa(longestMessage),
+		"-control", filepath.Join(socketFolder(t), "search.sock"), "-client-address-header", "x-client-address"}
+	if relay.scan != nil {
+		args = append(args, "-scan", jsonOf(t, relay.scan))
+	} else {
+		args = append(args, "-socket-only")
+	}
+	search := startProgram(t, filepath.Join(programs, "search-relay"), searchPort, args...)
+
+	gate := monitortest.NewRelay()
+	gate.URL, gate.Challenge = "wss://"+relayHost+"/gate", "a challenge"
+	alerts := make(chan string, 16)
+	people := http.NewServeMux()
+	people.Handle(relayHost+"/", beside(t, relayPort))
+	people.Handle(relayHost+"/gate", gate.Handler(t))
+	people.Handle(relayHost+"/search", beside(t, searchPort))
+	people.Handle(relayHost+"/push/v1", newFakePushRelay())
+	people.Handle(blobHost+"/", beside(t, blobPort))
+	people.HandleFunc(alertsHost+"/alerts", func(_ http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		alerts <- string(body)
+	})
+	reach, _ := monitortest.ServeTLS(t, people)
+	transport := reach.Transport()
+	t.Cleanup(transport.CloseIdleConnections)
+
+	// The blob the blob server's canary asks for, which the operator uploads as anyone does.
+	const canaryBlob = "the canary's blob"
+	hash, now := hex.EncodeToString(digestOf(canaryBlob)), time.Now()
+	if status := statusOf(t, &http.Client{Transport: transport}, http.MethodPut, "https://"+blobHost+"/upload",
+		canaryBlob, http.Header{"Content-Type": {"application/octet-stream"}, "X-Sha-256": {hash},
+			"Authorization": {credentialOf(t, nostrtest.NewSigner("operator"), nostr.Event{CreatedAt: now.Unix(),
+				Kind: blobauth.Kind, Content: "Upload", Tags: [][]string{{"t", string(blobauth.VerbUpload)}, {"x", hash},
+					{"expiration", strconv.FormatInt(now.Add(5*time.Minute).Unix(), 10)}}})}}); status/100 != 2 {
+		t.Fatalf("the canary's blob is answered %d, want it taken", status)
+	}
+
+	inst := succeeded(instance.Parse(succeeded(os.ReadFile(path))(t)))(t)
+	setup := monitor.Setup{Signer: nostrtest.NewSigner("monitor"), Blob: hash, Transport: transport,
+		Dial:    ws.DialOptions{Options: ws.Options{MaxMessage: longestMessage}, TLS: reach.TLS, NetDial: reach.Dial},
+		Refusal: succeeded(nostr.ParseReason("blocked: kind 4 is not accepted by this relay [kinds]"))(t),
+		Push: map[string]monitor.PushApp{"sample": {Key: monitortest.PushKey().ServerKey(),
+			Labels: monitortest.PushLabels()}},
+		Secret: func(secret config.Secret) ([]byte, error) {
+			value, err := keyfile.Load(inst.Scope("", nil), secret)
+			return value.Bytes(), err
+		}}
+	canaries := succeeded(monitor.ForInstance(inst, setup))(t)
+	var names []string
+	for _, canary := range canaries {
+		names = append(names, canary.Name)
+	}
+	if want := []string{"relay.nip11", "relay.accepted", "relay.refused", "gate.login", "search.listing", "blob.head",
+		"push.hello.sample"}; !slices.Equal(names, want) {
+		t.Fatalf("the instance's canaries are %q, want %q", names, want)
+	}
+	clock := roundClock{testkit.NewManualClock(time.Date(2027, 1, 15, 9, 0, 0, 0, time.UTC)), make(chan struct{}, 8)}
+	watch := succeeded(monitor.New(canaries, succeeded(monitor.NotifierFor(inst, setup))(t), monitor.Options{
+		Every: time.Duration(inst.Canaries.Every), Clock: clock, Told: monitortest.NewToldStore(nil)}))(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = watch.Run(ctx)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+
+	// heard waits for a round of checks to end, and checks what the operator heard of it: a line for each alert.
+	heard := func(round string, want ...string) {
+		t.Helper()
+		next(t, clock.rounds, round+" to end")
+		var lines []string
+		for len(alerts) > 0 {
+			var told struct {
+				Text string `json:"text"`
+			}
+			if err := json.Unmarshal([]byte(<-alerts), &told); err != nil {
+				t.Fatal(err)
+			}
+			lines = append(lines, strings.Split(told.Text, "\n")...)
+		}
+		if !slices.Equal(lines, want) {
+			t.Fatalf("%s: the operator heard %q, want %q", round, lines, want)
+		}
+	}
+	heard("the first round, every module running")
+	search.stop(t)
+	clock.Advance(roundsEvery)
+	heard("the round after the search relay stopped",
+		"search.listing is failing since 2027-01-15 09:05:00 UTC: the search relay took no connection")
+	clock.Advance(roundsEvery)
+	heard("the next round, the search relay still stopped")
+	search.start(t)
+	clock.Advance(roundsEvery)
+	heard("the round after it started again", "search.listing is passing since 2027-01-15 09:15:00 UTC")
+	clock.Advance(roundsEvery)
+	heard("the last round")
+}
+
 func TestAReportOpensACaseItsReporterCanNumberAndHearsBack(t *testing.T) {
 	reportFlow(t, fakeSafetyRelay(t))
 }
@@ -1540,4 +1754,8 @@ func TestASavedSearchAlertsOnceEachWindow(t *testing.T) {
 
 func TestAGiftWrapTheRelayTookProvesOnePush(t *testing.T) {
 	proofFlow(t, fakeSafetyRelay(t))
+}
+
+func TestEveryCanaryPassesAndAStoppedModuleAlertsOnce(t *testing.T) {
+	canaryFlow(t, fakeServedRelay(t))
 }

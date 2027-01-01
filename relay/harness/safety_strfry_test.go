@@ -54,3 +54,7 @@ func TestStrfryAlertsASavedSearchOnceEachWindow(t *testing.T) {
 func TestStrfrysGiftWrapProvesOnePush(t *testing.T) {
 	proofFlow(t, strfrySafetyRelay(t))
 }
+
+func TestStrfryPassesEveryCanaryAndAStoppedModuleAlertsOnce(t *testing.T) {
+	canaryFlow(t, strfrySafetyRelay(t))
+}
