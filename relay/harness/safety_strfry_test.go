@@ -17,30 +17,20 @@ import (
 // The safety flows (safety_e2e_test.go) on strfry, which runs relay-policy as its plugin, its ban list the file the
 // executor bans in.
 
-// wallClock is the system's clock.
-type wallClock struct{}
-
-// Now is the time.
-func (wallClock) Now() time.Time { return time.Now() }
-
-// After receives once d has passed.
-func (wallClock) After(d time.Duration) <-chan time.Time { return time.After(d) }
-
 // strfrySafetyRelay is strfry behind the write policy safetyProfile, as the harness starts it: followed over its
 // socket, its stored events read through its own scan, and its store changed by its own commands, in its container.
 // The facts are a store of the test's, beside the plugin's own, which only the plugin opens.
 func strfrySafetyRelay(t *testing.T) safetyRelay {
 	t.Helper()
-	const longest = 1 << 20
 	relay := harness.Start(t, harness.Options{Profile: []byte(safetyProfile)})
 	// docker finds its server by the test's environment.
 	command, environment := relay.Command(t), os.Environ()
 	live := succeeded(follow.NewSocketSource(relay.URL(), follow.SocketOptions{
-		Dial: ws.DialOptions{Options: ws.Options{MaxMessage: longest}}}))(t)
-	stored := succeeded(follow.NewScanSource(append(command[:len(command):len(command)], "scan"),
-		follow.ScanOptions{MaxLine: longest, Env: environment}))(t)
+		Dial: ws.DialOptions{Options: ws.Options{MaxMessage: longestMessage}}}))(t)
+	scan := append(command[:len(command):len(command)], "scan")
+	stored := succeeded(follow.NewScanSource(scan, follow.ScanOptions{MaxLine: longestMessage, Env: environment}))(t)
 	return safetyRelay{publish: relay.Publish, read: relay.Read,
-		link:    relaylink.Link{Live: live, Stored: stored},
+		link: relaylink.Link{Live: live, Stored: stored}, url: relay.URL(), scan: scan,
 		store:   succeeded(executor.NewStrfry(command, executor.StrfryOptions{Env: environment}))(t),
 		banList: relay.BanList(), facts: openFacts(t, relay.BanList(), wallClock{}), clock: wallClock{}, pass: time.Sleep}
 }
@@ -55,4 +45,8 @@ func TestStrfryForgetsAKeyThatAsksToVanish(t *testing.T) {
 
 func TestStrfryStopsServingAListingEnoughPeopleReport(t *testing.T) {
 	crowdFlow(t, strfrySafetyRelay(t))
+}
+
+func TestStrfryAlertsASavedSearchOnceEachWindow(t *testing.T) {
+	alertFlow(t, strfrySafetyRelay(t))
 }

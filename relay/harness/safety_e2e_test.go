@@ -4,17 +4,28 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"syscall"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -31,9 +42,12 @@ import (
 	"github.com/noidme-git/NamusKit/relay/follow/followtest"
 	"github.com/noidme-git/NamusKit/relay/harness"
 	"github.com/noidme-git/NamusKit/relay/holds"
+	"github.com/noidme-git/NamusKit/relay/httpauth"
+	"github.com/noidme-git/NamusKit/relay/instance"
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/keyfile"
+	"github.com/noidme-git/NamusKit/relay/monitor/monitortest"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/notices"
@@ -42,16 +56,19 @@ import (
 	"github.com/noidme-git/NamusKit/relay/policy/facts"
 	"github.com/noidme-git/NamusKit/relay/policy/profile"
 	"github.com/noidme-git/NamusKit/relay/policy/rules"
+	"github.com/noidme-git/NamusKit/relay/pushenv"
+	"github.com/noidme-git/NamusKit/relay/pushenv/pushenvtest"
 	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/reload"
 	"github.com/noidme-git/NamusKit/relay/rights"
 	"github.com/noidme-git/NamusKit/relay/sealed"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/wrap"
+	"github.com/noidme-git/NamusKit/relay/ws"
 )
 
 // The safety flows, end to end: a report that becomes a case, an acknowledgement and a decision; a request to vanish;
-// and a listing held once enough people report it. Each flow is one function, which goes through a relay as the
+// a listing held once enough people report it; and a saved search's alerts. Each flow is one function, which goes through a relay as the
 // people's apps and the operator's services do, and through the real modules behind it: the write policy's rules, the
 // ban list's file, intake, the case journal, the sealed store, the notices, the hold rules, the executor and the
 // data-rights requests. It runs twice: here on followtest's relay, in the test's process, with the write policy's
@@ -71,6 +88,9 @@ const (
 	listingKind nostr.Kind = 30402
 )
 
+// longestMessage is the longest message the flows' services read from the relay, and a fake relay from them.
+const longestMessage = 1 << 20
+
 // safetyRelay is the relay a flow runs on.
 type safetyRelay struct {
 	// publish sends the relay an event as a client does, and gives its answer.
@@ -79,6 +99,10 @@ type safetyRelay struct {
 	read func(t testing.TB, filters ...nostr.Filter) harness.Answer
 	// link is how the operator's services read the relay.
 	link relaylink.Link
+	// url is the relay's socket, on the machine's loopback, and scan its scan of its store, nil for none: how the
+	// services that run as programs of their own read the relay. Only a relay on the machine's clock gives them.
+	url  string
+	scan []string
 	// store is the relay's own store, as the executor changes it.
 	store executor.Relay
 	// banList is the path of the ban list the relay's write policy reads.
@@ -90,24 +114,53 @@ type safetyRelay struct {
 	pass func(d time.Duration)
 }
 
-// fakeSafetyRelay is followtest's relay behind the write policy's chain, built from safetyProfile as relay-policy
-// builds it, on a clock the test moves. Its facts are its write policy's own.
+// wallClock is the machine's clock.
+type wallClock struct{}
+
+// Now is the time.
+func (wallClock) Now() time.Time { return time.Now() }
+
+// After receives once d has passed.
+func (wallClock) After(d time.Duration) <-chan time.Time { return time.After(d) }
+
+// fakeSafetyRelay is the fake relay on a clock the test moves.
 func fakeSafetyRelay(t *testing.T) safetyRelay {
 	t.Helper()
-	source, clock := followtest.NewSource(), testkit.NewManualClock(time.Date(2027, 1, 15, 9, 30, 0, 0, time.UTC))
+	clock := testkit.NewManualClock(time.Date(2027, 1, 15, 9, 30, 0, 0, time.UTC))
+	relay, _ := fakeRelayOn(t, clock, clock.Advance)
+	return relay
+}
+
+// fakeServedRelay is the fake relay on the machine's clock, served over a socket, for the flows whose services run as
+// programs. It has no scan: they read its stored events over its socket.
+func fakeServedRelay(t *testing.T) safetyRelay {
+	t.Helper()
+	relay, source := fakeRelayOn(t, wallClock{}, time.Sleep)
+	relay.url = serveRelay(t, relay, source)
+	return relay
+}
+
+// fakeRelayOn is followtest's relay behind the write policy's chain, built from safetyProfile as relay-policy builds
+// it, on clock, which pass moves; and its store. Its facts are its write policy's own.
+func fakeRelayOn(t *testing.T, clock follow.Clock, pass func(d time.Duration)) (safetyRelay, *followtest.Source) {
+	t.Helper()
+	source := followtest.NewSource()
 	dir := testkit.TempDir(t, map[string]string{"bans.jsonl": ""})
 	banList := filepath.Join(dir, "bans.jsonl")
 	loaded := succeeded(profile.Load(fstest.MapFS{"policy.json": {Data: []byte(safetyProfile)}}, "policy.json"))(t)
 	chain := succeeded(profile.Build(loaded, profile.Deps{Rules: rules.Registry(nil, nil)}))(t)
 	kept := openFacts(t, banList, clock)
+	var deciding sync.Mutex // the write policy decides one event at a time, as strfry's plugin does
 	return safetyRelay{
 		publish: func(t testing.TB, event nostr.Event) nostr.RelayMessage {
 			t.Helper()
+			deciding.Lock()
+			defer deciding.Unlock()
 			in := policy.Input{Event: event, Raw: nostrtest.JSON(event), Received: clock.Now(), Now: clock.Now(),
 				Source: policy.Source{Type: policy.SourceIPv6, Network: "network"}}
 			decision := chain.Decide(in, kept)
 			if failed := chain.Commit(in, decision, kept); len(failed) > 0 {
-				t.Fatalf("the write policy's rules %q failed", failed)
+				t.Errorf("the write policy's rules %q failed", failed)
 			}
 			taken := decision.Action == policy.Accept
 			if taken {
@@ -121,7 +174,81 @@ func fakeSafetyRelay(t *testing.T) safetyRelay {
 			return harness.Answer{Events: storedOn(t, source, filters...)}
 		},
 		link: relaylink.Link{Live: source}, store: fakeStrfry{source}, banList: banList, facts: kept, clock: clock,
-		pass: clock.Advance,
+		pass: pass,
+	}, source
+}
+
+// serveRelay serves relay, whose store is source, over WebSocket on the machine's IPv6 loopback until the test ends, as
+// strfry serves its own port: each EVENT its OK, each REQ its stored events, EOSE, then those that arrive until its
+// CLOSE, and a GET its information document (NIP-11). It gives the relay's URL.
+func serveRelay(t *testing.T, relay safetyRelay, source *followtest.Source) string {
+	t.Helper()
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Upgrade") == "" {
+			w.Header().Set("Content-Type", "application/nostr+json")
+			_, _ = io.WriteString(w, `{"name":"A fake relay","supported_nips":[1,11]}`)
+			return
+		}
+		if conn, err := ws.Accept(w, r, ws.Options{MaxMessage: longestMessage}); err == nil {
+			serveClient(t, conn, relay, source)
+		}
+	}))
+	_ = server.Listener.Close()
+	server.Listener = succeeded(net.Listen("tcp", "[::1]:0"))(t)
+	server.Start()
+	t.Cleanup(server.Close)
+	return "ws" + strings.TrimPrefix(server.URL, "http") + "/"
+}
+
+// serveClient answers one connection's messages, as serveRelay says, until it ends.
+func serveClient(t *testing.T, conn *ws.Conn, relay safetyRelay, source *followtest.Source) {
+	ctx, cancel := context.WithCancel(context.Background())
+	var giving sync.WaitGroup
+	defer giving.Wait()
+	defer cancel()
+	send := func(message ...any) {
+		written, _ := json.Marshal(message)
+		_ = conn.Write(ws.Text, written)
+	}
+	reads := map[string]context.CancelFunc{}
+	for {
+		_, data, err := conn.Read()
+		if err != nil {
+			return
+		}
+		message, err := nostr.ParseClientMessage(data)
+		if err != nil {
+			send("NOTICE", "invalid: "+err.Error())
+			continue
+		}
+		if stop, isOpen := reads[message.Subscription]; isOpen {
+			stop()
+		}
+		switch message.Type {
+		case nostr.MessageEvent:
+			answer := relay.publish(t, message.Event)
+			send("OK", answer.EventID, answer.Accepted, answer.Text)
+		case nostr.MessageRequest:
+			read, stop := context.WithCancel(ctx)
+			reads[message.Subscription] = stop
+			for _, filter := range message.Filters {
+				// The live read opens first, so no event falls between the two: one that arrives meanwhile comes twice.
+				arriving, _ := source.Events(read, filter, true)
+				stored, _ := source.Events(read, filter, false)
+				for event := range stored {
+					send("EVENT", message.Subscription, event)
+				}
+				giving.Go(func() {
+					for event, err := range arriving {
+						if err != nil {
+							return
+						}
+						send("EVENT", message.Subscription, event)
+					}
+				})
+			}
+			send("EOSE", message.Subscription)
+		}
 	}
 }
 
@@ -322,15 +449,18 @@ func (d *safetyDesk) follow(t *testing.T, filter nostr.Filter) <-chan nostr.Even
 	return followed
 }
 
-// nextOf is the next event followed gives, failing the test when none comes within a while.
-func nextOf(t *testing.T, followed <-chan nostr.Event) nostr.Event {
+// patience is how long a flow waits for what a service does: far longer than it takes on a loaded machine.
+const patience = time.Minute
+
+// next is what from gives next, failing the test when that's nothing within patience.
+func next[T any](t *testing.T, from <-chan T, what string) T {
 	t.Helper()
 	select {
-	case event := <-followed:
-		return event
-	case <-time.After(30 * time.Second):
-		t.Fatal("no event came from the relay")
-		return nostr.Event{}
+	case given := <-from:
+		return given
+	case <-time.After(patience):
+		t.Fatalf("waited %v for %s", patience, what)
+		panic("unreachable")
 	}
 }
 
@@ -707,7 +837,7 @@ func reportFlow(t *testing.T, relay safetyRelay) {
 	reported := now()
 	report := succeeded(reporter.Wrap(t.Context(), reportOf(listing, reportID, reported), desk.reports.PublicKey()))(t)
 	publishTaken(t, relay, report)
-	result := desk.take(t, nextOf(t, reports), "")
+	result := desk.take(t, next(t, reports, "the report to come from the relay"), "")
 
 	if result.Outcome != intake.Opened || result.Number.String() != ticket {
 		t.Fatalf("the report %s the case %s, want the case %s opened", result.Outcome, result.Number, ticket)
@@ -897,7 +1027,7 @@ func vanishFlow(t *testing.T, relay safetyRelay) {
 	request := signedBy(t, leaver, nostr.Event{CreatedAt: now().Unix(), Kind: vanishKind,
 		Tags: [][]string{{"relay", "ALL_RELAYS"}}})
 	publishTaken(t, relay, request)
-	number, err := service.Vanish(t.Context(), nextOf(t, requests))
+	number, err := service.Vanish(t.Context(), next(t, requests, "the request to come from the relay"))
 	if err != nil {
 		t.Fatalf("the request: %v", err)
 	}
@@ -964,7 +1094,7 @@ func crowdFlow(t *testing.T, relay safetyRelay) {
 		}
 		publishTaken(t, relay, succeeded(reporter.Wrap(t.Context(), reportOf(listing, fmt.Sprintf("crowd-%d", sent),
 			now()), desk.reports.PublicKey()))(t))
-		return desk.take(t, nextOf(t, reports), attested)
+		return desk.take(t, next(t, reports, "the report to come from the relay"), attested)
 	}
 	// known has the relay have seen the person seed names a month ago.
 	known := func(seed string) string {
@@ -1008,6 +1138,302 @@ func crowdFlow(t *testing.T, relay safetyRelay) {
 	}
 }
 
+// program is one of the module's commands, run as its unit runs it, in a process of its own, that listens on port.
+type program struct {
+	path string
+	args []string
+	port int
+	run  *exec.Cmd
+	// exited closes once the process has ended and wrote holds all it wrote to its standard error.
+	exited chan struct{}
+	wrote  *bytes.Buffer
+}
+
+// startProgram starts the command at path with args, and returns once it listens on port. It stops as the test ends.
+func startProgram(t *testing.T, path string, port int, args ...string) *program {
+	t.Helper()
+	p := &program{path: path, args: args, port: port}
+	p.start(t)
+	t.Cleanup(func() { p.stop(t) })
+	return p
+}
+
+// start starts the program, and returns once it listens, failing the test when it ends first or doesn't.
+func (p *program) start(t *testing.T) {
+	t.Helper()
+	run, wrote := exec.Command(p.path, p.args...), &bytes.Buffer{}
+	run.Stderr = wrote
+	if err := run.Start(); err != nil {
+		t.Fatal(err)
+	}
+	p.run, p.exited, p.wrote = run, make(chan struct{}), wrote
+	go func() {
+		defer close(p.exited)
+		_ = run.Wait()
+	}()
+	for deadline := time.Now().Add(patience); ; {
+		if conn, err := net.Dial("tcp", instance.Loopback(p.port).String()); err == nil {
+			_ = conn.Close()
+			return
+		}
+		select {
+		case <-p.exited:
+			t.Fatalf("%s ended before it listened; it wrote:\n%s", filepath.Base(p.path), p.wrote)
+		case <-time.After(50 * time.Millisecond):
+		}
+		if time.Now().After(deadline) {
+			p.stop(t)
+			t.Fatalf("%s didn't listen within %v; it wrote:\n%s", filepath.Base(p.path), patience, p.wrote)
+		}
+	}
+}
+
+// stop stops the program, if it runs, as a service manager does, and checks that it ends well.
+func (p *program) stop(t *testing.T) {
+	t.Helper()
+	select {
+	case <-p.exited:
+		return
+	default:
+	}
+	_ = p.run.Process.Signal(syscall.SIGTERM)
+	select {
+	case <-p.exited:
+	case <-time.After(patience):
+		_ = p.run.Process.Kill()
+		<-p.exited
+	}
+	if code := p.run.ProcessState.ExitCode(); code != 0 {
+		t.Errorf("%s ended with %d; it wrote:\n%s", filepath.Base(p.path), code, p.wrote)
+	}
+}
+
+// loopbackPort is a port on the machine's IPv6 loopback that nothing listens on as it asks.
+func loopbackPort(t *testing.T) int {
+	t.Helper()
+	listener := succeeded(net.Listen("tcp", instance.Loopback(0).String()))(t)
+	defer listener.Close()
+	return listener.Addr().(*net.TCPAddr).Port
+}
+
+// socketFolder is a folder of the test's for a control socket, whose path is short enough for a socket's address, as
+// t.TempDir's may not be.
+func socketFolder(t *testing.T) string {
+	t.Helper()
+	folder := succeeded(os.MkdirTemp("", "ctl"))(t)
+	t.Cleanup(func() { _ = os.RemoveAll(folder) })
+	return folder
+}
+
+// jsonOf is value as JSON, for a service's configuration.
+func jsonOf(t testing.TB, value any) string {
+	t.Helper()
+	return string(succeeded(json.Marshal(value))(t))
+}
+
+// template is the file at path among the module's templates.
+func template(t testing.TB, path string) string {
+	t.Helper()
+	return string(succeeded(os.ReadFile(filepath.Join("..", "templates", filepath.FromSlash(path))))(t))
+}
+
+// credentialOf is the Authorization header of a credential: event, signed by signer, in base64.
+func credentialOf(t testing.TB, signer nostrtest.Signer, event nostr.Event) string {
+	t.Helper()
+	return "Nostr " + base64.StdEncoding.EncodeToString(nostrtest.JSON(signedBy(t, signer, event)))
+}
+
+// statusOf sends a request through client, and gives the status it's answered with.
+func statusOf(t testing.TB, client *http.Client, method, url, body string, header http.Header) int {
+	t.Helper()
+	request := succeeded(http.NewRequestWithContext(context.Background(), method, url, strings.NewReader(body)))(t)
+	request.Header = header
+	answer := succeeded(client.Do(request))(t)
+	defer answer.Body.Close()
+	return answer.StatusCode
+}
+
+// pushRequest is a push a fakePushRelay was asked for, as its sender wrote it, and when it came.
+type pushRequest struct {
+	Template string `json:"t"`
+	To       struct {
+		Pass string `json:"pass"`
+	} `json:"to"`
+	Values   map[string]any `json:"values"`
+	Collapse string         `json:"cid"`
+	at       time.Time
+}
+
+// fakePushRelay is a push relay that pushes nothing: it opens each request with the tests' key and labels, as a push
+// relay does, answers a hello and a push as done, each sealed for its request, and gives each push on pushes.
+type fakePushRelay struct {
+	relay  *pushenvtest.Relay
+	pushes chan pushRequest
+}
+
+// newFakePushRelay makes a push relay that holds monitortest's key and labels.
+func newFakePushRelay() *fakePushRelay {
+	return &fakePushRelay{relay: pushenvtest.NewRelay(monitortest.PushLabels(), monitortest.PushKey()),
+		pushes: make(chan pushRequest, 16)}
+}
+
+// ServeHTTP answers one request.
+func (f *fakePushRelay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	opened, err := f.relay.Open(body)
+	var asked struct {
+		ID string `json:"id"`
+		Op string `json:"op"`
+		pushRequest
+	}
+	if err != nil || json.Unmarshal(opened.JSON, &asked) != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	result := `{"result":"ok"}`
+	if asked.Op == "push" {
+		result = `{"result":"taken"}`
+		asked.at = time.Now()
+		f.pushes <- asked.pushRequest
+	}
+	var id pushenv.RequestID
+	decoded, _ := base64.RawURLEncoding.DecodeString(asked.ID)
+	copy(id[:], decoded)
+	sealed, err := opened.SealAnswer([]byte(result), id, rand.Reader)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	_, _ = w.Write(sealed)
+}
+
+// The saved search of alertFlow: its cell, the least time between two of its alerts, and the origin its device
+// reaches the matcher at.
+const (
+	watchedCell   = "tdr1v"
+	alertWindow   = 5 * time.Second
+	matcherOrigin = "https://relay.example.org"
+)
+
+// startMatcher starts area-matcher beside relay, its alerts going to push, and gives where its API listens.
+func startMatcher(t *testing.T, relay safetyRelay, push *fakePushRelay) string {
+	t.Helper()
+	pushing := httptest.NewServer(push)
+	t.Cleanup(pushing.Close)
+	key, labels, port := monitortest.PushKey().ServerKey(), monitortest.PushLabels(), loopbackPort(t)
+	dir := testkit.TempDir(t, map[string]string{
+		"state/.keep":   "",
+		"key":           hex.EncodeToString(key.Key[:]) + "\n",
+		"request":       string(labels.Request) + "\n",
+		"answer":        string(labels.Answer) + "\n",
+		"listings.json": template(t, "push/listings.json"),
+		"profile.json": jsonOf(t, map[string]any{"v": 1, "limits": map[string]any{"minQuietPeriod": "1s"},
+			"push": map[string]any{"url": pushing.URL + "/push/v1", "keyID": key.ID, "key": "#secret:key",
+				"labels":    map[string]string{"request": "#secret:request", "answer": "#secret:answer"},
+				"templates": "@listings.json", "template": "area.match"}}),
+	})
+	at := func(name string) string { return filepath.Join(dir, name) }
+	source := map[string]any{"url": relay.url, "maxMessage": longestMessage}
+	if relay.scan != nil {
+		source["scan"] = relay.scan
+	} else {
+		source["socketOnly"] = true
+	}
+	files := testkit.TempDir(t, map[string]string{
+		"matcher.json": jsonOf(t, map[string]any{"v": 1, "listen": instance.Loopback(port).String(),
+			"origin": matcherOrigin, "profile": at("profile.json"), "state": at("state"),
+			"control": filepath.Join(socketFolder(t), "matcher.sock"), "relay": source}),
+		"instance.json": jsonOf(t, map[string]any{"v": 1, "name": "sample", "hostnames": []string{"relay.example.org"},
+			"host":    map[string]string{"provider": "example-cloud", "region": "region-1", "size": "small"},
+			"modules": []map[string]any{{"module": "relay", "data": "/var/lib/sample/relay", "port": 7777}},
+			"secrets": map[string]string{"key": at("key"), "request": at("request"), "answer": at("answer")}}),
+	})
+	startProgram(t, filepath.Join(harness.Build(t, harness.Native(), "area-matcher"), "area-matcher"), port,
+		"-config", filepath.Join(files, "matcher.json"), "-instance", filepath.Join(files, "instance.json"))
+	return "http://" + instance.Loopback(port).String()
+}
+
+// alertFlow: a person saves a search of an area, and their device leaves it with the matcher beside the relay, each
+// request signed (NIP-98): one with no credential, one whose credential is for another address, and a copy of one
+// taken are refused. The first new listing in the area alerts at once; the two that come within the window after it
+// alert together, once it ends; a listing elsewhere never counts; and a search its device took back alerts no one. Each
+// push names the search by its digest alone, and goes to the pass its device gave.
+func alertFlow(t *testing.T, relay safetyRelay) {
+	// The digest a push names the search "lamps" by, worked out apart from the matcher.
+	const search, alertID = "/watch/v1/lamps", "3-C4H2gJqFqDdhensaEOPg"
+	push := newFakePushRelay()
+	api := startMatcher(t, relay, push)
+	now := relay.clock.Now
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
+	credential := func(by nostrtest.Signer, method, url, body string) string {
+		tags := [][]string{{"u", url}, {"method", method}}
+		if body != "" {
+			tags = append(tags, []string{"payload", hex.EncodeToString(digestOf(body))})
+		}
+		return credentialOf(t, by, nostr.Event{CreatedAt: now().Unix(), Kind: httpauth.Kind, Tags: tags})
+	}
+	ask := func(what, method, body, authorization string, want int) {
+		t.Helper()
+		header := http.Header{}
+		if authorization != "" {
+			header.Set("Authorization", authorization)
+		}
+		if status := statusOf(t, client, method, api+search, body, header); status != want {
+			t.Fatalf("%s is answered %d, want %d", what, status, want)
+		}
+	}
+	watching := func(pass string) string {
+		return jsonOf(t, map[string]any{"cells": []string{watchedCell}, "kinds": []nostr.Kind{listingKind},
+			"topics": []string{}, "labels": []string{}, "labelNamespace": "ugc", "quietPeriodSeconds": alertWindow / time.Second,
+			"pass": base64.StdEncoding.EncodeToString([]byte(pass)), "expires": now().Add(24 * time.Hour).Unix()})
+	}
+	searcher, leaver := nostrtest.NewSigner("searcher"), nostrtest.NewSigner("leaver")
+	body := watching("the searcher's pass")
+	ask("a search with no credential", http.MethodPut, body, "", http.StatusUnauthorized)
+	ask("a search signed for another address", http.MethodPut, body,
+		credential(searcher, http.MethodPut, "https://relay.example.com"+search, body), http.StatusUnauthorized)
+	signed := credential(searcher, http.MethodPut, matcherOrigin+search, body)
+	ask("the search", http.MethodPut, body, signed, http.StatusNoContent)
+	ask("a copy of its request", http.MethodPut, body, signed, http.StatusUnauthorized)
+	taken := watching("the leaver's pass")
+	ask("another's search", http.MethodPut, taken, credential(leaver, http.MethodPut, matcherOrigin+search, taken),
+		http.StatusNoContent)
+	ask("taking it back", http.MethodDelete, "", credential(leaver, http.MethodDelete, matcherOrigin+search, ""),
+		http.StatusNoContent)
+
+	seller := nostrtest.NewSigner("seller")
+	post := func(name, cell string) {
+		t.Helper()
+		publishTaken(t, relay, signedBy(t, seller, nostr.Event{CreatedAt: now().Unix(), Kind: listingKind,
+			Tags: [][]string{{"d", name}, {"title", "A lamp"}, {"g", cell}}, Content: "Works"}))
+	}
+	alerted := func(what string, count int) pushRequest {
+		t.Helper()
+		got := next(t, push.pushes, what)
+		want := pushRequest{Template: "area.match", Collapse: alertID, at: got.at,
+			Values: map[string]any{"watch": alertID, "count": float64(count)}}
+		want.To.Pass = base64.RawURLEncoding.EncodeToString([]byte("the searcher's pass"))
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: pushed %+v, want %+v", what, got, want)
+		}
+		return got
+	}
+	posted := now()
+	post("lamp-1", watchedCell)
+	alerted("the first listing's alert", 1)
+	post("lamp-2", watchedCell)
+	post("lamp-elsewhere", "tdr4x")
+	post("lamp-3", watchedCell+"u")
+	// The window began after the first listing was posted, so its end comes at least a window after that.
+	if second := alerted("the alert of the two after it", 2); second.at.Before(posted.Add(alertWindow)) {
+		t.Errorf("the second alert came %v after the first listing, want the window of %v between the alerts",
+			second.at.Sub(posted), alertWindow)
+	}
+	if more := len(push.pushes); more > 0 {
+		t.Errorf("%d more pushes came, want one for each window", more)
+	}
+}
+
 func TestAReportOpensACaseItsReporterCanNumberAndHearsBack(t *testing.T) {
 	reportFlow(t, fakeSafetyRelay(t))
 }
@@ -1023,4 +1449,8 @@ func TestEnoughKnownAttestedReportersHoldAListingAtOnce(t *testing.T) {
 	crowdFlow(t, relay)
 	listing := bicycle(t, relay, nostrtest.NewSigner("seller"))
 	publishRefused(t, relay, listing, "hold.scam")
+}
+
+func TestASavedSearchAlertsOnceEachWindow(t *testing.T) {
+	alertFlow(t, fakeServedRelay(t))
 }
