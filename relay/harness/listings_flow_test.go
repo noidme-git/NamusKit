@@ -87,25 +87,14 @@ func aPhotoIsTakenFromAKnownKeyWithoutExif(t *testing.T, start relayStarter) {
 	blobs := startBlobServer(t, relay)
 
 	photo := jpegPhoto(t, 1)
-	taken := blobs.upload(t, seller, photo)
-	for began := time.Now(); taken.status == http.StatusServiceUnavailable && time.Since(began) < answerWithin; {
-		time.Sleep(retryAfter) // the server hasn't read the relay's events yet, so it can't say whom the relay knows
-		taken = blobs.upload(t, seller, photo)
-	}
-	if taken.status != http.StatusCreated {
-		t.Fatalf("a known key's photo: %d (%s), want 201", taken.status, taken.reason)
-	}
-	var descriptor struct{ URL string }
-	if err := json.Unmarshal(taken.body, &descriptor); err != nil {
-		t.Fatal(err)
-	}
+	link := blobs.take(t, seller, photo)
 	if served := blobs.get(t, photo); served.status != http.StatusOK || !bytes.Equal(served.body, photo) {
 		t.Errorf("the photo is served with %d and %d bytes, want 200 and its %d", served.status, len(served.body),
 			len(photo))
 	}
-	saw := signedListing(t, seller, "saw-1", "Hand saw", "A sharp saw.", []string{"image", descriptor.URL})
+	saw := signedListing(t, seller, "saw-1", "Hand saw", "A sharp saw.", []string{"image", link})
 	if answer := relay.Publish(t, saw); !answer.Accepted {
-		t.Errorf("a listing with the photo at %s: %+v, want it accepted", descriptor.URL, answer)
+		t.Errorf("a listing with the photo at %s: %+v, want it accepted", link, answer)
 	}
 
 	located := withExif(jpegPhoto(t, 2))
@@ -215,8 +204,14 @@ func marketOptions(t *testing.T, without ...string) Options {
 // edited is the JSON object in the file at path, as edit leaves it.
 func edited(t *testing.T, path string, edit func(object map[string]any)) []byte {
 	t.Helper()
+	return editedJSON(t, readPath(t, path), edit)
+}
+
+// editedJSON is the JSON object data holds, as edit leaves it.
+func editedJSON(t *testing.T, data []byte, edit func(object map[string]any)) []byte {
+	t.Helper()
 	var object map[string]any
-	if err := json.Unmarshal(readPath(t, path), &object); err != nil {
+	if err := json.Unmarshal(data, &object); err != nil {
 		t.Fatal(err)
 	}
 	edit(object)
@@ -369,12 +364,48 @@ type blobAnswer struct {
 // upload sends photo to the server, as a Blossom client does (BUD-02, BUD-11), authorized by signer for its hash.
 func (b blobServer) upload(t *testing.T, signer nostrtest.Signer, photo []byte) blobAnswer {
 	t.Helper()
-	authorization := signedBy(t, signer, blobauth.Kind, "Upload a photo", []string{"t", string(blobauth.VerbUpload)},
-		[]string{"x", hashOf(photo)},
-		[]string{"expiration", strconv.FormatInt(time.Now().Add(5*time.Minute).Unix(), 10)})
 	return b.do(t, http.MethodPut, "/upload", photo, http.Header{
-		"Authorization": {"Nostr " + base64.StdEncoding.EncodeToString(asJSON(t, authorization))},
+		"Authorization": {authorized(t, signer, blobauth.VerbUpload, []string{"x", hashOf(photo)})},
 		"Content-Type":  {"image/jpeg"}, "X-Sha-256": {hashOf(photo)}})
+}
+
+// owned is how many photos the server holds of signer's, as it lists them to their owner (BUD-12).
+func (b blobServer) owned(t *testing.T, signer nostrtest.Signer) int {
+	t.Helper()
+	answer := b.do(t, http.MethodGet, "/list/"+signer.PublicKey(), nil,
+		http.Header{"Authorization": {authorized(t, signer, blobauth.VerbList)}})
+	var listed []json.RawMessage
+	if err := json.Unmarshal(answer.body, &listed); answer.status != http.StatusOK || err != nil {
+		t.Fatalf("a key's list of its photos: %d (%s): %v", answer.status, answer.reason, err)
+	}
+	return len(listed)
+}
+
+// authorized is the Authorization header of a request for verb by signer (BUD-11), with the tags given.
+func authorized(t *testing.T, signer nostrtest.Signer, verb blobauth.Verb, tags ...[]string) string {
+	t.Helper()
+	event := signedBy(t, signer, blobauth.Kind, "A request of the flow's", append(tags, []string{"t", string(verb)},
+		[]string{"expiration", strconv.FormatInt(time.Now().Add(5*time.Minute).Unix(), 10)})...)
+	return "Nostr " + base64.StdEncoding.EncodeToString(asJSON(t, event))
+}
+
+// take uploads photo as upload does, and gives its URL. It tries again while the server hasn't read its relay's events
+// yet, so it can't say whom the relay knows, and fails the test when the server doesn't take the photo.
+func (b blobServer) take(t *testing.T, signer nostrtest.Signer, photo []byte) string {
+	t.Helper()
+	taken := b.upload(t, signer, photo)
+	for began := time.Now(); taken.status == http.StatusServiceUnavailable && time.Since(began) < answerWithin; {
+		time.Sleep(retryAfter)
+		taken = b.upload(t, signer, photo)
+	}
+	if taken.status != http.StatusCreated {
+		t.Fatalf("a known key's photo: %d (%s), want 201", taken.status, taken.reason)
+	}
+	var descriptor struct{ URL string }
+	if err := json.Unmarshal(taken.body, &descriptor); err != nil {
+		t.Fatal(err)
+	}
+	return descriptor.URL
 }
 
 // get asks the server for photo by its hash.
