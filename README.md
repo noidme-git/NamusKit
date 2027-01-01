@@ -414,6 +414,25 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   NamusKitCoreTesting, which it re-exports, a stub HTTP server inside the process that records requests and gives a
   route for the API kit's client, and identities and keys from a seed.
 
+## Relay modules
+
+[`relay/`](relay/README.md) holds the server side for apps built on Nostr: Go packages an operator composes around a
+relay, such as a write policy made of rules, a search relay, a blob server for photos, a matcher for saved searches,
+moderation, backups and monitoring. They work for any app: its hosts, word lists, keys and limits are settings the
+operator gives. They're part of this repository under the same licence, but not of the Swift package, so an app that
+links a kit builds none of them.
+
+They need Go 1.26 or later, and no Apple platform. From the repository's root, this checks and tests them all, with no
+network but what Go needs to fetch the two modules they depend on, and no server:
+
+```sh
+go vet ./relay/... && go test ./relay/...
+```
+
+Nothing deploys from this repository: no script, test or CI job reaches anyone's server. An operator builds the
+commands and runs them with settings of their own. [docs/KITS.md](docs/KITS.md#relay-modules) lists the packages by
+level, and [relay/README.md](relay/README.md) says how they're built and the rules they follow.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): how to build and test, the checks CI runs on every pull request and how to run
