@@ -1,7 +1,9 @@
 package layout
 
 import (
+	"errors"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -17,6 +19,10 @@ import (
 // in the words it gives, so an edit can't drop a rule unseen. Words the code owns, such as a variable's name, come
 // from the code.
 //
+// The README's links and commands match the tree: each link to a file of the repository leads to one, each link to a
+// heading to one in the file it names, and each folder a command in a block names is there. The same holds for the
+// relay modules' section of the repository's README.
+//
 // docs/KITS.md lists the packages, each in code by its folder ("`search/index`"), under its level's heading, and the
 // template level's ready-made settings, the folders of templates/, under that level's. The list is the tree's: a new
 // package, or one whose level changes, is red here until its line follows.
@@ -29,6 +35,8 @@ const (
 	ruleUnlisted     = "a package the list leaves out of its level"
 	ruleNotThere     = "a listed package that isn't at that level"
 	ruleListedTwice  = "a package listed twice at its level"
+	ruleBrokenLink   = "a link that leads nowhere"
+	ruleBrokenPath   = "a command on a folder that isn't there"
 	kitsFile         = "../docs/KITS.md"
 	packagesHeading  = "## Relay modules"
 	kitsLink         = "[docs/KITS.md](../docs/KITS.md#relay-modules)"
@@ -74,6 +82,8 @@ func statedRules() []statedRule {
 		{readme, relayModules, "the Go version", []string{"Go " + goVersion}},
 		{readme, relayModules, "how to test", []string{"go vet ./relay/... && go test ./relay/..."}},
 		{readme, relayModules, "nothing deploys", []string{"Nothing deploys from"}},
+		{relayReadme, "## What's here", "where each kind of part is", []string{"`cmd/`", "`templates/`", "`testkit/`",
+			"`vectors/`", "`harness/`", "`layout/`", kitsLink}},
 		{relayReadme, changing, "levels", []string{"[level](#levels)", kitsLink}},
 		{relayReadme, changing, "fakes and an injected clock", []string{"fakes", "`testkit.NewManualClock`"}},
 		{relayReadme, changing, "no network", []string{"no network"}},
@@ -201,6 +211,53 @@ func listProblems(text string, byLevel map[string][]string) []problem {
 		}
 	}
 	return problems
+}
+
+// anchor is the fragment a heading is linked by: in lower case, its spaces as hyphens, and no other punctuation.
+func anchor(heading string) string {
+	dropped := regexp.MustCompile(`[^\p{L}\p{N} _-]`).ReplaceAllString(strings.ToLower(heading), "")
+	return strings.ReplaceAll(dropped, " ", "-")
+}
+
+// pathProblems checks a document's links to files of the repository, and the folders its blocks' commands name from
+// the repository's root ("./relay/harness/..."). It reads a file by its path from the module's root.
+func pathProblems(file, text string, read func(name string) (string, error)) []problem {
+	var problems []problem
+	for _, found := range regexp.MustCompile(`\]\(([^)#:]*)(?:#([^)]*))?\)`).FindAllStringSubmatch(text, -1) {
+		target, fragment := found[1], found[2]
+		linked := text
+		if target != "" {
+			contents, err := read(path.Join(path.Dir(file), target))
+			if err != nil {
+				problems = append(problems, problem{file, ruleBrokenLink, target})
+				continue
+			}
+			linked = contents
+		}
+		if fragment != "" && !slices.ContainsFunc(headedSections(linked), func(s headedSection) bool {
+			return anchor(s.heading) == fragment
+		}) {
+			problems = append(problems, problem{file, ruleBrokenLink, target + "#" + fragment})
+		}
+	}
+	for _, block := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(text, -1) {
+		for _, found := range regexp.MustCompile(`\./(relay[a-z0-9/]*)`).FindAllStringSubmatch(block[1], -1) {
+			folder := strings.TrimSuffix(found[1], "/")
+			if _, err := read(path.Join("..", folder)); err != nil {
+				problems = append(problems, problem{file, ruleBrokenPath, folder})
+			}
+		}
+	}
+	return problems
+}
+
+// readPath reads a file under the module's root, or says with no error that a folder there is one.
+func readPath(name string) (string, error) {
+	info, err := os.Stat(filepath.Join(moduleRoot, filepath.FromSlash(name)))
+	if err != nil || info.IsDir() {
+		return "", err
+	}
+	return readFile(name)
 }
 
 func TestReadmeRules(t *testing.T) {
@@ -338,6 +395,56 @@ func TestPackageList(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range listProblems(text, packagesByLevel(read, templates)) {
+		t.Error(p)
+	}
+}
+
+func TestPathRules(t *testing.T) {
+	files := map[string]string{"../GUIDE.md": "# Guide\n\n## What's new, and when\n", "../relay/layout": "", "../relay": ""}
+	read := func(name string) (string, error) {
+		contents, found := files[name]
+		if !found {
+			return "", errors.New("no such file")
+		}
+		return contents, nil
+	}
+	tests := []struct {
+		name string
+		text string
+		want []problem
+	}{
+		{"links that lead somewhere", "# A page\n\n[guide](../GUIDE.md) [new](../GUIDE.md#whats-new-and-when) " +
+			"[top](#a-page) [site](https://example.com/gone#x)\n", nil},
+		{"a file that isn't there", "[gone](../GONE.md)\n", []problem{{"README.md", ruleBrokenLink, "../GONE.md"}}},
+		{"a heading that isn't there", "# A page\n\n[old](../GUIDE.md#old) [end](#end)\n",
+			[]problem{{"README.md", ruleBrokenLink, "../GUIDE.md#old"}, {"README.md", ruleBrokenLink, "#end"}}},
+		{"commands on folders that are there", "```sh\ngo test ./relay/... && go test ./relay/layout\n```\n", nil},
+		{"a command on a folder that isn't", "  ```sh\n  go test ./relay/gone/...\n  ```\n",
+			[]problem{{"README.md", ruleBrokenPath, "relay/gone"}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := pathProblems("README.md", test.text, read); !slices.Equal(got, test.want) {
+				t.Errorf("got %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestReadmePaths(t *testing.T) {
+	text, err := readFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range pathProblems("README.md", text, readPath) {
+		t.Error(p)
+	}
+	front, err := readFile("../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	section, _ := sectionLines(front, packagesHeading) // the stated rules report a README without it
+	for _, p := range pathProblems("../README.md", strings.Join(section, "\n"), readPath) {
 		t.Error(p)
 	}
 }

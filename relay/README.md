@@ -1,4 +1,4 @@
-# Relay parts
+# Relay modules
 
 Go packages for the server side of apps built on Nostr: the rules that decide which events a relay accepts, and the
 services around a relay. They're generic, so an operator composes them for any app and passes in the app's own
@@ -7,6 +7,22 @@ repository.
 
 This folder is one Go module, kept outside the Swift package's sources. The repository's `go.work` uses it, so Go
 commands run from the repository's root as well as from here.
+
+## What's here
+
+Each folder that holds Go files is a package, and its doc comment says what it does and how to use it: read it with
+`go doc ./relay/bans`, for example. [docs/KITS.md](../docs/KITS.md#relay-modules) lists every package by level.
+
+| Folder | What it holds |
+|---|---|
+| [`cmd/`](cmd) | the programs an operator runs, each described in its doc comment |
+| [`policy/`](policy), [`search/`](search) | the packages behind the write policy and the search relay |
+| [`templates/`](templates) | ready-made settings as JSON, with neutral values, to start from |
+| [`testkit/`](testkit), [`vectors/`](vectors) | what every package's tests share, and the reader of the kits' relay vectors |
+| [`harness/`](harness) | a real relay in Docker, for the few tests that need one |
+| [`layout/`](layout) | the tests that hold this folder, and these documents, to the rules below |
+
+Every other folder is a package, some with a smaller one or their test support inside.
 
 ## Levels
 
