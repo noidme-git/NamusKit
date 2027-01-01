@@ -33,7 +33,8 @@ public struct RelayReason: Sendable, Hashable {
         case invalid
         /// The relay's policy doesn't allow this, whoever asks, such as a relay that only serves its members.
         case restricted
-        /// The relay accepted the event but won't pass it on, as for an author it mutes.
+        /// The relay ignored the event, an ephemeral one no one was listening to (NIP-01): it comes with a refusal, so the
+        /// relay neither keeps the event nor passes it on.
         case muted = "mute"
         /// The relay failed.
         case error
