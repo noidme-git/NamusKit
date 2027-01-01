@@ -86,9 +86,9 @@ listing every package and test with `GOWORK=off` checks that `go.sum` is whole w
 )
 ```
 
-`Tools/release-gate/run.sh` runs its own tests, the word check and the canary, then the whole suite with `NAMUSKIT_RELEASE_GATE=1`
-on the Mac and on an iPhone simulator, which is what the macOS and iOS jobs run on `main`; "Before a release: the
-release gate" below says what each step proves. It stops at the first step that fails, so while a word awaits review
+`Tools/release-gate/run.sh` runs its own tests, the word check and the canary, then the whole suite with
+`NAMUSKIT_RELEASE_GATE=1` on the Mac and on an iPhone simulator, which is what the macOS and iOS jobs run on `main`;
+"Before a release: the release gate" below says what each step proves. It stops at the first step that fails, so while a word awaits review
 it stops before the suites; run the Mac suite as the macOS job does, with
 `NAMUSKIT_RELEASE_GATE=1 swift test --experimental-maximum-parallelization-width 8`. For a tool you changed, run its
 tests as the Tools job does:
