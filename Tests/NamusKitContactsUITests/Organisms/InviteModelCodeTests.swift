@@ -65,7 +65,8 @@ struct InviteModelCodeTests {
         let code = try shownInvite(invites)
 
         try await world.receiveRequest(from: Cast.dev, name: "Dev", using: code, inPerson: true)
-        #expect(await eventually { invites.recentlyAdded != nil })
+        // The acceptance is handed over after the person shows as added.
+        #expect(await eventually { world.delivery.messages.isEmpty == false })
 
         #expect(invites.recentlyAdded?.id == Cast.dev.id)
         #expect(invites.recentlyAdded?.relationship == .contact)
