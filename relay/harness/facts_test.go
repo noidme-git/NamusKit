@@ -510,9 +510,6 @@ func readFactsFile(t *testing.T) recordedFacts {
 	return recorded
 }
 
-// deletion is a deletion's kind (NIP-09).
-const deletion nostr.Kind = 5
-
 // fakeProblems replays the steps of each store case recorded that followtest's fake models, on a new fake each, and
 // gives each case where the steps whose events the fake serves differ from those strfry serves. The fake models a
 // case with no deletion and no expiration tag, as it keeps neither. A case the vectors don't hold is vectorProblems'

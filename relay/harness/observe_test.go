@@ -3,14 +3,12 @@
 package harness
 
 import (
-	"context"
 	"slices"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
-	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/policy"
 )
 
@@ -40,18 +38,6 @@ func waitUntil(date int64) {
 	time.Sleep(time.Until(time.Unix(date, 0).Add(settle)))
 }
 
-// signedProbe is an event of the kind given, dated at, signed by the probes' test key, with content that tells it from
-// its likes, and the tags given.
-func signedProbe(t *testing.T, kind nostr.Kind, at int64, content string, tags ...[]string) nostr.Event {
-	t.Helper()
-	event, err := nostrtest.NewSigner("harness-probe").Sign(context.Background(), nostr.Event{CreatedAt: at, Kind: kind,
-		Tags: tags, Content: content})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return event
-}
-
 // publishAccepted publishes each event to the relay, failing the test when the relay refuses one.
 func publishAccepted(t *testing.T, relay *Relay, events ...nostr.Event) {
 	t.Helper()
@@ -70,20 +56,6 @@ func serves(t *testing.T, relay *Relay, id string) bool {
 		t.Fatalf("strfry refused a read of one event: %q", answer.Refusal)
 	}
 	return len(answer.Events) == 1
-}
-
-// importLines are events as strfry import reads them: each as JSON, on a line of its own.
-func importLines(t *testing.T, events ...nostr.Event) []byte {
-	t.Helper()
-	var lines []byte
-	for _, event := range events {
-		data, err := event.MarshalJSON()
-		if err != nil {
-			t.Fatal(err)
-		}
-		lines = append(append(lines, data...), '\n')
-	}
-	return lines
 }
 
 // judgeStoreFact replays each store case of the fact with the ID given on a relay of its own, a subtest each, and
