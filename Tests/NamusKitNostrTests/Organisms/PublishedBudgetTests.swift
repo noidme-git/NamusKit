@@ -263,9 +263,11 @@ struct PublishedBudgetTests {
             events.append(event)
             publishing.append(Task { await harness.pool.publish(event, plan: PublishPlan(priority: .high)) })
             // The first takes the one write there is, and each later one queues behind those before it: the refills
-            // count from the first, and go to the others in order, only once each has before the clock moves.
+            // count from the first, and go to the others in order, only once each has before the clock moves. Each
+            // later one's two-minute limit, timed in a task of its own, must be running by then too.
             #expect(await eventually {
                 await budget.waitingCount == index && socket.sentMessages.count == 1
+                    && (index == 0 || clock.pendingWaits.contains(.seconds(120)))
             })
             clock.advance(by: .seconds(1))
         }
