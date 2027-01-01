@@ -173,6 +173,11 @@
 //   - One can change or remove what another put in a folder both write in. The search relay and the blob server write
 //     the relay's database, for their scans, so either of them, once someone has taken it over, could change or delete
 //     the events the relay holds, the blob server even where its configuration names no relay.
+//   - Whoever may write the database's folder can do more than that. LMDB, which strfry keeps the events in, opens
+//     lock.mdb by its name and follows a link there, so a link put in its place has the strfry another service then
+//     runs write over the start of the file the link names, if that service may write it. So the relay, the search
+//     relay or the blob server, once someone has taken it over, could damage the ban list, and the moderation worker's
+//     case journal, which then keeps the worker from starting. relay-backup's copies of both are the way back.
 //   - One that reads the ban list can hold the lock the list's writer waits for, as a lock takes no write.
 //   - One can signal another, as each has the host's process IDs. A service that a signal ends, systemd starts again,
 //     the prune at its timer's next hour; but one that a signal freezes (SIGSTOP) stays frozen, while systemd shows it
