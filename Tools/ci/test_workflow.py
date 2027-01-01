@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -15,6 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 RELEASE_GATE = ROOT / "Tools" / "release-gate" / "run.sh"
+# The suite the macOS job and the release gate run by itself before the whole one: what the drawn tests assume of a Mac.
+CANARY = "MachineCanaryTests"
 
 # A key as the workflow writes one: a plain word, then a colon and a space or the line's end. A key in quotes, a flow
 # style mapping, an anchor or an alias isn't one.
@@ -88,6 +91,12 @@ def script(step: dict[str, list[str]]) -> list[str]:
             commands.append(continued + line)
             continued = ""
     return commands
+
+
+def gate_commands(text: str | None = None) -> list[str]:
+    """The release gate's commands, one a line, without comments, a line that ends in a backslash joined to the next."""
+    text = RELEASE_GATE.read_text(encoding="utf-8") if text is None else text
+    return script({"run": ["run: |", *meaningful(text.splitlines())]})
 
 
 def run_step(step: dict[str, list[str]], fakes: dict[str, str]) -> subprocess.CompletedProcess[str]:
@@ -642,8 +651,9 @@ class MacJobTests(WorkflowTestCase):
         self.assertEqual(value(self.workflow.jobs["mac"].get("runs-on")), "xcode-27")
 
     def test_it_picks_the_xcode_shows_it_and_the_machine_then_builds_and_tests_as_the_release_gate_does(self):
-        # The machine: its free disk, and what a drawn test inherits from it, the display's scale and the accessibility
-        # settings. Then every test, under the gate's variable, at most eight test cases of a bundle at once: Swift
+        # The machine: its free disk, its system's version, and what a drawn test inherits from it, the display's scale
+        # and the accessibility settings. Then the canary by itself, so a Mac the drawn tests can't be read on stops the
+        # job there. Then every test, under the gate's variable, at most eight test cases of a bundle at once: Swift
         # Testing otherwise starts them all together, and thousands of drawn tests queue on one main thread, on a
         # runner with 3 cores and 7 GB. The width bounds how many run at once, not which; only --no-parallel would make
         # Swift Testing ignore it.
@@ -652,8 +662,10 @@ class MacJobTests(WorkflowTestCase):
             "xcodebuild -version",
             "swift --version",
             "df -h .",
+            "sw_vers",
             "osascript -l JavaScript Tools/ci/drawing-settings.js",
             "swift build --build-tests",
+            f"swift test --skip-build --filter {CANARY}",
             "NAMUSKIT_RELEASE_GATE=1 swift test --skip-build --experimental-maximum-parallelization-width 8",
             "swift test --package-path Tools/namus",
         ])
@@ -665,15 +677,36 @@ class MacJobTests(WorkflowTestCase):
         prefix = "NAMUSKIT_RELEASE_GATE=1 swift test "
         job = [command for command in self.workflow.commands("mac") if command.startswith(prefix)]
         self.assertEqual(len(job), 1)
-        gate = [
-            line.strip() for line in RELEASE_GATE.read_text(encoding="utf-8").splitlines()
-            if line.strip().startswith("NAMUSKIT_RELEASE_GATE=1 $swift test")
-        ]
+        gate = [command for command in gate_commands() if command.startswith("NAMUSKIT_RELEASE_GATE=1 $swift test ")]
         self.assertEqual(len(gate), 1)
         job_options = [option for option in job[0].split()[3:] if option != "--skip-build"]
         *gate_options, callers = gate[0].split()[3:]
         self.assertEqual(callers, '"$@"')
         self.assertEqual(gate_options, job_options)
+
+    def test_the_canary_is_a_step_of_its_own_that_ends_the_job_when_it_fails(self):
+        # Its failure is then the last thing the job's log says. A condition, or going on past it, would let the whole
+        # suite run for an hour and bury it.
+        steps = [step for step in self.workflow.steps("mac") if any(CANARY in command for command in script(step))]
+        self.assertEqual(len(steps), 1)
+        self.assertEqual(script(steps[0]), [f"swift test --skip-build --filter {CANARY}"])
+        for job_or_step in [self.workflow.jobs["mac"], *self.workflow.steps("mac")]:
+            self.assertNotIn("continue-on-error", job_or_step)
+            self.assertNotIn("if", job_or_step)
+
+    def test_the_canary_names_a_suite_the_package_has(self):
+        # swift test passes when its filter matches nothing, so a suite renamed without this step would be skipped
+        # unseen.
+        declared = re.compile(rf"^struct {CANARY}\b", re.MULTILINE)
+        found = [path for path in ROOT.glob("Tests/**/*.swift") if declared.search(path.read_text(encoding="utf-8"))]
+        self.assertEqual(len(found), 1, found)
+
+    def test_the_release_gate_runs_the_canary_before_the_mac_suite(self):
+        # So the gate is never less than this job.
+        canary = f'$swift test --filter {CANARY} "$@"'
+        runs = [command for command in gate_commands() if "$swift test " in command]
+        self.assertEqual(len(runs), 2)
+        self.assertEqual(runs[0], canary)
 
 
 class IOSJobTests(WorkflowTestCase):
@@ -699,6 +732,7 @@ class IOSJobTests(WorkflowTestCase):
             "xcodebuild -version",
             "swift --version",
             "df -h .",
+            "sw_vers",
         ])
 
     def test_it_waits_for_the_mac_job_whatever_its_result_unless_the_run_is_cancelled(self):
@@ -710,24 +744,53 @@ class IOSJobTests(WorkflowTestCase):
         self.assertEqual(value(job.get("needs")), "mac")
         self.assertEqual(value(job.get("if")), "${{ !cancelled() }}")
 
-    def test_a_pull_request_only_builds_for_testing(self):
+    def options(self, command: str, action: str) -> list[str]:
+        """What `command`, an `xcodebuild <action>`, passes besides its action, with the gate's names for the simulator
+        and the repository's root read as the job's."""
+        _, _, options = command.partition(f"xcodebuild {action} ")
+        return shlex.split(options.replace('"$destination"', '"$IOS_DESTINATION"').replace('"$root/', '"'))
+
+    def test_every_run_builds_for_testing_and_a_pull_request_does_no_more(self):
         condition, command = self.xcodebuild("build-for-testing")
-        self.assertEqual(condition, "github.event_name == 'pull_request'")
+        self.assertEqual(condition, "")
         for part in ["-scheme NamusKit-Package", '-destination "$IOS_DESTINATION"', "CODE_SIGNING_ALLOWED=NO"]:
             self.assertIn(part, command)
+        condition, _ = self.xcodebuild("test-without-building")
+        self.assertEqual(condition, "github.event_name != 'pull_request'")
+
+    def test_the_build_and_the_tests_are_steps_of_their_own_and_the_tests_say_how_far_they_are(self):
+        # A job cancelled at its time limit then shows which of the two its time went to, and, as each test prints its
+        # own time without -quiet, where among the tests. Nothing else builds or tests.
+        actions = [(index, command) for index, step in enumerate(self.workflow.steps("ios"))
+                   for command in script(step) if re.search(r"\bxcodebuild (?!-version)", command)]
+        self.assertEqual(len(actions), 2)
+        (build_step, build), (test_step, test) = actions
+        self.assertLess(build_step, test_step)
+        self.assertIn("xcodebuild build-for-testing ", build)
+        self.assertIn("xcodebuild test-without-building ", test)
+        self.assertNotIn("-quiet", test.split())
+        # The tests find what was built only in the same folder, for the same scheme and simulator.
+        build_options = self.options(build, "build-for-testing")
+        test_options = self.options(test, "test-without-building")
+        for option in ["-scheme", "-destination", "-derivedDataPath"]:
+            self.assertEqual(test_options[test_options.index(option) + 1],
+                             build_options[build_options.index(option) + 1], option)
 
     def test_main_the_schedule_and_a_manual_run_test_on_one_simulator_unsigned_as_the_release_gate_does(self):
-        condition, command = self.xcodebuild("test")
-        self.assertEqual(condition, "github.event_name != 'pull_request'")
-        self.assertTrue(command.startswith("TEST_RUNNER_NAMUSKIT_RELEASE_GATE=1 xcodebuild test "), command)
-        for part in [
-            "-scheme NamusKit-Package",
-            '-destination "$IOS_DESTINATION"',
-            "-parallel-testing-enabled NO",
-            "-maximum-concurrent-test-simulator-destinations 1",
-            "CODE_SIGNING_ALLOWED=NO",
-        ]:
-            self.assertIn(part, command)
+        # The gate builds and tests in one command, and quietly: nothing cancels it at a time limit. All else that
+        # decides what runs, and how, is the same.
+        _, command = self.xcodebuild("test-without-building")
+        prefix = "TEST_RUNNER_NAMUSKIT_RELEASE_GATE=1 xcodebuild "
+        gate = [line for line in gate_commands() if "xcodebuild " in line]
+        self.assertEqual(len(gate), 1)
+        self.assertTrue(gate[0].startswith(f"{prefix}test "), gate[0])
+        self.assertTrue(command.startswith(f"{prefix}test-without-building "), command)
+        job_options = self.options(command, "test-without-building")
+        self.assertEqual([option for option in self.options(gate[0], "test") if option != "-quiet"], job_options)
+        for option, setting in [("-scheme", "NamusKit-Package"), ("-parallel-testing-enabled", "NO"),
+                                ("-maximum-concurrent-test-simulator-destinations", "1")]:
+            self.assertEqual(job_options[job_options.index(option) + 1], setting)
+        self.assertIn("CODE_SIGNING_ALLOWED=NO", job_options)
 
 
 if __name__ == "__main__":
