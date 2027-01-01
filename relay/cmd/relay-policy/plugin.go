@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/noidme-git/NamusKit/relay/banfile"
 	"github.com/noidme-git/NamusKit/relay/counts"
@@ -84,7 +85,9 @@ func start(o options, log func(line string), notify func(c chan<- os.Signal)) (*
 	}
 	var banList *banfile.Reader
 	if o.bans != "" {
-		banList, err = banfile.OpenReader(o.bans, reload.Options{Now: now.Now, Signals: hangups(notify), Log: log})
+		// Each event looks at the file, a stat, not one a second: see --bans in the command's doc.
+		banList, err = banfile.OpenReader(o.bans, reload.Options{Now: now.Now, Every: time.Nanosecond,
+			Signals: hangups(notify), Log: log})
 		if err != nil {
 			return nil, fileFault{flag: "--bans", err: reload.Describe(err)}
 		}

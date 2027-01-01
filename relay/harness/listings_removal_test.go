@@ -39,8 +39,8 @@ func TestARestoreBringsBackNoRemovedListingOnTheFake(t *testing.T) {
 // removed.
 //
 // The takedown leaves the listing's photo: the worker works out no photos for a takedown yet, and reaches no blob
-// server. So the moderator bans the photo with modctl, by its hash, for the same case, which takes it out of service and
-// keeps it out; and the flow gives the blob server the worker's order to delete it, on its control socket.
+// server. So the moderator bans the photo with modctl, by its hash, for the same case, which takes it out of service
+// and keeps it out; and the flow gives the blob server the worker's order to delete it, on its control socket.
 func aTakedownRemovesAListingEverywhere(t *testing.T, start relayStarter) {
 	const banned = "blocked: banned by the relay's moderators [bans."
 	relay := start(t, moderated(t, marketOptions(t, "hold")))

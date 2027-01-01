@@ -51,8 +51,8 @@ const deletion nostr.Kind = 5
 // It keeps its events in a followtest.Source, so it serves the events of one second lowest ID first, where strfry
 // serves the one written later first; and it gives each event in the bytes it came in, where strfry writes its JSON
 // again. It refuses a deletion (NIP-09) that names an event by its ID with an error, rather than take it and delete
-// nothing, and sweeps out no expired event. It follows a request only when its limit is 0, as package follow's do; any other ends once
-// it's sent what the relay holds.
+// nothing, and sweeps out no expired event. It follows a request only when its limit is 0, as package follow's do; any
+// other ends once it's sent what the relay holds.
 //
 // It skips the test where the machine has no IPv6 loopback or no curl.
 func StartFake(t testing.TB, o Options) *Relay {
