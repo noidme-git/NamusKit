@@ -280,9 +280,9 @@ enum WebsiteGallery {
         .joined(separator: " ")
     }
 
-    /// Writes `image` to `file` as AVIF, which every current browser shows, at a sixth of a PNG's size. At this
-    /// quality a picture looks as it was drawn: only a few pixels, where one colour meets another, differ enough to
-    /// measure.
+    /// Writes `image` to `file` as AVIF, which every current browser shows, at about a sixth of a PNG's size. At
+    /// this quality a picture looks as it was drawn: its pixels differ enough to measure only where one colour meets
+    /// another.
     static func write(_ image: CGImage, to file: URL) throws {
         guard let destination = CGImageDestinationCreateWithURL(
             file as CFURL,
