@@ -362,6 +362,11 @@ extension Relay {
         publications[id]?.heldRefusal != nil
     }
 
+    /// Whether a publish of the event with `id` is still waiting, for its write or for the relay's answer.
+    func isPublishing(_ id: Event.ID) -> Bool {
+        publications[id] != nil
+    }
+
     /// Whether `event` is written and waits for the relay's answer, so a new socket is sent it again.
     nonisolated func isWaitingForAnAnswer(to event: Event) -> Bool {
         session.withState { $0.unanswered[event.id] != nil }
