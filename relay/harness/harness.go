@@ -187,21 +187,79 @@ func build(ctx context.Context, run runner, p Platform, folder string, names ...
 // Options say what relay Start runs.
 type Options struct {
 	// Profile is the write policy's profile, as relay-policy reads one, which strfry runs as its plugin; nil runs the
-	// relay with no write policy, so it takes every event its own bounds take. The profile names no list file.
+	// relay with no write policy, so it takes every event its own bounds take.
 	Profile []byte
+	// Files are the files beside the profile, by their paths from its folder (config.IsRelativePath), such as
+	// lists/screen.json: the lists and the screens its rules name, and the catalogue in force.
+	//
+	// Bound: fixed, the files the test gives.
+	Files map[string][]byte
+	// Catalogue is the path among Files of the catalogue in force, which the profile's catalogue and price rules check
+	// listings against; empty for none.
+	Catalogue string
 }
 
 // Relay is strfry, running for a test: its URL, and its container, on the host that runs it, which runs strfry's
-// command line beside it (Run).
+// command line beside it (Run); and the folder its files are laid out in.
 type Relay struct {
 	url       string
 	container string
+	root      string
 	host      host
 }
 
 // URL is the relay's WebSocket URL, on the host's IPv6 loopback, as ws.Dial takes it.
 func (r *Relay) URL() string {
 	return r.url
+}
+
+// BanList is the path, on the test's machine, of the relay's ban list (package banfile), which its write policy reads
+// and the services beside it share. It's empty as the relay starts.
+func (r *Relay) BanList() string {
+	return filepath.Join(r.root, filepath.FromSlash(banList))
+}
+
+// Facts is the folder, on the test's machine, the relay's write policy keeps its facts in (package facts), the events
+// it holds for review among them. The policy alone uses it while the relay runs, so a test opens it only while the
+// relay is stopped (WhileStopped).
+func (r *Relay) Facts() string {
+	return filepath.Join(r.root, filepath.FromSlash(policyData))
+}
+
+// Command is strfry's command line on the relay, as a program beside it runs it, such as the executor's Strfry or a
+// search relay's scan: the program, by its absolute path, then the arguments it takes before strfry's own command.
+func (r *Relay) Command(t testing.TB) []string {
+	t.Helper()
+	docker := r.host.docker
+	if docker == "" {
+		found, err := exec.LookPath("docker")
+		if err != nil {
+			t.Fatalf("harness: strfry's command line runs in docker: %v", err)
+			return nil
+		}
+		docker = found
+	}
+	return append([]string{docker}, execArguments(r.container, true)...)
+}
+
+// WhileStopped stops the relay, its write policy with it, runs do, and starts the relay again, on the files and the
+// store it had, returning once it answers. It fails the test, saying why, when the relay doesn't stop or start.
+func (r *Relay) WhileStopped(t testing.TB, do func()) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), answerWithin)
+	defer cancel()
+	if _, err := r.host.run.output(ctx, command{name: "docker", args: []string{"stop", r.container}}); err != nil {
+		t.Fatalf("harness: stopping strfry: %v", err)
+		return
+	}
+	do()
+	_, err := r.host.run.output(ctx, command{name: "docker", args: []string{"start", r.container}})
+	if err == nil {
+		err = r.host.awaitAnswer(ctx, r.container, r.url)
+	}
+	if err != nil {
+		t.Fatalf("harness: starting strfry again: %v", err)
+	}
 }
 
 // Start runs strfry for the test, and returns once it answers on its port. It renders an instance of one relay, with
@@ -218,12 +276,14 @@ func Start(t testing.TB, o Options) *Relay {
 	return start(t, o, host{run: execRunner{}, goos: runtime.GOOS, required: os.Getenv(RequireDocker) == "1"})
 }
 
-// host is what the harness runs a relay on: the programs it runs, the system it's on, and whether a test fails,
-// rather than skips, where Docker can't run the relay.
+// host is what the harness runs a relay on: the programs it runs, the system it's on, whether a test fails, rather
+// than skips, where Docker can't run the relay, and the path of the docker program a command beside the relay runs, or
+// "" for the one on the test's PATH.
 type host struct {
 	run      runner
 	goos     string
 	required bool
+	docker   string
 }
 
 // start runs strfry on h for the test, as Start says.
@@ -260,7 +320,7 @@ func start(t testing.TB, o Options, h host) *Relay {
 			"which Docker's mounts can't name as it's written")
 		return nil
 	}
-	if err := layOut(root, port, release, o.Profile); err != nil {
+	if err := layOut(root, port, release, o); err != nil {
 		t.Fatalf("harness: laying the relay out: %v", err)
 		return nil
 	}
@@ -292,7 +352,7 @@ func start(t testing.TB, o Options, h host) *Relay {
 			t.Errorf("harness: removing strfry's container: %v", err)
 		}
 	})
-	relay := &Relay{url: "ws://[::1]:" + strconv.Itoa(port), container: container, host: h}
+	relay := &Relay{url: "ws://[::1]:" + strconv.Itoa(port), container: container, root: root, host: h}
 	if err := h.awaitAnswer(ctx, container, relay.url); err != nil {
 		t.Fatalf("harness: %v", err)
 		return nil
@@ -360,6 +420,8 @@ const (
 	programs     = "/opt/relay/harness/bin"
 	relayData    = "/var/lib/harness/relay"
 	policyData   = "/var/lib/harness/policy"
+	moderation   = "/var/lib/harness/moderation"
+	banList      = relayData + "/bans/bans.jsonl"
 	strfryConf   = "/opt/relay/harness/strfry.conf"
 	strfry       = "/usr/local/bin/strfry" // where Dockerfile.strfry installs strfry in its image
 )
@@ -377,11 +439,12 @@ func mounts() []mount {
 		{path: "/var/lib/harness"}}
 }
 
-// layOut writes, under root, the files of an instance of one relay on port, pinned to release, with a write policy
-// of profile when it isn't nil: the files the render gives the host, each at its path on the host, the profile in
-// the instance's folder, and the folders the container mounts and its modules keep their data in.
-func layOut(root string, port int, release Release, profile []byte) error {
-	in, err := instanceOf(port, release, profile != nil)
+// layOut writes, under root, the files of an instance of one relay on port, pinned to release, with the write policy
+// o gives, if any: the files the render gives the host, each at its path on the host; the profile, and the files beside
+// it, in the instance's folder; the folders the container mounts and its modules keep their data in; and, for a write
+// policy, an empty ban list, which relay-policy doesn't start without.
+func layOut(root string, port int, release Release, o Options) error {
+	in, err := instanceOf(port, release, o)
 	if err != nil {
 		return err
 	}
@@ -390,8 +453,19 @@ func layOut(root string, port int, release Release, profile []byte) error {
 		return err
 	}
 	folders := []string{programs, relayData + "/db"}
-	if profile != nil {
-		if err := writeFile(filepath.Join(folder, profileName), profile, 0o644); err != nil {
+	if o.Profile != nil {
+		if err := writeFile(filepath.Join(folder, profileName), o.Profile, 0o644); err != nil {
+			return err
+		}
+		for path, data := range o.Files {
+			if !config.IsRelativePath(path) {
+				return fmt.Errorf("%q isn't a path from the profile's folder", path)
+			}
+			if err := writeFile(filepath.Join(folder, filepath.FromSlash(path)), data, 0o644); err != nil {
+				return err
+			}
+		}
+		if err := writeFile(filepath.Join(root, filepath.FromSlash(banList)), nil, 0o600); err != nil {
 			return err
 		}
 		folders = append(folders, policyData)
@@ -415,12 +489,19 @@ func layOut(root string, port int, release Release, profile []byte) error {
 	return nil
 }
 
-// instanceOf is the instance of one relay on port, pinned to release, with a write policy when withPolicy, as
-// instance.Parse reads its file, so the harness renders only an instance the format takes.
-func instanceOf(port int, release Release, withPolicy bool) (instance.Instance, error) {
+// instanceOf is the instance of one relay on port, pinned to release, with a write policy when o gives its profile, as
+// instance.Parse reads its file, so the harness renders only an instance the format takes. Beside a write policy it
+// names a moderation worker, which the harness doesn't run: the render gives the plugin a spool for ticket drafts only
+// for an instance that has one, and a profile whose content rule flags needs the spool.
+func instanceOf(port int, release Release, o Options) (instance.Instance, error) {
 	modules := []map[string]any{{"module": instance.Relay, "data": relayData, "port": port, "software": release}}
-	if withPolicy {
-		modules = append(modules, map[string]any{"module": instance.Policy, "data": policyData, "profile": profileName})
+	if o.Profile != nil {
+		policy := map[string]any{"module": instance.Policy, "data": policyData, "profile": profileName}
+		if o.Catalogue != "" {
+			policy["catalogue"] = o.Catalogue
+		}
+		modules = append(modules, policy, map[string]any{"module": instance.Moderation, "data": moderation,
+			"profile": "moderation.json", "retention": map[string]string{"cases": "30d", "evidence": "30d"}})
 	}
 	file, err := json.Marshal(map[string]any{
 		"v": instance.Version, "name": instanceName, "hostnames": []string{"relay.example.com"},
