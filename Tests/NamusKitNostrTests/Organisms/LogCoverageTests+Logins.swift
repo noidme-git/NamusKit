@@ -85,7 +85,7 @@ extension LogCoverageTests {
         harness.clock.advance(by: .seconds(10))
         await harness.relay.waitUntil { $0 == .open }
         socket.deliver(.challenge("alice-later-challenge"))
-        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(3_600)) })
+        #expect(await eventually { harness.clock.pendingWaits == [.seconds(10), .seconds(3_600)] })
         harness.clock.advance(by: .seconds(10))
         #expect(await eventually { entries(saying: "weren't signed in time").count == 2 })
 

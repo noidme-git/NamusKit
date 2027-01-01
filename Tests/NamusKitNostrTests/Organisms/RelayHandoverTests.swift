@@ -322,7 +322,8 @@ struct HandoverHarness {
     }
 
     /// Subscribes and publishes while the second socket is set up, and has the first socket's relay refuse both with
-    /// `reason`; returns once the relay holds both refusals.
+    /// `reason`; returns once the relay holds both refusals and the waits that end them run: the publish's timeout and
+    /// the credential timeout, both 10 seconds.
     func refuseOnTheFirstSocket(_ first: ScriptedSocket, reason: RelayReason) async throws -> Refused {
         let subscription = try await relay.subscribe(to: [Filter()], id: "late")
         let request = ClientMessage.request(subscriptionID: "late", filters: [Filter()])
@@ -335,6 +336,7 @@ struct HandoverHarness {
         first.deliver(.eventResult(eventID: event.id, isAccepted: false, reason: reason))
         #expect(await eventually { await relay.isHoldingRefusal(of: "late") })
         #expect(await eventually { await relay.isHoldingRefusal(ofEvent: event.id) })
+        #expect(await eventually { clock.pendingWaits.filter { $0 == .seconds(10) }.count == 2 })
         return Refused(subscription: subscription, request: request, event: event, publishing: publishing)
     }
 }
