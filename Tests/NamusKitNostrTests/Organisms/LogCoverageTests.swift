@@ -85,8 +85,10 @@ struct LogCoverageTests {
         await #expect(throws: NostrError.invalidSubscriptionID) {
             try await harness.relay.subscribe(to: [Filter()], id: "")
         }
-        _ = try await harness.relay.subscribe(to: [Filter()], id: "alice-inbox")
+        // The first is kept until it's replaced: let go of, it would end, and there'd be nothing to replace.
+        let replaced = try await harness.relay.subscribe(to: [Filter()], id: "alice-inbox")
         let subscription = try await harness.relay.subscribe(to: [Filter(kinds: [.textNote])], id: "alice-inbox")
+        withExtendedLifetime(replaced) {}
         _ = try await socket.nextClientMessage()
         _ = try await socket.nextClientMessage()
         let note = try makeEvent("alice's note")
