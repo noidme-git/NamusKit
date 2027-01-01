@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/banfile"
+	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/bloblife"
 	"github.com/noidme-git/NamusKit/relay/blobstore"
 	"github.com/noidme-git/NamusKit/relay/casejournal"
@@ -58,6 +59,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/policy/rules"
 	"github.com/noidme-git/NamusKit/relay/pushenv"
 	"github.com/noidme-git/NamusKit/relay/pushenv/pushenvtest"
+	"github.com/noidme-git/NamusKit/relay/pushproof"
 	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/reload"
 	"github.com/noidme-git/NamusKit/relay/rights"
@@ -68,7 +70,8 @@ import (
 )
 
 // The safety flows, end to end: a report that becomes a case, an acknowledgement and a decision; a request to vanish;
-// a listing held once enough people report it; and a saved search's alerts. Each flow is one function, which goes through a relay as the
+// a listing held once enough people report it; a saved search's alerts; and the proofs pushes from
+// strangers carry. Each flow is one function, which goes through a relay as the
 // people's apps and the operator's services do, and through the real modules behind it: the write policy's rules, the
 // ban list's file, intake, the case journal, the sealed store, the notices, the hold rules, the executor and the
 // data-rights requests. It runs twice: here on followtest's relay, in the test's process, with the write policy's
@@ -1434,6 +1437,86 @@ func alertFlow(t *testing.T, relay safetyRelay) {
 	}
 }
 
+// proofFlow: a stranger pushes to a seller through a public pass, each push citing a gift wrap to the seller the relay
+// accepted. One proves one push: the same wrap again proves none, nor does it prove a push to another person, nor a
+// push once it's older than the window. A wrap the relay refused, and one it took before the push relay followed it,
+// prove none.
+func proofFlow(t *testing.T, relay safetyRelay) {
+	now := relay.clock.Now
+	buyer := contracttest.NewMailbox("buyer", nil, now, wrap.Options{})
+	seller, neighbour := nostrtest.NewSigner("seller").PublicKey(), nostrtest.NewSigner("neighbour").PublicKey()
+	letter := func(to string) nostr.Event {
+		return succeeded(buyer.Wrap(t.Context(), nostr.Event{CreatedAt: now().Unix(), Kind: 14,
+			Tags: [][]string{{"p", to}}, Content: "Is it still for sale?"}, to))(t)
+	}
+	early := letter(seller)
+	publishTaken(t, relay, early)
+
+	// The memory follows the relay as a push relay does: the gift wraps that arrive, and none it stored before.
+	memory := succeeded(pushproof.New(pushproof.Options{}))(t)
+	live, seen := make(chan struct{}), make(chan string, 16)
+	var isLive sync.Once
+	follower := succeeded(relay.link.Follower(nostr.Filter{Kinds: []nostr.Kind{wrapKind}}, follow.Options{
+		Mode: follow.LiveOnly, Clock: relay.clock, OnState: func(state follow.State) {
+			if state == follow.Live {
+				isLive.Do(func() { close(live) })
+			}
+		}}))(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = follower.Run(ctx, func(event nostr.Event) error {
+			memory.Remember(event, now())
+			seen <- event.ID
+			return nil
+		})
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	next(t, live, "the follower to go live")
+
+	refused := letter(seller)
+	if err := banfile.NewWriter(relay.banList, nil).Append(bans.Entry{Subject: bans.Event, Value: refused.ID,
+		Why: "scam", Ticket: "case-1", At: now()}); err != nil {
+		t.Fatal(err)
+	}
+	relay.pass(banListRead)
+	publishRefused(t, relay, refused, "bans.event")
+	first, late, others := letter(seller), letter(seller), letter(neighbour)
+	for _, event := range []nostr.Event{first, late, others} {
+		publishTaken(t, relay, event)
+		if id := next(t, seen, "the relay's gift wrap"); id != event.ID {
+			t.Fatal("the follower gave another event than the gift wrap the relay just took")
+		}
+	}
+
+	accepted := now()
+	for _, check := range []struct {
+		name  string
+		cited nostr.Event
+		to    string
+		after time.Duration
+		want  error
+	}{
+		{"a wrap the relay took", first, seller, 0, nil},
+		{"the same wrap again", first, seller, time.Second, pushproof.ErrUsed},
+		{"a wrap to another person", others, seller, 0, pushproof.ErrWrongKey},
+		{"that wrap, for the person it's to", others, neighbour, 0, nil},
+		{"a wrap the relay refused", refused, seller, 0, pushproof.ErrNotSeen},
+		{"a wrap from before the push relay followed", early, seller, 0, pushproof.ErrNotSeen},
+		{"a wrap older than the window", late, seller, pushproof.DefaultWindow + time.Second, pushproof.ErrNotSeen},
+	} {
+		key := succeeded(pushproof.KeyFromSlice(succeeded(hex.DecodeString(check.to))(t)))(t)
+		proof := pushproof.Proof(succeeded(hex.DecodeString(check.cited.ID))(t))
+		if err := memory.Check(proof, key, accepted.Add(check.after)); !errors.Is(err, check.want) {
+			t.Errorf("%s: %v, want %v", check.name, err, check.want)
+		}
+	}
+}
+
 func TestAReportOpensACaseItsReporterCanNumberAndHearsBack(t *testing.T) {
 	reportFlow(t, fakeSafetyRelay(t))
 }
@@ -1453,4 +1536,8 @@ func TestEnoughKnownAttestedReportersHoldAListingAtOnce(t *testing.T) {
 
 func TestASavedSearchAlertsOnceEachWindow(t *testing.T) {
 	alertFlow(t, fakeServedRelay(t))
+}
+
+func TestAGiftWrapTheRelayTookProvesOnePush(t *testing.T) {
+	proofFlow(t, fakeSafetyRelay(t))
 }

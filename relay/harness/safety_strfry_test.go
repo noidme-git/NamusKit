@@ -50,3 +50,7 @@ func TestStrfryStopsServingAListingEnoughPeopleReport(t *testing.T) {
 func TestStrfryAlertsASavedSearchOnceEachWindow(t *testing.T) {
 	alertFlow(t, strfrySafetyRelay(t))
 }
+
+func TestStrfrysGiftWrapProvesOnePush(t *testing.T) {
+	proofFlow(t, strfrySafetyRelay(t))
+}
