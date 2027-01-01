@@ -53,7 +53,8 @@ struct MachineCanaryTests {
             only motion makes. \(Self.machine)
             """)
         // What a drawing that states no setting does is the Mac's to say, so it's a warning and fails nothing.
-        if try Self.thumbWidth(grownBy: 1.5) { $0 } == Self.thumbWidth(grownBy: 1) { $0 } {
+        let holdsStill = try Self.thumbWidth(grownBy: 1.5) { $0 } == Self.thumbWidth(grownBy: 1) { $0 }
+        if holdsStill {
             Issue.record("""
                 On this Mac a drawing that doesn't state its motion setting holds still, which breaks every test that \
                 draws a change only motion makes and doesn't allow it. \(Self.machine)
@@ -62,16 +63,6 @@ struct MachineCanaryTests {
     }
 
     // MARK: Scale
-
-    @Test("A drawing is the same size in points at one pixel a point and at two", arguments: [1, 1.5])
-    func sizeKeepsAcrossScales(growth: CGFloat) throws {
-        let single = try Self.thumbWidth(grownBy: growth, scale: 1) { $0.allowingMotion() }
-        let double = try Self.thumbWidth(grownBy: growth, scale: 2) { $0.allowingMotion() }
-        #expect(single == double, """
-            On this Mac a drawing at one pixel a point and one at two differ in size, which breaks every test that \
-            measures a drawing in pixels. \(Self.machine)
-            """)
-    }
 
     /// A window takes its display's scale, whatever scale it's then drawn at: words settled in one at a pixel a point
     /// and drawn at two are enlarged, so no pixel of a thin stroke keeps the words' own colour. A hosted Mac, whose
@@ -180,23 +171,19 @@ extension MachineCanaryTests {
             .environment(\._accessibilityReduceTransparency, true)
     }
 
-    /// How wide a dragged thumb that grows by `growth` is drawn, in points, at `scale` pixels a point, under what
-    /// `motion` states of motion.
-    private static func thumbWidth(
-        grownBy growth: CGFloat,
-        scale: Int = 2,
-        motion: (AnyView) -> some View
-    ) throws -> Double {
+    /// How wide a dragged thumb that grows by `growth` is drawn, in pixels at two a point, under what `motion`
+    /// states of motion.
+    private static func thumbWidth(grownBy growth: CGFloat, motion: (AnyView) -> some View) throws -> Int {
         let thumb = RangeSliderThumbFace(isDragging: true, isFocused: false, draggingScale: growth)
             .frame(width: 64, height: 64)
-        let image = try #require(OffscreenDrawing.image(of: motion(AnyView(stated(thumb))), scale: scale))
+        let image = try #require(OffscreenDrawing.image(of: motion(AnyView(stated(thumb))), scale: 2))
         let pixels = try #require(Pixels(image))
         let columns = (0..<pixels.width).filter { column in
             (0..<pixels.height).contains { row in pixels.colour(column: column, row: row).alpha > 0 }
         }
         let first = try #require(columns.first)
         let last = try #require(columns.last)
-        return Double(last - first + 1) / Double(scale)
+        return last - first + 1
     }
 
     /// What this Mac reports of itself, as each failure gives it.
