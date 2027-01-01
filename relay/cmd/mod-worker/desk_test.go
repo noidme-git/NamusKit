@@ -18,6 +18,8 @@ import (
 	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/casejournal"
 	"github.com/noidme-git/NamusKit/relay/cases"
+	"github.com/noidme-git/NamusKit/relay/contract"
+	"github.com/noidme-git/NamusKit/relay/control"
 	"github.com/noidme-git/NamusKit/relay/executor"
 	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/intake"
@@ -50,6 +52,11 @@ func withSearch() edit {
 	return edit{"instance.json", []string{`"modules": [`,
 		`"modules": [{"module": "search", "data": "/srv/relay/search", "profile": "search.json", "port": 7780, ` +
 			`"clientAddressHeader": "x-client-address"}, `}}
+}
+
+// searchAt gives the worker the search relay's control socket, at the path socket.
+func searchAt(socket string) edit {
+	return edit{"mod-worker.json", []string{`"drafts": `, `"search": "` + socket + `", "drafts": `}}
 }
 
 // fakePlans stands in for the worker's executor as the desk uses it: it records each plan it's given to run, gives
@@ -711,9 +718,63 @@ func TestADecisionOnACaseDecidedMeanwhileRunsNothing(t *testing.T) {
 	}
 }
 
-// TestAnOrderTheWorkerCantCarryOutYetRunsNothing: a takedown whose plan needs a service the worker has no way to reach
-// yet, as the search relay's control socket, which its evict step acts on, is refused whole by the executor, in
-// words: nothing runs, and the case stands as it did.
+// evictions is a search relay's index as its control socket changes it: it records each eviction it's given.
+type evictions struct {
+	lock  sync.Mutex
+	given []contract.Eviction
+}
+
+// Evict records e.
+func (v *evictions) Evict(_ context.Context, e contract.Eviction) error {
+	v.lock.Lock()
+	defer v.lock.Unlock()
+	v.given = append(v.given, e)
+	return nil
+}
+
+// TestATakedownEvictsWhatItRemovesFromSearch: on an instance that runs the search relay, whose control socket the
+// configuration gives, a takedown runs to its end: what it removed is evicted from search there, and the case is
+// decided.
+func TestATakedownEvictsWhatItRemovesFromSearch(t *testing.T) {
+	folder, err := os.MkdirTemp("", "search") // a socket's path fits in about a hundred bytes
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(folder) })
+	socket, search := filepath.Join(folder, "control.sock"), &evictions{}
+	server, err := control.Listen(socket, control.Mux{Evicter: search}, control.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	served := make(chan error, 1)
+	go func() { served <- server.Serve(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-served; err != nil {
+			t.Errorf("Serve: %v", err)
+		}
+	})
+	r := openTestWorker(t, withSearch(), searchAt(socket))
+	d, _ := deskOf(t, r, nil)
+	file := openCase(t, r, report(t, r, "report-evicted", listing()), cases.Acknowledged)
+
+	if err := d.Takedown(t.Context(), member, file.Number, scamReason, false); err != nil {
+		t.Fatalf("Takedown: %v", err)
+	}
+	search.lock.Lock()
+	defer search.lock.Unlock()
+	if len(search.given) != 1 || !slices.Equal(search.given[0].Addresses, []string{listing().Value}) {
+		t.Errorf("search was told to evict %+v, want the listing's address once", search.given)
+	}
+	if got, _ := r.opened.book.Get(file.Number); got.Case.State() != cases.Decided {
+		t.Errorf("the case stands %s, want decided", got.Case.State())
+	}
+}
+
+// TestAnOrderTheWorkerCantCarryOutYetRunsNothing: a takedown whose plan needs a service the worker has no way to
+// reach, as its evict step needs a search relay whose control socket the configuration doesn't give, is refused whole
+// by the executor, in words: nothing runs, and the case stands as it did.
 func TestAnOrderTheWorkerCantCarryOutYetRunsNothing(t *testing.T) {
 	r := openTestWorker(t, withSearch())
 	d, _ := deskOf(t, r, nil)

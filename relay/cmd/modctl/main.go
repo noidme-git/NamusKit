@@ -21,6 +21,15 @@
 // may read: material the worker opens itself, or a record sealed to the evidence key, which it opens here, with the
 // key's private half.
 //
+// A takedown, or a rejection, doesn't remove the listing's photos yet, and its answer doesn't say so: they stay on the
+// blob server, at their links, until each is banned by its hash, for the same case:
+//
+//	modctl -config <file> ban <ticket> hash <sha256> <reason>
+//
+// The ban takes the photo out of service, for every listing that shows it, and refuses it if it's sent again; it
+// doesn't delete the stored file. The hash is the 64 hex digits in the photo's link, so note the links before the
+// takedown, after which the relay serves the listing no more.
+//
 // The configuration is a JSON file, read strictly, which names files and holds no key:
 //
 //	{

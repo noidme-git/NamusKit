@@ -86,9 +86,16 @@ func (c storeCase) outcome() (storeOutcome, error) {
 // isModelled reports whether followtest's fake models the case: none of its steps sends a deletion, or an event with
 // an expiration tag, as the fake keeps neither.
 func (c storeCase) isModelled() bool {
-	return !slices.ContainsFunc(c.input.Steps, func(s storeStep) bool {
+	return !c.expires() && !slices.ContainsFunc(c.input.Steps, func(s storeStep) bool {
+		return s.Event.Kind == deletion
+	})
+}
+
+// expires reports whether one of the case's steps sends an event with an expiration tag.
+func (c storeCase) expires() bool {
+	return slices.ContainsFunc(c.input.Steps, func(s storeStep) bool {
 		_, expires, err := s.Event.Expiration()
-		return s.Event.Kind == deletion || expires || err != nil
+		return expires || err != nil
 	})
 }
 

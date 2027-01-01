@@ -38,7 +38,7 @@ func renderedSetting(name string) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	in, err := instanceOf(1, release, false)
+	in, err := instanceOf(1, release, Options{})
 	if err != nil {
 		return 0, err
 	}

@@ -13,8 +13,9 @@
 //   - --state names the folder the facts are kept in, which must be there already: what the rules count, such as when
 //     the relay first took an event by each key, and the events held for review. Only one process may use a folder at
 //     a time.
-//   - --bans names the relay's ban file (package banfile), which the rules read as it changes; without it, the ban list
-//     is empty.
+//   - --bans names the relay's ban file (package banfile), which the rules read as it changes: a ban counts from the
+//     next event the relay asks about, since a takedown bans what it removes, then deletes it, and a copy sent again
+//     before the ban counted would stay. Without it, the ban list is empty.
 //   - --catalogue names the catalogue in force (package catalogue): the one the profile's catalogue and price rules
 //     check listings against, and the one a quota counts a listing (NIP-99) in, in the category its topics name,
 //     unless its status says it's sold or closed. A profile names no catalogue of its own. The catalogue in force only

@@ -37,10 +37,10 @@ func TestTheCommandTakesOneConfiguration(t *testing.T) {
 // instance names are each refused when they break their rules, saying where: a version the worker doesn't read, a
 // file the configuration doesn't name, a store command on a relative path, an instance with no moderation module, a
 // profile with no catalogue, a time zone that isn't one, alerts that name no webhook or no rota, so no clock is
-// missed with no one told, a relay with no way to read its stored events, a staff channel's socket on a relative
-// path, which its bridge wouldn't find, and a staff channel that lists no member, a member by an identity the case
-// journal's rule doesn't take, a member's key that isn't an npub, or one key for two members, who could each sign as
-// the other, each refused without naming the member.
+// missed with no one told, a relay with no way to read its stored events, a search relay's control socket on a
+// relative path, a staff channel's socket on a relative path, which its bridge wouldn't find, and a staff channel that
+// lists no member, a member by an identity the case journal's rule doesn't take, a member's key that isn't an npub, or
+// one key for two members, who could each sign as the other, each refused without naming the member.
 func TestTheSettingIsReadStrictly(t *testing.T) {
 	npub := npubOf(t, staffSeed)
 	tests := []struct {
@@ -67,6 +67,8 @@ func TestTheSettingIsReadStrictly(t *testing.T) {
 			noPath},
 		{"a relay with no way to read its stored events", edit{"mod-worker.json",
 			[]string{`, "socketOnly": true}`, `}`}}, "$.relay.scan", relaylink.NoScan},
+		{"a search relay's control socket on a relative path", searchAt("control.sock"), "$.search",
+			searchRelative},
 		{"a staff channel's socket on a relative path", controlWith(`"staff.sock"`, `{"7f3a": "`+npub+`"}`),
 			"$.control.socket", socketNotAbsolute},
 		{"a staff channel with no member", controlWith(`"/run/mw/s.sock"`, `{}`), "$.control.members", noMembers},

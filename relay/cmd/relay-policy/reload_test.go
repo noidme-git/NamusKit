@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/banfile"
+	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/testkit"
@@ -206,6 +208,27 @@ func TestAnOlderCatalogueNeverReplacesANewerOneWhileTheProgramRuns(t *testing.T)
 			}
 		})
 	}
+}
+
+// TestABanCountsFromTheNextEvent: an event banned while the program runs is refused from the very next request, not
+// within a second of the ban: a moderator's takedown bans what it removes, then deletes it, and a copy sent again
+// between two looks at the ban file would be stored with nothing left to delete it. It runs on the computer's own
+// clock, which the looks are timed on in use.
+func TestABanCountsFromTheNextEvent(t *testing.T) {
+	folder := testkit.TempDir(t, map[string]string{"bans.jsonl": ""})
+	banFile := filepath.Join(folder, "bans.jsonl")
+	p := startPolicy(t, append(policyFlags(t, profileJSON("", notesOnly, bansRule)), "--bans", banFile,
+		"--test-clock", "")...)
+	now := time.Now()
+	hello := note(t, "alice", now, "hello")
+	talk(t, p, []exchange{{"a note", newRequest(t, hello, now, homeAddress), accepted(hello)}})
+	if err := banfile.NewWriter(banFile, nil).Append(bans.Entry{Subject: bans.Event, Value: hello.ID, Why: "spam",
+		Ticket: "T-1", At: now}); err != nil {
+		t.Fatal(err)
+	}
+	talk(t, p, []exchange{{"the note sent again, once it's banned", newRequest(t, hello, now, homeAddress),
+		refused(hello, "blocked: banned by the relay's moderators")}})
+	endQuietly(t, p)
 }
 
 func TestABrokenProfileLeavesTheOldRulesAnswering(t *testing.T) {

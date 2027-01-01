@@ -187,7 +187,7 @@ func TestLayOutWritesTheRenderedRelayAsTheContainerMountsIt(t *testing.T) {
 	profile := []byte(`{"v":1,"rules":[{"rule":"kinds","options":{"accept":[1]}}]}`)
 	release := Release{Version: "1.1.3", Commit: "16c00df04e264f4d68db5e10a48127f015c7824b"}
 	root := t.TempDir()
-	if err := layOut(root, 4848, release, profile); err != nil {
+	if err := layOut(root, 4848, release, Options{Profile: profile}); err != nil {
 		t.Fatal(err)
 	}
 	conf := readFile(t, root, "opt/relay/harness/strfry.conf")
@@ -209,6 +209,13 @@ func TestLayOutWritesTheRenderedRelayAsTheContainerMountsIt(t *testing.T) {
 	if got := readFile(t, root, "etc/relay/harness/policy.json"); got != string(profile) {
 		t.Errorf("the profile is %q, want %q", got, profile)
 	}
+	bans := "var/lib/harness/relay/bans/bans.jsonl"
+	if want := "--bans '/" + bans + "'"; !strings.Contains(plugin, want) {
+		t.Errorf("the plugin is %q, want it to read %s", plugin, want)
+	}
+	if info, err := os.Stat(filepath.Join(root, bans)); err != nil || info.Size() != 0 || info.Mode().Perm() != 0o600 {
+		t.Errorf("the ban list: %v, %v; want it empty, 0600, as relay-policy doesn't start without it", info, err)
+	}
 	for _, folder := range []string{"var/lib/harness/relay/db", "var/lib/harness/policy", "opt/relay/harness/bin"} {
 		if info, err := os.Stat(filepath.Join(root, folder)); err != nil || !info.IsDir() {
 			t.Errorf("%s: %v, %v; want a folder", folder, info, err)
@@ -216,9 +223,43 @@ func TestLayOutWritesTheRenderedRelayAsTheContainerMountsIt(t *testing.T) {
 	}
 }
 
+// authorsListed is a write policy that takes documents from listed keys alone, and checks listings against the
+// catalogue in force.
+const authorsListed = `{"v":1,"rules":[
+	{"rule":"authors","options":{"authors":[{"kinds":[30078],"allow":"@lists/staff"}]}},
+	{"rule":"catalogue","options":{"kinds":[30402]}}]}`
+
+func TestLayOutPutsTheProfilesFilesBesideItAndNamesTheCatalogueInForce(t *testing.T) {
+	files := map[string][]byte{"lists/staff": []byte(strings.Repeat("ab", 32) + "\n"),
+		"catalogue.json": []byte(`{"v":1,"version":1,"namespace":"shop","categories":[{"id":"tools"}]}`)}
+	release := Release{Version: "1.1.3", Commit: strings.Repeat("a", 40)}
+	root := t.TempDir()
+	err := layOut(root, 4848, release, Options{Profile: []byte(authorsListed), Files: files, Catalogue: "catalogue.json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range files {
+		if got := readFile(t, root, "etc/relay/harness/"+path); got != string(want) {
+			t.Errorf("%s is %q, want %q", path, got, want)
+		}
+	}
+	plugin := readFile(t, root, "opt/relay/harness/policy-plugin")
+	for _, want := range []string{"--catalogue '/etc/relay/harness/catalogue.json'",
+		"--drafts '/var/lib/harness/relay/drafts'"} {
+		if !strings.Contains(plugin, want) {
+			t.Errorf("the plugin is %q, want it to name %s", plugin, want)
+		}
+	}
+	err = layOut(t.TempDir(), 4848, release, Options{Profile: []byte(authorsListed),
+		Files: map[string][]byte{"../outside": nil}})
+	if err == nil || !strings.Contains(err.Error(), "../outside") {
+		t.Errorf("a file outside the profile's folder: got %v, want it refused by its path", err)
+	}
+}
+
 func TestLayOutWithoutAProfileRunsNoPolicy(t *testing.T) {
 	root := t.TempDir()
-	if err := layOut(root, 4848, Release{Version: "1.1.3", Commit: strings.Repeat("a", 40)}, nil); err != nil {
+	if err := layOut(root, 4848, Release{Version: "1.1.3", Commit: strings.Repeat("a", 40)}, Options{}); err != nil {
 		t.Fatal(err)
 	}
 	if conf := readFile(t, root, "opt/relay/harness/strfry.conf"); !strings.Contains(conf, `plugin = ""`) {
@@ -296,6 +337,69 @@ func TestRunRunsStrfrysCommandLineInTheRelaysContainer(t *testing.T) {
 	}
 	if !reflect.DeepEqual(runner.ran, want) {
 		t.Errorf("ran %+v\nwant %+v", runner.ran, want)
+	}
+}
+
+func TestAProgramOfTheTestsReachesTheRelaysStoreAndItsFiles(t *testing.T) {
+	bin := t.TempDir()
+	docker := filepath.Join(bin, "docker")
+	if err := os.WriteFile(docker, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	relay := &Relay{container: "relay-harness-4848", root: "/tmp/relay-harness-1"}
+	want := []string{docker, "exec", "--interactive", "relay-harness-4848", "/usr/local/bin/strfry",
+		"--config=/opt/relay/harness/strfry.conf"}
+	if got := relay.Command(t); !slices.Equal(got, want) {
+		t.Errorf("Command gave %q\nwant %q", got, want)
+	}
+	if got, want := relay.BanList(), "/tmp/relay-harness-1/var/lib/harness/relay/bans/bans.jsonl"; got != want {
+		t.Errorf("BanList gave %q, want %q", got, want)
+	}
+	if got, want := relay.Facts(), "/tmp/relay-harness-1/var/lib/harness/policy"; got != want {
+		t.Errorf("Facts gave %q, want %q", got, want)
+	}
+}
+
+func TestCommandFailsTheTestWithoutDocker(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	r := &recorder{TB: t}
+	if got := (&Relay{}).Command(r); got != nil || len(r.failed) != 1 || !strings.Contains(r.failed[0], "docker") {
+		t.Errorf("got %q and failures %q, want nothing and one failure naming docker", got, r.failed)
+	}
+}
+
+func TestWhileStoppedStopsTheContainerRunsTheWorkAndStartsItAgain(t *testing.T) {
+	url, _ := scriptedRelay(t)
+	refused := fakeAnswer{err: errors.New("exit status 1: no such container")}
+	tests := []struct {
+		name    string
+		answers map[string]fakeAnswer
+		works   bool
+		want    string // what the failure names; "" for none
+	}{
+		{"it stops and starts", map[string]fakeAnswer{"docker stop": {}, "docker start": {}}, true, ""},
+		{"it doesn't stop", map[string]fakeAnswer{"docker stop": refused}, false, "stopping strfry"},
+		{"it doesn't start", map[string]fakeAnswer{"docker stop": {}, "docker start": refused}, true,
+			"starting strfry again"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			runner := &fakeRunner{answers: test.answers}
+			r := &recorder{TB: t}
+			var ranBefore []command // what docker had run as the work ran
+			(&Relay{url: url, container: "relay-harness-4848", host: host{run: runner}}).WhileStopped(r, func() {
+				ranBefore = slices.Clone(runner.ran)
+			})
+			stop := []command{{name: "docker", args: []string{"stop", "relay-harness-4848"}}}
+			if test.works && !reflect.DeepEqual(ranBefore, stop) || !test.works && ranBefore != nil {
+				t.Errorf("the work ran after %+v, want it after the stop alone: %v", ranBefore, test.works)
+			}
+			if test.want == "" && len(r.failed) != 0 || test.want != "" && (len(r.failed) != 1 ||
+				!strings.Contains(r.failed[0], test.want)) {
+				t.Errorf("failures %q, want one naming %q", r.failed, test.want)
+			}
+		})
 	}
 }
 
