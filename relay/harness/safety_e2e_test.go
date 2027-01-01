@@ -79,12 +79,11 @@ import (
 
 // The safety flows, end to end: a report that becomes a case, an acknowledgement and a decision; a request to vanish;
 // a listing held once enough people report it; a saved search's alerts; the proofs pushes from strangers carry; and the
-// operator's canaries. Each flow is one function, which goes through a relay as the
-// people's apps and the operator's services do, and through the real modules behind it: the write policy's rules, the
-// ban list's file, intake, the case journal, the sealed store, the notices, the hold rules, the executor and the
-// data-rights requests. It runs twice: here on followtest's relay, in the test's process, with the write policy's
-// chain deciding what it takes, on a clock the test moves; and, behind the harness tag, on strfry, which runs
-// relay-policy as its plugin (safety_strfry_test.go).
+// operator's canaries. Each flow is one function, which goes through a relay as the people's apps and the operator's
+// services do, and through the real modules behind it: in the test's process, or, for the commands that run beside a
+// relay, as programs of their own. It runs twice: here on followtest's relay, in the test's process, with the write
+// policy's chain deciding what it takes, on a clock the test moves, or on the machine's for a flow that runs programs;
+// and, behind the harness tag, on strfry, which runs relay-policy as its plugin (safety_strfry_test.go).
 
 // safetyProfile is the write policy of the flows' relay: notes, requests to vanish, gift wraps and listings, but none
 // the ban list bans, each refusal naming its rule.
